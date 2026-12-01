@@ -5,6 +5,17 @@ description: History for GET /v1/sandboxes/{sandboxId}/base-game
 
 `GET /v1/sandboxes/{sandboxId}/base-game` — active. Recorded dates are not deployment dates.
 
+## 2026-12-01 — Add standalone EG and NG USD price regions and IARC v10 age ratings for SA and TW
+
+Record: [egypt-nigeria-regions-and-iarc-v10-ratings](https://github.com/egdata-app/egdata-api/blob/main/changes/records/egypt-nigeria-regions-and-iarc-v10-ratings.json).
+
+- **v1 GET /v1/sandboxes/&#123;sandboxId&#125;/base-game** (getSandboxBaseGame; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+
+Verification: cd rust && cargo fmt --all -- --check; cd rust && cargo clippy --locked --workspace --all-targets -- -D warnings; cd rust && cargo test --workspace --locked; pnpm test; pnpm build; pnpm openapi:check; pnpm docs:check; pnpm release:check --base HEAD.
+
 ## 2026-11-19 — Add profile games completion filter and offer expiryDate to v1 responses
 
 Record: [v1-profile-filters-and-offer-expiry](https://github.com/egdata-app/egdata-api/blob/main/changes/records/v1-profile-filters-and-offer-expiry.json).

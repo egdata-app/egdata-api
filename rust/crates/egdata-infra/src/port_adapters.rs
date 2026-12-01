@@ -261,7 +261,7 @@ impl<const RETRY_READS: bool> MongoStorePort for MongoStoreWithReadPolicy<RETRY_
             .collation(mongo_collation(options.collation)?)
             .skip(options.skip)
             .limit(options.limit)
-            .batch_size(256)
+            .batch_size(options.batch_size.unwrap_or(256))
             .build();
         let cursor = self
             .db
@@ -1569,6 +1569,17 @@ mod tests {
             .find_stream("paged", doc! {}, Default::default())
             .await
             .unwrap();
+        let _custom_batch_cursor = adapter
+            .find_stream(
+                "paged",
+                doc! {},
+                MongoFindOptions {
+                    batch_size: Some(5_000),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
         assert_eq!(
             cursor.try_next().await.unwrap().unwrap().get_str("id"),
             Ok("first")
@@ -1709,6 +1720,7 @@ mod tests {
                 collation: None,
                 skip: Some(0),
                 limit: Some(10),
+                batch_size: None,
             },
         )
         .await
@@ -1724,6 +1736,7 @@ mod tests {
                 collation: None,
                 skip: Some(0),
                 limit: Some(10),
+                batch_size: Some(128),
             },
         )
         .await

@@ -1,0 +1,1035 @@
+[
+  {
+    "name": "technologies-list-ok",
+    "request": {
+      "method": "GET",
+      "path": "/v1/technologies?section=engine&limit=5"
+    },
+    "input": {
+      "builds": [
+        {
+          "appName": "OracleAppOne",
+          "platform": "Windows",
+          "firstSeenAt": { "$date": "2026-11-28T10:00:00.000Z" },
+          "technologies": [
+            { "section": "Engine", "technology": "Unreal Engine 5" },
+            { "section": "Upscaling", "technology": "NVIDIA DLSS" }
+          ]
+        },
+        {
+          "appName": "OracleAppTwo",
+          "platform": "Mac",
+          "firstSeenAt": { "$date": "2026-11-29T08:00:00.000Z" },
+          "technologies": [
+            { "section": "Engine", "technology": "Unreal Engine 5" }
+          ]
+        }
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "private, no-cache",
+        "cdn-cache-control": "no-store",
+        "cloudflare-cdn-cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        "x-request-id": "req_node_oracle",
+        "etag": "\"16ad3858ea85b7b265a5c55de16cace1e1bd9837\""
+      },
+      "body": {
+        "data": [
+          {
+            "section": "Engine",
+            "technology": "Unreal Engine 5",
+            "buildCount": 2,
+            "appCount": 2,
+            "platforms": ["Mac", "Windows"],
+            "latestSeenAt": "2026-11-29T08:00:00.000Z"
+          }
+        ],
+        "meta": {
+          "count": 1,
+          "totalTechnologies": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "technologies-invalid-query",
+    "request": {
+      "method": "GET",
+      "path": "/v1/technologies?limit=200"
+    },
+    "input": {},
+    "response": {
+      "status": 400,
+      "headers": {
+        "content-type": "application/problem+json",
+        "cache-control": "private, no-store",
+        "cdn-cache-control": "no-store",
+        "cloudflare-cdn-cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        "x-request-id": "req_node_oracle",
+        "etag": "\"68ee8d11b7c72dc08c4c7579332e70bbdf2372e7\""
+      },
+      "body": {
+        "type": "https://api.egdata.app/problems/invalid-query",
+        "title": "Bad Request",
+        "status": 400,
+        "detail": "The `limit` parameter must be between 1 and 100.",
+        "instance": "/v1/technologies",
+        "code": "INVALID_QUERY",
+        "requestId": "req_node_oracle",
+        "errors": [
+          {
+            "parameter": "limit",
+            "code": "INVALID",
+            "message": "Out of range."
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "technologies-transitions-ok",
+    "request": {
+      "method": "GET",
+      "path": "/v1/technologies/transitions?direction=all&days=30&limit=5"
+    },
+    "input": {
+      "builds": [
+        {
+          "_id": { "$oid": "674a00000000000000000002" },
+          "appName": "OracleArt1",
+          "buildVersion": "2.0.0",
+          "labelName": "Live-Windows",
+          "platform": "Windows",
+          "hash": "hash-curr-1",
+          "previousObservedBuildId": { "$oid": "674a00000000000000000001" },
+          "firstSeenAt": { "$date": "2026-11-28T12:00:00.000Z" },
+          "installedSizeBytes": 2048,
+          "downloadSizeBytes": 1024,
+          "technologies": [
+            { "section": "Engine", "technology": "Unreal Engine 5" },
+            { "section": "Upscaling", "technology": "NVIDIA DLSS" }
+          ]
+        }
+      ],
+      "prevBuilds": [
+        {
+          "_id": { "$oid": "674a00000000000000000001" },
+          "appName": "OracleArt1",
+          "buildVersion": "1.0.0",
+          "labelName": "Live-Windows",
+          "platform": "Windows",
+          "hash": "hash-prev-1",
+          "installedSizeBytes": 1536,
+          "downloadSizeBytes": 768,
+          "technologies": [
+            { "section": "Engine", "technology": "Unreal Engine 5" }
+          ]
+        }
+      ],
+      "assets": [
+        { "artifactId": "OracleArt1", "itemId": "OracleItem1" }
+      ],
+      "items": [
+        { "id": "OracleItem1", "linkedOffers": ["oracle-offer-1"] }
+      ],
+      "offers": [
+        {
+          "id": "oracle-offer-1",
+          "title": "Oracle Game",
+          "namespace": "ns-oracle",
+          "urlSlug": "oracle-game",
+          "offerType": "BASE_GAME",
+          "items": [{ "id": "OracleItem1" }]
+        }
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "private, no-cache",
+        "cdn-cache-control": "no-store",
+        "cloudflare-cdn-cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        "x-request-id": "req_node_oracle",
+        "etag": "\"6cfda4359ab1967733ba83f80c23e9f10752d7fc\""
+      },
+      "body": {
+        "data": [
+          {
+            "buildId": "674a00000000000000000002",
+            "previousBuildId": "674a00000000000000000001",
+            "appName": "OracleArt1",
+            "buildVersion": "2.0.0",
+            "previousBuildVersion": "1.0.0",
+            "labelName": "Live-Windows",
+            "platform": "Windows",
+            "firstSeenAt": "2026-11-28T12:00:00.000Z",
+            "added": [
+              {
+                "section": "Upscaling",
+                "technology": "NVIDIA DLSS"
+              }
+            ],
+            "removed": [],
+            "sizeDeltas": {
+              "installedSizeBytes": {
+                "current": 2048,
+                "previous": 1536,
+                "delta": 512
+              },
+              "downloadSizeBytes": {
+                "current": 1024,
+                "previous": 768,
+                "delta": 256
+              },
+              "manifestFileBytes": {
+                "current": null,
+                "previous": null,
+                "delta": null
+              }
+            },
+            "offer": {
+              "id": "oracle-offer-1",
+              "title": "Oracle Game",
+              "namespace": "ns-oracle",
+              "urlSlug": "oracle-game"
+            }
+          }
+        ],
+        "meta": {
+          "count": 1,
+          "days": 30,
+          "direction": "all",
+          "technology": null
+        }
+      }
+    }
+  },
+  {
+    "name": "technologies-transitions-invalid-direction",
+    "request": {
+      "method": "GET",
+      "path": "/v1/technologies/transitions?direction=sideways"
+    },
+    "input": {},
+    "response": {
+      "status": 400,
+      "headers": {
+        "content-type": "application/problem+json",
+        "cache-control": "private, no-store",
+        "cdn-cache-control": "no-store",
+        "cloudflare-cdn-cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        "x-request-id": "req_node_oracle",
+        "etag": "\"f322268379afa1874c4136bee565589b01b86459\""
+      },
+      "body": {
+        "type": "https://api.egdata.app/problems/invalid-query",
+        "title": "Bad Request",
+        "status": 400,
+        "detail": "One or more query parameters are invalid or not supported.",
+        "instance": "/v1/technologies/transitions",
+        "code": "INVALID_QUERY",
+        "requestId": "req_node_oracle",
+        "errors": [
+          {
+            "parameter": "direction",
+            "pointer": "/direction",
+            "code": "INVALID_VALUE",
+            "message": "Invalid option: expected one of \"added\"|\"removed\"|\"all\""
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "build-inspect-ok",
+    "request": {
+      "method": "GET",
+      "path": "/v1/builds/674a00000000000000000002/inspect"
+    },
+    "input": {
+      "buildOne": {
+        "_id": { "$oid": "674a00000000000000000002" },
+        "appName": "OracleArt1",
+        "buildVersion": "2.0.0",
+        "labelName": "Live-Windows",
+        "platform": "Windows",
+        "hash": "hash-curr-1",
+        "manifestId": "man-curr-1",
+        "manifestStatus": "verified",
+        "technologies": [
+          { "section": "Upscaling", "technology": "NVIDIA DLSS" }
+        ]
+      },
+      "files": [
+        {
+          "fileName": "Engine/Binaries/Win64/nvngx_dlss.dll",
+          "fileHash": "6a8818c3c2957b28f0f43f8e2e6f1e4f58f9b0a1",
+          "fileSize": 1000,
+          "fileMetaFlags": 0
+        },
+        {
+          "fileName": "EasyAntiCheat/EasyAntiCheat_EOS_Setup.exe",
+          "fileHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "fileSize": 2000,
+          "fileMetaFlags": 4
+        }
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "private, no-cache",
+        "cdn-cache-control": "no-store",
+        "cloudflare-cdn-cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        "x-request-id": "req_node_oracle",
+        "etag": "\"32f78dbd062d5afe196372b5603fc5dd6016ab86\""
+      },
+      "body": {
+        "data": {
+          "buildId": "674a00000000000000000002",
+          "appName": "OracleArt1",
+          "buildVersion": "2.0.0",
+          "labelName": "Live-Windows",
+          "platform": "Windows",
+          "manifestVerified": true,
+          "manifestStatus": "verified",
+          "technologies": [
+            {
+              "section": "Upscaling",
+              "technology": "NVIDIA DLSS"
+            }
+          ],
+          "sdkVersions": [
+            {
+              "fileName": "Engine/Binaries/Win64/nvngx_dlss.dll",
+              "baseName": "nvngx_dlss.dll",
+              "category": "Upscaling",
+              "technology": "NVIDIA DLSS",
+              "detectedVersion": "3.7.20",
+              "fileHash": "6a8818c3c2957b28f0f43f8e2e6f1e4f58f9b0a1",
+              "fileSize": 1000
+            }
+          ],
+          "antiCheatAudit": {
+            "providers": ["EasyAntiCheat"],
+            "hasLinuxModule": false,
+            "configFiles": [],
+            "evidencePaths": ["EasyAntiCheat/EasyAntiCheat_EOS_Setup.exe"],
+            "linuxReadiness": "windows_anticheat_without_linux_module"
+          },
+          "storageBreakdown": {
+            "totalFiles": 2,
+            "totalBytes": 3000,
+            "buckets": {
+              "executablesAndLibraries": {
+                "fileCount": 2,
+                "totalBytes": 3000
+              },
+              "archivesAndBundles": {
+                "fileCount": 0,
+                "totalBytes": 0
+              },
+              "audio": {
+                "fileCount": 0,
+                "totalBytes": 0
+              },
+              "video": {
+                "fileCount": 0,
+                "totalBytes": 0
+              },
+              "shadersAndCaches": {
+                "fileCount": 0,
+                "totalBytes": 0
+              },
+              "configAndLocalization": {
+                "fileCount": 0,
+                "totalBytes": 0
+              },
+              "other": {
+                "fileCount": 0,
+                "totalBytes": 0
+              }
+            },
+            "executables": [
+              {
+                "path": "EasyAntiCheat/EasyAntiCheat_EOS_Setup.exe",
+                "sizeBytes": 2000
+              }
+            ],
+            "installTags": []
+          }
+        },
+        "meta": {
+          "manifestVerified": true,
+          "manifestStatus": "verified",
+          "platform": "Windows",
+          "fileCount": 2
+        }
+      }
+    }
+  },
+  {
+    "name": "build-inspect-invalid-id",
+    "request": {
+      "method": "GET",
+      "path": "/v1/builds/not-an-oid/inspect"
+    },
+    "input": {},
+    "response": {
+      "status": 400,
+      "headers": {
+        "content-type": "application/problem+json",
+        "cache-control": "private, no-store",
+        "cdn-cache-control": "no-store",
+        "cloudflare-cdn-cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        "x-request-id": "req_node_oracle",
+        "etag": "\"cf117b76636fb4ef68ae3580395eeb3d9d1d041e\""
+      },
+      "body": {
+        "type": "https://api.egdata.app/problems/invalid-build-id",
+        "title": "Bad Request",
+        "status": 400,
+        "detail": "The build identifier 'not-an-oid' is not a valid build id.",
+        "instance": "/v1/builds/not-an-oid/inspect",
+        "code": "INVALID_BUILD_ID",
+        "requestId": "req_node_oracle",
+        "errors": [
+          {
+            "parameter": "id",
+            "code": "INVALID",
+            "message": "Expected a 24-character hexadecimal build id."
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "build-inspect-not-found",
+    "request": {
+      "method": "GET",
+      "path": "/v1/builds/674a00000000000000000099/inspect"
+    },
+    "input": {},
+    "response": {
+      "status": 404,
+      "headers": {
+        "content-type": "application/problem+json",
+        "cache-control": "private, no-store",
+        "cdn-cache-control": "no-store",
+        "cloudflare-cdn-cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        "x-request-id": "req_node_oracle",
+        "etag": "\"305ee71c6427964369bb37bafcb16858c002e6ec\""
+      },
+      "body": {
+        "type": "https://api.egdata.app/problems/build-not-found",
+        "title": "Not Found",
+        "status": 404,
+        "detail": "No build matches '674a00000000000000000099'.",
+        "instance": "/v1/builds/674a00000000000000000099/inspect",
+        "code": "BUILD_NOT_FOUND",
+        "requestId": "req_node_oracle"
+      }
+    }
+  },
+  {
+    "name": "offer-tech-audit-ok",
+    "request": {
+      "method": "GET",
+      "path": "/v1/offers/oracle-offer-1/tech-audit"
+    },
+    "input": {
+      "offerOne": {
+        "id": "oracle-offer-1",
+        "title": "Oracle Game",
+        "namespace": "ns-oracle",
+        "urlSlug": "oracle-game",
+        "items": [{ "id": "OracleItem1" }]
+      },
+      "items": [
+        { "id": "OracleItem1" }
+      ],
+      "assets": [
+        { "artifactId": "OracleArt1" }
+      ],
+      "builds": [
+        {
+          "_id": { "$oid": "674a00000000000000000002" },
+          "appName": "OracleArt1",
+          "buildVersion": "2.0.0",
+          "labelName": "Live-Windows",
+          "platform": "Windows",
+          "hash": "hash-curr-1",
+          "manifestId": "man-curr-1",
+          "manifestStatus": "verified",
+          "previousObservedBuildId": { "$oid": "674a00000000000000000001" },
+          "installedSizeBytes": 2048,
+          "technologies": [
+            { "section": "Upscaling", "technology": "NVIDIA DLSS" }
+          ]
+        }
+      ],
+      "buildOne": {
+        "_id": { "$oid": "674a00000000000000000001" },
+        "appName": "OracleArt1",
+        "buildVersion": "1.0.0",
+        "labelName": "Live-Windows",
+        "platform": "Windows",
+        "hash": "hash-prev-1",
+        "manifestStatus": "verified",
+        "installedSizeBytes": 1536,
+        "technologies": []
+      },
+      "files": [
+        {
+          "fileName": "Engine/Binaries/Win64/nvngx_dlss.dll",
+          "fileHash": "6a8818c3c2957b28f0f43f8e2e6f1e4f58f9b0a1",
+          "fileSize": 1000,
+          "fileMetaFlags": 0
+        }
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "private, no-cache",
+        "cdn-cache-control": "no-store",
+        "cloudflare-cdn-cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        "x-request-id": "req_node_oracle",
+        "etag": "\"e07704140d3859cf9f7cb9b350e501ab9714cb62\""
+      },
+      "body": {
+        "data": {
+          "offer": {
+            "id": "oracle-offer-1",
+            "title": "Oracle Game",
+            "namespace": "ns-oracle",
+            "urlSlug": "oracle-game"
+          },
+          "technologies": [
+            {
+              "section": "Upscaling",
+              "technology": "NVIDIA DLSS"
+            }
+          ],
+          "sdkVersions": [
+            {
+              "fileName": "Engine/Binaries/Win64/nvngx_dlss.dll",
+              "baseName": "nvngx_dlss.dll",
+              "category": "Upscaling",
+              "technology": "NVIDIA DLSS",
+              "detectedVersion": "3.7.20",
+              "fileHash": "6a8818c3c2957b28f0f43f8e2e6f1e4f58f9b0a1",
+              "fileSize": 1000
+            }
+          ],
+          "antiCheatAudit": {
+            "providers": [],
+            "hasLinuxModule": false,
+            "configFiles": [],
+            "evidencePaths": [],
+            "linuxReadiness": "no_kernel_anticheat_detected"
+          },
+          "platforms": [
+            {
+              "platform": "Windows",
+              "buildId": "674a00000000000000000002",
+              "appName": "OracleArt1",
+              "buildVersion": "2.0.0",
+              "labelName": "Live-Windows",
+              "firstSeenAt": null,
+              "technologies": [
+                {
+                  "section": "Upscaling",
+                  "technology": "NVIDIA DLSS"
+                }
+              ],
+              "sdkVersions": [
+                {
+                  "fileName": "Engine/Binaries/Win64/nvngx_dlss.dll",
+                  "baseName": "nvngx_dlss.dll",
+                  "category": "Upscaling",
+                  "technology": "NVIDIA DLSS",
+                  "detectedVersion": "3.7.20",
+                  "fileHash": "6a8818c3c2957b28f0f43f8e2e6f1e4f58f9b0a1",
+                  "fileSize": 1000
+                }
+              ],
+              "antiCheatAudit": {
+                "providers": [],
+                "hasLinuxModule": false,
+                "configFiles": [],
+                "evidencePaths": [],
+                "linuxReadiness": "no_kernel_anticheat_detected"
+              },
+              "storageBreakdown": {
+                "totalFiles": 1,
+                "totalBytes": 1000,
+                "buckets": {
+                  "executablesAndLibraries": {
+                    "fileCount": 1,
+                    "totalBytes": 1000
+                  },
+                  "archivesAndBundles": {
+                    "fileCount": 0,
+                    "totalBytes": 0
+                  },
+                  "audio": {
+                    "fileCount": 0,
+                    "totalBytes": 0
+                  },
+                  "video": {
+                    "fileCount": 0,
+                    "totalBytes": 0
+                  },
+                  "shadersAndCaches": {
+                    "fileCount": 0,
+                    "totalBytes": 0
+                  },
+                  "configAndLocalization": {
+                    "fileCount": 0,
+                    "totalBytes": 0
+                  },
+                  "other": {
+                    "fileCount": 0,
+                    "totalBytes": 0
+                  }
+                },
+                "executables": [],
+                "installTags": []
+              }
+            }
+          ],
+          "latestPatchDelta": {
+            "platform": "Windows",
+            "currentBuildId": "674a00000000000000000002",
+            "previousBuildId": "674a00000000000000000001",
+            "currentBuildVersion": "2.0.0",
+            "previousBuildVersion": "1.0.0",
+            "added": [
+              {
+                "section": "Upscaling",
+                "technology": "NVIDIA DLSS"
+              }
+            ],
+            "removed": [],
+            "sizeDeltas": {
+              "installedSizeBytes": {
+                "current": 2048,
+                "previous": 1536,
+                "delta": 512
+              },
+              "downloadSizeBytes": {
+                "current": null,
+                "previous": null,
+                "delta": null
+              },
+              "manifestFileBytes": {
+                "current": null,
+                "previous": null,
+                "delta": null
+              }
+            }
+          }
+        },
+        "meta": {
+          "offerId": "oracle-offer-1",
+          "platformCount": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "offer-tech-audit-not-found",
+    "request": {
+      "method": "GET",
+      "path": "/v1/offers/missing-offer/tech-audit"
+    },
+    "input": {},
+    "response": {
+      "status": 404,
+      "headers": {
+        "content-type": "application/problem+json",
+        "cache-control": "private, no-store",
+        "cdn-cache-control": "no-store",
+        "cloudflare-cdn-cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        "x-request-id": "req_node_oracle",
+        "etag": "\"1fc537036c7d42f3eb4abe49dcdc307b4a58fdc4\""
+      },
+      "body": {
+        "type": "https://api.egdata.app/problems/offer-not-found",
+        "title": "Not Found",
+        "status": 404,
+        "detail": "No offer exists with this ID.",
+        "instance": "/v1/offers/missing-offer/tech-audit",
+        "code": "OFFER_NOT_FOUND",
+        "requestId": "req_node_oracle"
+      }
+    }
+  },
+  {
+    "name": "radar-all-ok",
+    "request": {
+      "method": "GET",
+      "path": "/v1/radar?lens=all&hours=72&limit=10"
+    },
+    "input": {
+      "changelogs": [
+        {
+          "_id": "cl-oracle-1",
+          "timestamp": { "$date": "2026-11-29T10:30:00.000Z" },
+          "metadata": {
+            "contextType": "offer",
+            "contextId": "oracle-shadow-1",
+            "changes": [
+              { "changeType": "insert", "field": "id" },
+              { "changeType": "update", "field": "releaseDate" },
+              { "changeType": "update", "field": "title" },
+              { "changeType": "update", "field": "description" },
+              { "changeType": "update", "field": "keyImages" }
+            ]
+          }
+        },
+        {
+          "_id": "sweep-1",
+          "timestamp": { "$date": "2026-11-29T09:00:01.000Z" },
+          "metadata": {
+            "contextType": "offer",
+            "contextId": "sweep-a",
+            "changes": [
+              { "changeType": "insert", "field": "tags" },
+              { "changeType": "update", "field": "lastModifiedDate" }
+            ]
+          }
+        },
+        {
+          "_id": "sweep-2",
+          "timestamp": { "$date": "2026-11-29T09:00:02.000Z" },
+          "metadata": {
+            "contextType": "offer",
+            "contextId": "sweep-b",
+            "changes": [
+              { "changeType": "insert", "field": "tags" },
+              { "changeType": "update", "field": "lastModifiedDate" }
+            ]
+          }
+        },
+        {
+          "_id": "sweep-3",
+          "timestamp": { "$date": "2026-11-29T09:00:03.000Z" },
+          "metadata": {
+            "contextType": "offer",
+            "contextId": "sweep-c",
+            "changes": [
+              { "changeType": "insert", "field": "tags" },
+              { "changeType": "update", "field": "lastModifiedDate" }
+            ]
+          }
+        },
+        {
+          "_id": "sweep-4",
+          "timestamp": { "$date": "2026-11-29T09:00:04.000Z" },
+          "metadata": {
+            "contextType": "offer",
+            "contextId": "sweep-d",
+            "changes": [
+              { "changeType": "insert", "field": "tags" },
+              { "changeType": "update", "field": "lastModifiedDate" }
+            ]
+          }
+        },
+        {
+          "_id": "sweep-5",
+          "timestamp": { "$date": "2026-11-29T09:00:05.000Z" },
+          "metadata": {
+            "contextType": "offer",
+            "contextId": "sweep-e",
+            "changes": [
+              { "changeType": "insert", "field": "tags" },
+              { "changeType": "update", "field": "lastModifiedDate" }
+            ]
+          }
+        }
+      ],
+      "builds": [
+        {
+          "_id": { "$oid": "674a00000000000000000012" },
+          "appName": "ShadowOracleApp",
+          "buildVersion": "1.0.0",
+          "labelName": "-Windows",
+          "platform": "Windows",
+          "hash": "hash-shadow-curr",
+          "previousObservedBuildId": { "$oid": "674a00000000000000000011" },
+          "firstSeenAt": { "$date": "2026-11-29T10:00:00.000Z" },
+          "technologies": [
+            { "section": "Upscaling", "technology": "NVIDIA DLSS" }
+          ]
+        }
+      ],
+      "prevBuilds": [
+        {
+          "_id": { "$oid": "674a00000000000000000011" },
+          "appName": "ShadowOracleApp",
+          "buildVersion": "0.1.0",
+          "labelName": "-Windows",
+          "platform": "Windows",
+          "hash": "hash-shadow-prev",
+          "lastSeenAt": { "$date": "2026-07-01T00:00:00.000Z" },
+          "technologies": []
+        }
+      ],
+      "achievementsets": [
+        {
+          "_id": { "$oid": "674a00000000000000000021" },
+          "achievementSetId": "ach-shadow-oracle",
+          "sandboxId": "ns-shadow-oracle",
+          "isBase": true,
+          "achievements": [{ "name": "ACH_1", "xp": 15 }],
+          "updatedAt": { "$date": "2026-11-29T11:00:00.000Z" }
+        }
+      ],
+      "assets": [
+        { "artifactId": "ShadowOracleApp", "itemId": "item-shadow-oracle" }
+      ],
+      "items": [
+        { "id": "item-shadow-oracle", "linkedOffers": ["oracle-shadow-1"] }
+      ],
+      "offers": [
+        {
+          "id": "oracle-shadow-1",
+          "namespace": "ns-shadow-oracle",
+          "title": "Shadow Oracle Game",
+          "offerType": "BASE_GAME",
+          "urlSlug": "shadow-oracle-game",
+          "unsearchable": true,
+          "releaseDate": { "$date": "2026-12-10T00:00:00.000Z" },
+          "items": [{ "id": "item-shadow-oracle" }]
+        }
+      ],
+      "offersStaging": [
+        {
+          "id": "oracle-shadow-1",
+          "namespace": "ns-shadow-oracle",
+          "title": "Shadow Oracle Game"
+        }
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "private, no-cache",
+        "cdn-cache-control": "no-store",
+        "cloudflare-cdn-cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        "x-request-id": "req_node_oracle",
+        "etag": "\"17edac116cbc7c7e6a78d891e73eeec380f1435f\""
+      },
+      "body": {
+        "data": [
+          {
+            "entityId": "oracle-shadow-1",
+            "entityType": "offer",
+            "namespace": "ns-shadow-oracle",
+            "title": "Shadow Oracle Game",
+            "score": 215,
+            "latestActivityAt": "2026-11-29T11:00:00.000Z",
+            "categories": ["builds", "catalog", "dormant", "unreleased"],
+            "signals": [
+              {
+                "kind": "dormant_build_revival",
+                "weight": 40,
+                "timestamp": "2026-11-29T10:00:00.000Z",
+                "summary": "Build revived after 151 days of inactivity",
+                "details": {
+                  "dormantDays": 151,
+                  "buildId": "674a00000000000000000012",
+                  "previousBuildId": "674a00000000000000000011",
+                  "appName": "ShadowOracleApp",
+                  "buildVersion": "1.0.0",
+                  "previousBuildVersion": "0.1.0"
+                }
+              },
+              {
+                "kind": "staging_or_unreleased",
+                "weight": 35,
+                "timestamp": "2026-11-29T11:00:00.000Z",
+                "summary": "Offer is staging, unsearchable, or scheduled for future release",
+                "details": {
+                  "isStaging": true,
+                  "unsearchable": true,
+                  "futureDates": ["releaseDate"]
+                }
+              },
+              {
+                "kind": "offer_inserted",
+                "weight": 30,
+                "timestamp": "2026-11-29T10:30:00.000Z",
+                "summary": "New offer inserted into catalog",
+                "details": {
+                  "changelogId": "cl-oracle-1",
+                  "contextId": "oracle-shadow-1",
+                  "hasPastReleaseDate": false
+                }
+              },
+              {
+                "kind": "achievement_set_activity",
+                "weight": 25,
+                "timestamp": "2026-11-29T11:00:00.000Z",
+                "summary": "Achievement set updated (1 achievements)",
+                "details": {
+                  "achievementSetId": "ach-shadow-oracle",
+                  "sandboxId": "ns-shadow-oracle",
+                  "isBase": true,
+                  "achievementCount": 1
+                }
+              },
+              {
+                "kind": "release_date_shift",
+                "weight": 25,
+                "timestamp": "2026-11-29T10:30:00.000Z",
+                "summary": "Release/visibility date changed (releaseDate)",
+                "details": {
+                  "changelogId": "cl-oracle-1",
+                  "contextType": "offer",
+                  "contextId": "oracle-shadow-1",
+                  "fields": ["releaseDate"]
+                }
+              },
+              {
+                "kind": "new_build_observed",
+                "weight": 20,
+                "timestamp": "2026-11-29T10:00:00.000Z",
+                "summary": "New Windows build observed (1.0.0)",
+                "details": {
+                  "buildId": "674a00000000000000000012",
+                  "appName": "ShadowOracleApp",
+                  "buildVersion": "1.0.0",
+                  "labelName": "-Windows",
+                  "platform": "Windows"
+                }
+              },
+              {
+                "kind": "build_tech_change",
+                "weight": 15,
+                "timestamp": "2026-11-29T10:00:00.000Z",
+                "summary": "Build technology stack changed (+1 / -0)",
+                "details": {
+                  "buildId": "674a00000000000000000012",
+                  "previousBuildId": "674a00000000000000000011",
+                  "added": [
+                    {
+                      "section": "Upscaling",
+                      "technology": "NVIDIA DLSS"
+                    }
+                  ],
+                  "removed": []
+                }
+              },
+              {
+                "kind": "staging_branch_build",
+                "weight": 15,
+                "timestamp": "2026-11-29T10:00:00.000Z",
+                "summary": "Non-live branch build (-Windows)",
+                "details": {
+                  "buildId": "674a00000000000000000012",
+                  "appName": "ShadowOracleApp",
+                  "labelName": "-Windows"
+                }
+              },
+              {
+                "kind": "metadata_burst",
+                "weight": 10,
+                "timestamp": "2026-11-29T10:30:00.000Z",
+                "summary": "Metadata burst across 5 fields",
+                "details": {
+                  "changelogId": "cl-oracle-1",
+                  "contextType": "offer",
+                  "contextId": "oracle-shadow-1",
+                  "fieldCount": 5,
+                  "fields": [
+                    "description",
+                    "id",
+                    "keyImages",
+                    "releaseDate",
+                    "title"
+                  ]
+                }
+              }
+            ],
+            "offer": {
+              "id": "oracle-shadow-1",
+              "namespace": "ns-shadow-oracle",
+              "title": "Shadow Oracle Game",
+              "offerType": "BASE_GAME",
+              "urlSlug": "shadow-oracle-game",
+              "unsearchable": true,
+              "releaseDate": "2026-12-10T00:00:00.000Z",
+              "isStaging": true
+            }
+          }
+        ],
+        "meta": {
+          "count": 1,
+          "lens": "all",
+          "windowHours": 72,
+          "scannedChangelogs": 6,
+          "suppressedSweepEvents": 5,
+          "scannedBuilds": 1,
+          "scannedAchievementSets": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "radar-invalid-lens",
+    "request": {
+      "method": "GET",
+      "path": "/v1/radar?lens=bogus"
+    },
+    "input": {},
+    "response": {
+      "status": 400,
+      "headers": {
+        "content-type": "application/problem+json",
+        "cache-control": "private, no-store",
+        "cdn-cache-control": "no-store",
+        "cloudflare-cdn-cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        "x-request-id": "req_node_oracle",
+        "etag": "\"d58cd59d58a36b3034e342c7d42ffb24c8934653\""
+      },
+      "body": {
+        "type": "https://api.egdata.app/problems/invalid-query",
+        "title": "Bad Request",
+        "status": 400,
+        "detail": "One or more query parameters are invalid or not supported.",
+        "instance": "/v1/radar",
+        "code": "INVALID_QUERY",
+        "requestId": "req_node_oracle",
+        "errors": [
+          {
+            "parameter": "lens",
+            "pointer": "/lens",
+            "code": "INVALID_VALUE",
+            "message": "Invalid option: expected one of \"all\"|\"unreleased\"|\"dormant\"|\"builds\""
+          }
+        ]
+      }
+    }
+  }
+]

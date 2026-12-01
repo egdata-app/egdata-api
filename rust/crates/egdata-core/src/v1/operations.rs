@@ -1,4 +1,4 @@
-//! Static metadata registry for all 155 `/v1` API operations.
+//! Static metadata registry for all 160 `/v1` API operations.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -388,6 +388,17 @@ fn catalog_operations() -> Vec<V1OperationMetadata> {
                 }),
             )
             .leg(&["/catalog/hydrate"]),
+        op("getActivityRadar", V1HttpMethod::Get, "/v1/radar", "Behind-the-scenes store activity radar", &["Catalog", "Discovery"], V1Scope::CatalogRead, V1AuthMode::Key)
+            .desc("Fuses recent catalog changelogs, build updates, and achievement-set activity into ranked store intelligence signals while suppressing automated store-wide burst sweeps.")
+            .policy(V1ExpensivePolicy::Heavy)
+            .params(vec![
+                query_parameter("lens", "Signal lens filter: `all` (default), `unreleased`, `dormant`, or `builds`.", json!({ "type": "string", "enum": ["all", "unreleased", "dormant", "builds"], "default": "all" }), Some(false)),
+                query_parameter("hours", "Lookback window in hours. Defaults to 72; maximum 168.", json!({ "type": "integer", "minimum": 1, "maximum": 168, "default": 72 }), Some(false)),
+                query_parameter("limit", "Maximum number of radar items to return. Defaults to 20; maximum 50.", json!({ "type": "integer", "minimum": 1, "maximum": 50, "default": 20 }), Some(false)),
+                country_parameter(),
+                locale_parameter(),
+            ])
+            .resp_desc("Array of ranked radar intelligence items plus `meta` scan and sweep-suppression counts."),
     ]
 }
 
@@ -590,6 +601,10 @@ fn offer_details_operations() -> Vec<V1OperationMetadata> {
             .desc("Returns the deduplicated technologies reported by the latest build of each asset belonging to the offer.")
             .params(vec![offer_id()])
             .leg(&["/offers/{id}/technologies"]),
+        op("getOfferTechAudit", V1HttpMethod::Get, "/v1/offers/{id}/tech-audit", "Offer technology and manifest audit", &["Offer Details"], V1Scope::OffersRead, V1AuthMode::Key)
+            .desc("Inspects the latest verified build per platform for the offer's assets, returning deduplicated technologies, SDK fingerprints, anti-cheat and Linux readiness audit, per-platform storage breakdowns, and latest patch deltas.")
+            .policy(V1ExpensivePolicy::Heavy)
+            .params(vec![offer_id()]),
         op("getOfferBuilds", V1HttpMethod::Get, "/v1/offers/{id}/builds", "Offer builds", &["Offer Details"], V1Scope::OffersRead, V1AuthMode::Key)
             .desc("Returns up to 50 recently updated builds for the offer's assets, including manifest and size summaries.")
             .params(vec![offer_id()])
@@ -1394,6 +1409,28 @@ fn builds_operations() -> Vec<V1OperationMetadata> {
             .params(vec![path_parameter("id", "Build document identifier.")])
             .resp_desc("Object keyed by install tag with `{ files, size }` values and `meta.truncated`.")
             .leg(&["/builds/{id}/install-options"]),
+        op("inspectBuild", V1HttpMethod::Get, "/v1/builds/{id}/inspect", "Deep inspect a build manifest", &["Builds"], V1Scope::BuildsRead, V1AuthMode::Key)
+            .desc("Streams the build's file snapshot to surface detected SDK/upscaler/engine binaries, anti-cheat and Linux/Proton readiness audit, and deterministic storage breakdowns.")
+            .policy(V1ExpensivePolicy::Heavy)
+            .params(vec![path_parameter("id", "Build document identifier.")])
+            .resp_desc("Build inspection report with `sdkVersions`, `antiCheatAudit`, and `storageBreakdown`."),
+        op("listTechnologies", V1HttpMethod::Get, "/v1/technologies", "List observed build technologies", &["Technologies"], V1Scope::BuildsRead, V1AuthMode::Key)
+            .desc("Aggregates technologies across verified builds with distinct app counts, build counts, supported platforms, and latest observation timestamp.")
+            .params(vec![
+                query_parameter("section", "Optional case-insensitive technology section filter.", json!({ "type": "string", "minLength": 1, "maxLength": 64 }), Some(false)),
+                query_parameter("platform", "Optional target platform filter.", json!({ "type": "string", "minLength": 1, "maxLength": 32 }), Some(false)),
+                query_parameter("limit", "Maximum number of technologies to return. Defaults to 50; maximum 100.", json!({ "type": "integer", "minimum": 1, "maximum": 100, "default": 50 }), Some(false)),
+            ])
+            .resp_desc("Array of aggregated technology entries plus `meta.totalTechnologies`."),
+        op("listTechnologyTransitions", V1HttpMethod::Get, "/v1/technologies/transitions", "List recent technology transitions across builds", &["Technologies"], V1Scope::BuildsRead, V1AuthMode::Key)
+            .desc("Compares recent verified builds against their previous observed build to surface newly added or removed technologies alongside lightweight offer metadata.")
+            .params(vec![
+                query_parameter("technology", "Optional case-insensitive technology name filter.", json!({ "type": "string", "minLength": 1, "maxLength": 100 }), Some(false)),
+                query_parameter("direction", "Transition direction filter: `added`, `removed`, or `all` (default).", json!({ "type": "string", "enum": ["added", "removed", "all"], "default": "all" }), Some(false)),
+                query_parameter("days", "Lookback window in days. Defaults to 30; maximum 90.", json!({ "type": "integer", "minimum": 1, "maximum": 90, "default": 30 }), Some(false)),
+                query_parameter("limit", "Maximum number of transitions to return. Defaults to 20; maximum 50.", json!({ "type": "integer", "minimum": 1, "maximum": 50, "default": 20 }), Some(false)),
+            ])
+            .resp_desc("Array of technology transitions with `added`, `removed`, size deltas, and resolved offer summaries."),
         op("resolveLauncherRecords", V1HttpMethod::Post, "/v1/builds/resolve-launcher-records", "Resolve parsed Windows manifests to launcher metadata", &["Builds"], V1Scope::BuildsRead, V1AuthMode::Key)
             .desc("Resolves bounded, path-free metadata from parsed Windows manifests. Results preserve request order and echo each `requestId` with its per-candidate status. Ambiguous catalog, asset, and parent relationships are reported as `ambiguous` instead of guessing.")
             .policy(V1ExpensivePolicy::Bulk)
@@ -1738,11 +1775,11 @@ fn assets_operations() -> Vec<V1OperationMetadata> {
     ]
 }
 
-/// Returns the complete static slice of all 155 `/v1` operations.
+/// Returns the complete static slice of all 160 `/v1` operations.
 pub fn v1_operations() -> &'static [V1OperationMetadata] {
     static OPERATIONS: OnceLock<Vec<V1OperationMetadata>> = OnceLock::new();
     OPERATIONS.get_or_init(|| {
-        let mut ops = Vec::with_capacity(155);
+        let mut ops = Vec::with_capacity(160);
         ops.extend(system_operations());
         ops.extend(catalog_operations());
         ops.extend(offers_operations());
@@ -1817,13 +1854,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_all_155_operations_registered_and_unique() {
+    fn test_all_160_operations_registered_and_unique() {
         let all = v1_operations();
-        assert_eq!(all.len(), 155);
+        assert_eq!(all.len(), 160);
 
         let public = v1_public_operations();
-        // 6 XML + 4 Image = 10 excluded -> 145 public operations
-        assert_eq!(public.len(), 145);
+        // 6 XML + 4 Image = 10 excluded -> 150 public operations
+        assert_eq!(public.len(), 150);
 
         let legacy_map = v1_operations_by_legacy_path();
         assert_eq!(

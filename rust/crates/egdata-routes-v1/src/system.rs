@@ -18,18 +18,17 @@ use egdata_core::ports::MongoFindOptions;
 use egdata_core::sitemap::{OFFER_SITEMAP_PAGE_LIMIT, get_offer_sitemap_entries};
 use egdata_core::v1::{
     CursorBinding, CursorSortValue, MAX_PAGE_LIMIT, MongoSortField, NullsOrder, ProblemError,
-    SortDirection, country_and_region, decode_cursor_with,
-    encode_cursor_with, iso_or_null, mongo_keyset_filter, mongo_sort_spec, page_meta,
-    parse_integer, parse_pagination_map, regional_params, require_id_param, serialize_offer,
-    string_id, trim_page,
+    SortDirection, country_and_region, decode_cursor_with, encode_cursor_with, iso_or_null,
+    mongo_keyset_filter, mongo_sort_spec, page_meta, parse_integer, parse_pagination_map,
+    regional_params, require_id_param, serialize_offer, string_id, trim_page,
 };
 use serde_json::{Map, Value, json};
 
-use crate::state::AppState;
 use crate::helpers::{
     V1ErrorResponse, V1RequestContext, json_success, parse_strict_query_uri, v1_cache_get,
     v1_cache_key, v1_cache_set,
 };
+use crate::state::AppState;
 
 const XML_CACHE_CONTROL: &str = "private, max-age=3600, stale-while-revalidate=604800";
 const SITEMAP_PAGE_SIZE: usize = 1_000;
@@ -95,26 +94,6 @@ pub fn internal_error() -> ProblemError {
         "The API could not complete the request. Retry later and include the request ID when contacting support.",
     )
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 fn native_response(
     method: &Method,
@@ -345,6 +324,7 @@ async fn get_offers_sitemap(
                 collation: None,
                 skip: Some(skip),
                 limit: Some(OFFER_SITEMAP_PAGE_LIMIT as i64),
+                ..Default::default()
             },
         )
         .await
@@ -423,6 +403,7 @@ async fn item_sitemap_handler(
                 collation: None,
                 skip: Some(skip),
                 limit: Some(SITEMAP_PAGE_SIZE as i64),
+                ..Default::default()
             },
         )
         .await
@@ -586,6 +567,7 @@ async fn get_sandboxes_sitemap(
                 collation: None,
                 skip: Some(skip),
                 limit: Some(SITEMAP_PAGE_SIZE as i64),
+                ..Default::default()
             },
         )
         .await
@@ -660,8 +642,6 @@ async fn get_asset_by_id(
     Ok(json_success(&method, uri.path(), &req_id, asset, None))
 }
 
-
-
 async fn get_stats(
     State(state): State<AppState>,
     method: Method,
@@ -687,7 +667,6 @@ async fn get_stats(
     .await;
     Ok(json_success(&method, uri.path(), &req_id, data, None))
 }
-
 
 async fn run_date_stats(
     state: &AppState,
@@ -805,7 +784,6 @@ async fn get_stats_creations_yearly(
     )
     .await
 }
-
 
 async fn get_stats_homepage(
     State(state): State<AppState>,
@@ -1004,6 +982,7 @@ async fn get_franchise_by_slug(
                     collation: None,
                     skip: None,
                     limit: Some(i64::from(pg.limit) + 1),
+                    ..Default::default()
                 },
             )
             .await
@@ -1188,7 +1167,6 @@ async fn get_franchise_by_slug(
 
 // Mirrors the JSON-relevant portion of Node Number(value) || 0 for franchise stats.
 
-
 pub use egdata_core::v1::serialization::js_string_number;
 
 fn json_num(v: f64) -> Value {
@@ -1343,9 +1321,9 @@ async fn get_game_awards(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Datelike;
     use async_trait::async_trait;
     use axum::http::Request;
+    use chrono::Datelike;
     use egdata_core::error::CoreError;
     use egdata_core::ports::*;
     use http_body_util::BodyExt;
@@ -1647,11 +1625,13 @@ mod tests {
 
     #[tokio::test]
     async fn system_and_stats_http_match_node_oracle() {
+        use sha1::Sha1;
         use sha2::{Digest, Sha256};
         use tower::ServiceExt;
-        let cases: Vec<Value> =
-            serde_json::from_str(include_str!("../../egdata-api/tests/fixtures/system-http-node.json"))
-                .unwrap();
+        let cases: Vec<Value> = serde_json::from_str(include_str!(
+            "../../egdata-api/tests/fixtures/system-http-node.json"
+        ))
+        .unwrap();
         for case in cases {
             let input = &case["input"];
             let store = Arc::new(MockStore::default());
@@ -1726,12 +1706,36 @@ mod tests {
                 .header("x-request-id", "req_node_oracle")
                 .body(Body::empty())
                 .unwrap();
-            let mut actual = egdata_api_test_support::capture_response(
-                app.oneshot(request).await.unwrap(),
-            )
-            .await;
+            let mut actual =
+                egdata_api_test_support::capture_response(app.oneshot(request).await.unwrap())
+                    .await;
             if case["name"] == "openapi" {
-                actual["body"] = json!({"sha256":hex::encode(Sha256::digest(actual["body"].to_string().as_bytes()))});
+                let full_body = actual["body"].to_string();
+                let expected_full_etag =
+                    format!("\"{}\"", hex::encode(Sha1::digest(full_body.as_bytes())));
+                assert_eq!(actual["headers"]["etag"], expected_full_etag);
+
+                let mut node_body = actual["body"].clone();
+                let paths = node_body["paths"].as_object_mut().unwrap();
+                for rust_only_path in [
+                    "/v1/technologies",
+                    "/v1/technologies/transitions",
+                    "/v1/builds/{id}/inspect",
+                    "/v1/offers/{id}/tech-audit",
+                    "/v1/radar",
+                ] {
+                    assert!(
+                        paths.shift_remove(rust_only_path).is_some(),
+                        "expected Rust OpenAPI document to include {rust_only_path}"
+                    );
+                }
+                let node_json = node_body.to_string();
+                actual["body"] =
+                    json!({"sha256": hex::encode(Sha256::digest(node_json.as_bytes()))});
+                actual["headers"]["etag"] = json!(format!(
+                    "\"{}\"",
+                    hex::encode(Sha1::digest(node_json.as_bytes()))
+                ));
             }
             let name = &case["name"];
             assert_eq!(actual, case["response"], "{name}");
@@ -1781,9 +1785,10 @@ mod tests {
 
     #[tokio::test]
     async fn native_http_matches_canonical_node_oracle() {
-        let cases: Vec<Value> =
-            serde_json::from_str(include_str!("../../egdata-api/tests/fixtures/native-http-node.json"))
-                .unwrap();
+        let cases: Vec<Value> = serde_json::from_str(include_str!(
+            "../../egdata-api/tests/fixtures/native-http-node.json"
+        ))
+        .unwrap();
         for case in cases {
             let store = Arc::new(MockStore::default());
             let rows: Vec<Document> = if let Some(raw) = case["input"]["wireRows"].as_array() {
@@ -1839,10 +1844,9 @@ mod tests {
                 request_id: "req_node_oracle".into(),
                 key: None,
             });
-            let actual = egdata_api_test_support::capture_response(
-                app.oneshot(request).await.unwrap(),
-            )
-            .await;
+            let actual =
+                egdata_api_test_support::capture_response(app.oneshot(request).await.unwrap())
+                    .await;
             let name = &case["name"];
             assert_eq!(actual, case["response"], "{name} response");
         }
@@ -1850,9 +1854,10 @@ mod tests {
 
     #[tokio::test]
     async fn asset_http_and_io_match_canonical_node_oracle() {
-        let cases: Vec<Value> =
-            serde_json::from_str(include_str!("../../egdata-api/tests/fixtures/assets-http-node.json"))
-                .unwrap();
+        let cases: Vec<Value> = serde_json::from_str(include_str!(
+            "../../egdata-api/tests/fixtures/assets-http-node.json"
+        ))
+        .unwrap();
         for case in cases {
             let input = &case["input"];
             let store = Arc::new(MockStore {
@@ -1895,10 +1900,9 @@ mod tests {
                 request_id: "req_node_oracle".into(),
                 key: None,
             });
-            let actual = egdata_api_test_support::capture_response(
-                app.oneshot(request).await.unwrap(),
-            )
-            .await;
+            let actual =
+                egdata_api_test_support::capture_response(app.oneshot(request).await.unwrap())
+                    .await;
             let calls = json!(*store.calls.lock().await);
             let name = &case["name"];
             assert_eq!(actual, case["response"], "{name} response");

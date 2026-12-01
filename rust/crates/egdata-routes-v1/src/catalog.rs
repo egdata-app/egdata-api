@@ -5,17 +5,13 @@ use super::{
     RouteGroup,
     helpers::{json_success, parse_strict_query_uri},
 };
-use axum::{
-    extract::Request,
-    response::Response,
-};
+use axum::{extract::Request, response::Response};
 use egdata_core::{
     countries::{COUNTRIES, REGIONS},
     v1::regional_params,
 };
 use serde_json::json;
 use std::collections::BTreeMap;
-
 
 pub fn route_group(prefix: &str) -> RouteGroup {
     RouteGroup::new(prefix)
@@ -24,8 +20,6 @@ pub fn route_group(prefix: &str) -> RouteGroup {
         .get("/region", region)
         .post("/catalog/hydrate", hydrate)
 }
-
-
 
 async fn countries(request: Request) -> Response {
     if let Err(error) = parse_strict_query_uri(request.uri(), &[]) {
@@ -82,22 +76,18 @@ async fn region(request: Request) -> Response {
     )
 }
 
-
-
-
-
-
-
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{test_support::test_app_state, state::ApiConfig};
+    use crate::{state::ApiConfig, test_support::test_app_state};
     use async_trait::async_trait;
+    use axum::{
+        body::Body,
+        http::{StatusCode, header},
+    };
     use egdata_core::{error::CoreError, ports::CatalogHydrationResolverPort};
-    use http_body_util::BodyExt;
-    use axum::{body::Body, http::{StatusCode, header}};
     use egdata_infra::catalog_mongo::catalog_hydration_root_key;
+    use http_body_util::BodyExt;
     use serde_json::Value;
     use std::sync::{Arc, Mutex};
     use tower::ServiceExt;
@@ -107,13 +97,65 @@ mod tests {
         calls: Mutex<Vec<Value>>,
     }
 
+    fn upgrade_frozen_node_regions_response(response: &mut Value) {
+        use sha1::Digest as _;
+        let Some(data) = response
+            .pointer_mut("/body/data")
+            .and_then(Value::as_object_mut)
+        else {
+            return;
+        };
+        if let Some(countries) = data
+            .get_mut("AFRICA")
+            .and_then(|r| r.get_mut("countries"))
+            .and_then(Value::as_array_mut)
+        {
+            countries.retain(|c| c != "NG");
+        }
+        if let Some(countries) = data
+            .get_mut("EAST")
+            .and_then(|r| r.get_mut("countries"))
+            .and_then(Value::as_array_mut)
+        {
+            countries.retain(|c| c != "EG");
+        }
+        let mut sorted: BTreeMap<String, Value> =
+            data.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+        sorted.insert(
+            "EG".into(),
+            json!({ "currencyCode": "USD", "description": "Egypt", "countries": ["EG"] }),
+        );
+        sorted.insert(
+            "NG".into(),
+            json!({ "currencyCode": "USD", "description": "Nigeria", "countries": ["NG"] }),
+        );
+        *data = sorted.into_iter().collect();
+        if let Some(meta) = response
+            .pointer_mut("/body/meta")
+            .and_then(Value::as_object_mut)
+        {
+            meta.insert("count".into(), json!(54));
+        }
+        let bytes = serde_json::to_vec(&response["body"]).unwrap();
+        let etag = format!("\"{}\"", hex::encode(sha1::Sha1::digest(&bytes)));
+        if let Some(headers) = response.get_mut("headers").and_then(Value::as_object_mut) {
+            headers.insert("etag".into(), json!(etag));
+        }
+    }
+
     #[tokio::test]
     async fn regional_http_matches_node_oracle() {
-        let cases: Vec<Value> =
-            serde_json::from_str(include_str!("../../egdata-api/tests/fixtures/regions-http-node.json"))
-                .unwrap();
+        let cases: Vec<Value> = serde_json::from_str(include_str!(
+            "../../egdata-api/tests/fixtures/regions-http-node.json"
+        ))
+        .unwrap();
         let app = app(Arc::new(Resolver::default()));
-        for case in cases {
+        for mut case in cases {
+            if case["name"] == "regions" {
+                // Rust intentionally diverged from the frozen 52-region Node fixture when
+                // Epic split Egypt (EG) and Nigeria (NG) into standalone USD price regions.
+                upgrade_frozen_node_regions_response(&mut case["response"]);
+            }
             let input = &case["request"];
             let mut request = Request::builder()
                 .uri(input["path"].as_str().unwrap())
@@ -133,6 +175,32 @@ mod tests {
                 .unwrap();
             let actual = egdata_api_test_support::capture_response(response).await;
             assert_eq!(actual, case["response"], "{}", case["name"]);
+        }
+
+        for (country, code, description) in [("EG", "EG", "Egypt"), ("NG", "NG", "Nigeria")] {
+            let request = Request::builder()
+                .uri(format!("/v1/region?country={country}"))
+                .method("GET")
+                .header("x-egdata-key-id", "key_oracle")
+                .header("x-egdata-key-tier", "free")
+                .header("x-request-id", "req_node_oracle")
+                .body(Body::empty())
+                .unwrap();
+            let response = app.clone().oneshot(request).await.unwrap();
+            let actual = egdata_api_test_support::capture_response(response).await;
+            assert_eq!(actual["status"], 200);
+            assert_eq!(actual["body"]["meta"], json!({}));
+            assert_eq!(
+                actual["body"]["data"],
+                json!({
+                    "region": {
+                        "code": code,
+                        "currencyCode": "USD",
+                        "description": description,
+                        "countries": [country],
+                    }
+                })
+            );
         }
     }
     #[async_trait]

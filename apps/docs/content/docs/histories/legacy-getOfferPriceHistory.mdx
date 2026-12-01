@@ -5,6 +5,17 @@ description: History for GET /offers/{id}/price-history
 
 `GET /offers/{id}/price-history` — active. Recorded dates are not deployment dates.
 
+## 2026-12-01 — Add standalone EG and NG USD price regions and IARC v10 age ratings for SA and TW
+
+Record: [egypt-nigeria-regions-and-iarc-v10-ratings](https://github.com/egdata-app/egdata-api/blob/main/changes/records/egypt-nigeria-regions-and-iarc-v10-ratings.json).
+
+- **legacy GET /offers/&#123;id&#125;/price-history** (getOfferPriceHistory; changed; compatible)
+  - Before: Country lookups mapped EG to EAST and NG to AFRICA; multi-region queries and region validation recognized 52 pricing regions without EG or NG.
+  - After: Country lookups map EG to standalone USD region EG and NG to standalone USD region NG; multi-region queries and explicit region filters now include all 54 pricing regions including EG and NG.
+  - Client action: Clients iterating multi-region price maps or passing region=EG / region=NG will now receive standalone EG and NG entries.
+
+Verification: cd rust && cargo fmt --all -- --check; cd rust && cargo clippy --locked --workspace --all-targets -- -D warnings; cd rust && cargo test --workspace --locked; pnpm test; pnpm build; pnpm openapi:check; pnpm docs:check; pnpm release:check --base HEAD.
+
 ## 2026-11-13 — Fix container startup after Aikido removal
 
 Record: [fix-container-startup](https://github.com/egdata-app/egdata-api/blob/main/changes/records/fix-container-startup.json); corrects remove-aikido-runtime.

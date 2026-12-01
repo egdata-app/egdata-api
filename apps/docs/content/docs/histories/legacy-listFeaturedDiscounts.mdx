@@ -5,6 +5,17 @@ description: History for GET /offers/featured-discounts
 
 `GET /offers/featured-discounts` — active. Recorded dates are not deployment dates.
 
+## 2026-12-01 — Add standalone EG and NG USD price regions and IARC v10 age ratings for SA and TW
+
+Record: [egypt-nigeria-regions-and-iarc-v10-ratings](https://github.com/egdata-app/egdata-api/blob/main/changes/records/egypt-nigeria-regions-and-iarc-v10-ratings.json).
+
+- **legacy GET /offers/featured-discounts** (listFeaturedDiscounts; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+
+Verification: cd rust && cargo fmt --all -- --check; cd rust && cargo clippy --locked --workspace --all-targets -- -D warnings; cd rust && cargo test --workspace --locked; pnpm test; pnpm build; pnpm openapi:check; pnpm docs:check; pnpm release:check --base HEAD.
+
 ## 2026-11-26 — Expand anonymous Worker edge caching to high-traffic public catalog, sales, suggestions, and builds routes
 
 Record: [expand-anonymous-edge-cache-v2](https://github.com/egdata-app/egdata-api/blob/main/changes/records/expand-anonymous-edge-cache-v2.json).

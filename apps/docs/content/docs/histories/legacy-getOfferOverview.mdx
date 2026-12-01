@@ -5,6 +5,17 @@ description: History for GET /offers/{id}/overview
 
 `GET /offers/{id}/overview` — active. Recorded dates are not deployment dates.
 
+## 2026-12-01 — Add standalone EG and NG USD price regions and IARC v10 age ratings for SA and TW
+
+Record: [egypt-nigeria-regions-and-iarc-v10-ratings](https://github.com/egdata-app/egdata-api/blob/main/changes/records/egypt-nigeria-regions-and-iarc-v10-ratings.json).
+
+- **legacy GET /offers/&#123;id&#125;/overview** (getOfferOverview; changed; compatible)
+  - Before: Country pricing mapped EG to EAST and NG to AFRICA; ageRating mapped SA and TW to Generic.
+  - After: Country pricing maps EG to standalone USD region EG and NG to standalone USD region NG; ageRating resolves SA to Gmedia (fallback GCAM) and TW to DGSC (fallback CSRR) instead of Generic.
+  - Client action: Clients consuming overview ageRating for SA or TW should expect Gmedia/GCAM or DGSC/CSRR keys.
+
+Verification: cd rust && cargo fmt --all -- --check; cd rust && cargo clippy --locked --workspace --all-targets -- -D warnings; cd rust && cargo test --workspace --locked; pnpm test; pnpm build; pnpm openapi:check; pnpm docs:check; pnpm release:check --base HEAD.
+
 ## 2026-11-13 — Fix container startup after Aikido removal
 
 Record: [fix-container-startup](https://github.com/egdata-app/egdata-api/blob/main/changes/records/fix-container-startup.json); corrects remove-aikido-runtime.

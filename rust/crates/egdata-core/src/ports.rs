@@ -127,7 +127,7 @@ pub trait SessionVerifierPort: Send + Sync {
     }
 }
 
-/// Options for MongoDB `find_many` queries.
+/// Options for MongoDB `find_many` and `find_stream` queries.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct MongoFindOptions {
     pub projection: Option<Document>,
@@ -135,6 +135,7 @@ pub struct MongoFindOptions {
     pub collation: Option<Document>,
     pub skip: Option<u64>,
     pub limit: Option<i64>,
+    pub batch_size: Option<u32>,
 }
 
 /// MongoDB aggregate command options used by the legacy catalog and profile API.

@@ -5,6 +5,17 @@ description: History for GET /v1/region
 
 `GET /v1/region` — active. Recorded dates are not deployment dates.
 
+## 2026-12-01 — Add standalone EG and NG USD price regions and IARC v10 age ratings for SA and TW
+
+Record: [egypt-nigeria-regions-and-iarc-v10-ratings](https://github.com/egdata-app/egdata-api/blob/main/changes/records/egypt-nigeria-regions-and-iarc-v10-ratings.json).
+
+- **v1 GET /v1/region** (getRegion; changed; compatible)
+  - Before: Resolved country=EG to region EAST and country=NG to region AFRICA.
+  - After: Resolves country=EG to standalone USD region EG (Egypt) and country=NG to standalone USD region NG (Nigeria).
+  - Client action: Clients keying regional state by resolved region code will now receive EG for Egypt and NG for Nigeria.
+
+Verification: cd rust && cargo fmt --all -- --check; cd rust && cargo clippy --locked --workspace --all-targets -- -D warnings; cd rust && cargo test --workspace --locked; pnpm test; pnpm build; pnpm openapi:check; pnpm docs:check; pnpm release:check --base HEAD.
+
 ## 2026-11-16 — Accept dashboard console session key identities on v1 endpoints
 
 Record: [console-session-v1-key-context](https://github.com/egdata-app/egdata-api/blob/main/changes/records/console-session-v1-key-context.json).

@@ -1,0 +1,17 @@
+---
+title: v1 getOfferTechAudit
+description: History for GET /v1/offers/{id}/tech-audit
+---
+
+`GET /v1/offers/{id}/tech-audit` — active. Recorded dates are not deployment dates.
+
+## 2026-11-29 — Add v1 technology intelligence endpoints and the behind-the-scenes store activity radar
+
+Record: [tech-intelligence-and-activity-radar](https://github.com/egdata-app/egdata-api/blob/main/changes/records/tech-intelligence-and-activity-radar.json).
+
+- **v1 GET /v1/offers/&#123;id&#125;/tech-audit** (getOfferTechAudit; added; compatible)
+  - Before: No /v1 endpoint existed to aggregate per-platform SDK findings, anti-cheat audits, and latest patch deltas for an offer.
+  - After: GET /v1/offers/&#123;id&#125;/tech-audit inspects the latest verified build per platform across an offer's items and assets, returning deduplicated technologies, SDK fingerprints, combined anti-cheat readiness, and latest patch deltas.
+  - Client action: None
+
+Verification: cd rust && cargo fmt --all -- --check; cd rust && cargo clippy --workspace --all-targets -- -D warnings; cd rust && cargo test --workspace; cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers; node rust/scripts/check-http-oracles.mjs; pnpm openapi:check; pnpm docs:check; pnpm release:check --base main; pnpm build.

@@ -3,6 +3,14 @@ import { describe, expect, it } from "vitest";
 import { buildOpenApiDocument } from "../src/openapi/index.js";
 import { buildV1OpenApiDocument } from "../src/openapi/v1.js";
 
+const RUST_ONLY_V1_PATHS = [
+  "/v1/technologies",
+  "/v1/technologies/transitions",
+  "/v1/builds/{id}/inspect",
+  "/v1/offers/{id}/tech-audit",
+  "/v1/radar",
+];
+
 describe("the public Rust-generated documents preserve the Node origin contracts", () => {
   for (const [filename, build] of [
     ["egdata.openapi.json", buildOpenApiDocument],
@@ -10,6 +18,15 @@ describe("the public Rust-generated documents preserve the Node origin contracts
   ] as const) {
     it(filename, () => {
       const published = readFileSync(new URL("../openapi/" + filename, import.meta.url), "utf8");
+      if (filename === "egdata.v1.openapi.json") {
+        const doc = JSON.parse(published) as { paths: Record<string, unknown> };
+        for (const path of RUST_ONLY_V1_PATHS) {
+          expect(doc.paths).toHaveProperty(path);
+          delete doc.paths[path];
+        }
+        expect(JSON.stringify(doc, null, 2)).toBe(JSON.stringify(build(), null, 2));
+        return;
+      }
       expect(published.trimEnd()).toBe(JSON.stringify(build(), null, 2));
     });
   }

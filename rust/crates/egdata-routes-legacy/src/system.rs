@@ -1,6 +1,5 @@
 use super::{Routes, internal_error, json_response};
-use crate::{state::AppState};
-use egdata_http_core::shared::catalog::{MAX_REQUEST_BYTES, hydration_response, parse_hydration_request};
+use crate::state::AppState;
 use axum::{
     body::{Body, Bytes, to_bytes},
     extract::{Path, Request, State},
@@ -12,6 +11,9 @@ use egdata_core::{
     countries::{COUNTRIES, REGIONS, RegionInfo},
     error::CoreError,
     v1::serialization::node_json,
+};
+use egdata_http_core::shared::catalog::{
+    MAX_REQUEST_BYTES, hydration_response, parse_hydration_request,
 };
 use egdata_infra::bson_json::bson_doc_to_js_json;
 use serde_json::{Value, json};
@@ -256,10 +258,43 @@ async fn hydrate(State(state): State<AppState>, req: Request) -> Response {
 }
 
 #[cfg(test)]
-#[tokio::test]
-async fn legacy_system_http_node_oracle() {
-    egdata_api_oracle::replay_legacy_oracle(include_str!(
-        "../../egdata-api/tests/fixtures/legacy-system-http-node.json"
-    ))
-    .await;
+mod tests {
+    use axum::{body::Body, http::Request};
+    use egdata_api_test_support::{capture_response, test_app_state};
+    use egdata_http_core::state::ApiConfig;
+    use serde_json::json;
+    use tower::ServiceExt;
+
+    #[tokio::test]
+    async fn legacy_system_http_node_oracle() {
+        egdata_api_oracle::replay_legacy_oracle(include_str!(
+            "../../egdata-api/tests/fixtures/legacy-system-http-node.json"
+        ))
+        .await;
+    }
+
+    #[tokio::test]
+    async fn legacy_region_resolves_egypt_and_nigeria_as_standalone_usd_regions() {
+        let state = test_app_state(ApiConfig::default());
+        let app = egdata_api::runtime::application(state);
+        for (country, description) in [("EG", "Egypt"), ("NG", "Nigeria")] {
+            let req = Request::builder()
+                .uri(format!("/region?country={country}"))
+                .body(Body::empty())
+                .unwrap();
+            let res = capture_response(app.clone().oneshot(req).await.unwrap()).await;
+            assert_eq!(res["status"], 200);
+            assert_eq!(
+                res["body"],
+                json!({
+                    "region": {
+                        "code": country,
+                        "currencyCode": "USD",
+                        "description": description,
+                        "countries": [country]
+                    }
+                })
+            );
+        }
+    }
 }

@@ -1,0 +1,73 @@
+{
+  "id": "tech-intelligence-and-activity-radar",
+  "recordedDate": "2026-11-29",
+  "title": "Add v1 technology intelligence endpoints and the behind-the-scenes store activity radar",
+  "endpoints": [
+    {
+      "apiVersion": "v1",
+      "operationId": "listTechnologies",
+      "method": "GET",
+      "path": "/v1/technologies",
+      "type": "added",
+      "compatibility": "compatible",
+      "before": "No /v1 endpoint existed to aggregate observed technologies across verified builds.",
+      "after": "GET /v1/technologies aggregates technologies across verified builds with distinct app counts, build counts, supported platforms, and latest observation timestamps, supporting section, platform, and limit filters.",
+      "clientAction": "None"
+    },
+    {
+      "apiVersion": "v1",
+      "operationId": "listTechnologyTransitions",
+      "method": "GET",
+      "path": "/v1/technologies/transitions",
+      "type": "added",
+      "compatibility": "compatible",
+      "before": "No /v1 endpoint existed to list recent technology additions or removals across consecutive builds.",
+      "after": "GET /v1/technologies/transitions compares recent verified builds against their previousObservedBuildId to return added and removed technologies, size deltas, and linked offer summaries.",
+      "clientAction": "None"
+    },
+    {
+      "apiVersion": "v1",
+      "operationId": "inspectBuild",
+      "method": "GET",
+      "path": "/v1/builds/{id}/inspect",
+      "type": "added",
+      "compatibility": "compatible",
+      "before": "No /v1 endpoint existed to perform deep static manifest inspection for SDKs, anti-cheat modules, and storage breakdowns.",
+      "after": "GET /v1/builds/{id}/inspect streams the build file snapshot to surface detected SDK/upscaler/engine versions, anti-cheat and Linux/Proton readiness audits, and deterministic storage breakdowns.",
+      "clientAction": "None"
+    },
+    {
+      "apiVersion": "v1",
+      "operationId": "getOfferTechAudit",
+      "method": "GET",
+      "path": "/v1/offers/{id}/tech-audit",
+      "type": "added",
+      "compatibility": "compatible",
+      "before": "No /v1 endpoint existed to aggregate per-platform SDK findings, anti-cheat audits, and latest patch deltas for an offer.",
+      "after": "GET /v1/offers/{id}/tech-audit inspects the latest verified build per platform across an offer's items and assets, returning deduplicated technologies, SDK fingerprints, combined anti-cheat readiness, and latest patch deltas.",
+      "clientAction": "None"
+    },
+    {
+      "apiVersion": "v1",
+      "operationId": "getActivityRadar",
+      "method": "GET",
+      "path": "/v1/radar",
+      "type": "added",
+      "compatibility": "compatible",
+      "before": "No /v1 endpoint existed to fuse store changelogs, build updates, staging offers, and achievement sets into noise-suppressed activity radar signals.",
+      "after": "GET /v1/radar suppresses automated store-wide changelog burst sweeps and fuses non-noise catalog, build, dormant-revival, staging/unreleased, and achievement-set signals into ranked radar items filtered by lens (all, unreleased, dormant, builds).",
+      "clientAction": "None"
+    }
+  ],
+  "verification": [
+    "cd rust && cargo fmt --all -- --check",
+    "cd rust && cargo clippy --workspace --all-targets -- -D warnings",
+    "cd rust && cargo test --workspace",
+    "cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers",
+    "node rust/scripts/check-http-oracles.mjs",
+    "pnpm openapi:check",
+    "pnpm docs:check",
+    "pnpm release:check --base main",
+    "pnpm build"
+  ]
+}

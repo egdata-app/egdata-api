@@ -1,15 +1,15 @@
 //! Replay reads at the same Mongo and Redis boundaries as the Node fixture.
-use egdata_api_test_support::{capture_response, test_app_state};
-use egdata_http_core::state::ApiConfig;
-use egdata_routes_v1::router;
 use async_trait::async_trait;
 use axum::{body::Body, http::Request};
 use bson::{Bson, Document};
+use egdata_api_test_support::{capture_response, test_app_state};
 use egdata_core::{
     error::CoreError,
     ports::{MongoFindOptions, MongoStorePort, ResponseCachePort},
 };
+use egdata_http_core::state::ApiConfig;
 use egdata_infra::bson_json::bson_doc_to_js_json;
+use egdata_routes_v1::router;
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 use tower::ServiceExt;
@@ -36,11 +36,72 @@ fn giveaway_lookup_id(call: &Value) -> Option<&str> {
     }
 }
 
+/// Upgrade frozen 52-region Node trace filters (`$in` lists) to include the standalone
+/// Egypt (`EG`) and Nigeria (`NG`) pricing regions introduced after Node was frozen.
+fn upgrade_frozen_node_trace(mut trace: Vec<Value>) -> Vec<Value> {
+    for entry in &mut trace {
+        if let Some(regions) = entry
+            .pointer_mut("/call/query/region/$in")
+            .and_then(Value::as_array_mut)
+            && regions.len() == 52
+            && !regions.iter().any(|r| r == "EG" || r == "NG")
+            && regions.iter().any(|r| r == "AFRICA")
+            && regions.iter().any(|r| r == "EAST")
+        {
+            *regions = egdata_core::countries::REGIONS
+                .iter()
+                .map(|(code, _)| json!(code))
+                .collect();
+        }
+    }
+    trace
+}
+
+/// Upgrade the frozen 52-region Node `GET /regions` response to the 54-region Rust output.
+fn upgrade_frozen_legacy_regions_response(response: &mut Value) {
+    let Some(map) = response.get_mut("body").and_then(Value::as_object_mut) else {
+        return;
+    };
+    if let Some(countries) = map
+        .get_mut("AFRICA")
+        .and_then(|r| r.get_mut("countries"))
+        .and_then(Value::as_array_mut)
+    {
+        countries.retain(|c| c != "NG");
+    }
+    if let Some(countries) = map
+        .get_mut("EAST")
+        .and_then(|r| r.get_mut("countries"))
+        .and_then(Value::as_array_mut)
+    {
+        countries.retain(|c| c != "EG");
+    }
+    let mut sorted: std::collections::BTreeMap<String, Value> =
+        map.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+    sorted.insert(
+        "EG".into(),
+        json!({ "currencyCode": "USD", "description": "Egypt", "countries": ["EG"] }),
+    );
+    sorted.insert(
+        "NG".into(),
+        json!({ "currencyCode": "USD", "description": "Nigeria", "countries": ["NG"] }),
+    );
+    *map = sorted.into_iter().collect();
+    if let Some(headers) = response.get_mut("headers").and_then(Value::as_object_mut) {
+        headers.insert(
+            "etag".into(),
+            json!("\"810469da35570207b501f839afff6b2e556dacf6\""),
+        );
+    }
+}
+
 impl RecordedReads {
     pub fn from_case(case: &Value) -> Self {
         Self {
             name: case["name"].as_str().unwrap().into(),
-            remaining: Mutex::new(case["trace"].as_array().unwrap().clone()),
+            remaining: Mutex::new(upgrade_frozen_node_trace(
+                case["trace"].as_array().unwrap().clone(),
+            )),
             ..Default::default()
         }
     }
@@ -650,7 +711,9 @@ pub async fn replay_mongo_oracle(fixture: &str) {
     for case in cases {
         let reads = Arc::new(RecordedReads {
             name: case["name"].as_str().unwrap().into(),
-            remaining: Mutex::new(case["trace"].as_array().unwrap().clone()),
+            remaining: Mutex::new(upgrade_frozen_node_trace(
+                case["trace"].as_array().unwrap().clone(),
+            )),
             ..Default::default()
         });
         let mut state = test_app_state(ApiConfig {
@@ -707,7 +770,10 @@ pub async fn replay_mongo_oracle(fixture: &str) {
 /// Exercise a legacy route through the same middleware and service calls as a real request.
 pub async fn replay_legacy_oracle(fixture: &str) {
     let cases: Vec<Value> = serde_json::from_str(fixture).unwrap();
-    for case in cases {
+    for mut case in cases {
+        if case["name"] == "legacy /regions" {
+            upgrade_frozen_legacy_regions_response(&mut case["response"]);
+        }
         let reads = Arc::new(RecordedReads::from_case(&case));
         let mut state = test_app_state(ApiConfig::default());
         state.saved_queries = reads.clone();

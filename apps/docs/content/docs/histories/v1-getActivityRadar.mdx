@@ -1,0 +1,28 @@
+---
+title: v1 getActivityRadar
+description: History for GET /v1/radar
+---
+
+`GET /v1/radar` — active. Recorded dates are not deployment dates.
+
+## 2026-12-01 — Add standalone EG and NG USD price regions and IARC v10 age ratings for SA and TW
+
+Record: [egypt-nigeria-regions-and-iarc-v10-ratings](https://github.com/egdata-app/egdata-api/blob/main/changes/records/egypt-nigeria-regions-and-iarc-v10-ratings.json).
+
+- **v1 GET /v1/radar** (getActivityRadar; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+
+Verification: cd rust && cargo fmt --all -- --check; cd rust && cargo clippy --locked --workspace --all-targets -- -D warnings; cd rust && cargo test --workspace --locked; pnpm test; pnpm build; pnpm openapi:check; pnpm docs:check; pnpm release:check --base HEAD.
+
+## 2026-11-29 — Add v1 technology intelligence endpoints and the behind-the-scenes store activity radar
+
+Record: [tech-intelligence-and-activity-radar](https://github.com/egdata-app/egdata-api/blob/main/changes/records/tech-intelligence-and-activity-radar.json).
+
+- **v1 GET /v1/radar** (getActivityRadar; added; compatible)
+  - Before: No /v1 endpoint existed to fuse store changelogs, build updates, staging offers, and achievement sets into noise-suppressed activity radar signals.
+  - After: GET /v1/radar suppresses automated store-wide changelog burst sweeps and fuses non-noise catalog, build, dormant-revival, staging/unreleased, and achievement-set signals into ranked radar items filtered by lens (all, unreleased, dormant, builds).
+  - Client action: None
+
+Verification: cd rust && cargo fmt --all -- --check; cd rust && cargo clippy --workspace --all-targets -- -D warnings; cd rust && cargo test --workspace; cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers; node rust/scripts/check-http-oracles.mjs; pnpm openapi:check; pnpm docs:check; pnpm release:check --base main; pnpm build.

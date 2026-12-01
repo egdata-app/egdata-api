@@ -60,9 +60,9 @@ pub const REGIONS: &[RegionDefinition] = &[
         description: "Africa",
         countries: &[
             "LR", "TZ", "DJ", "LS", "YE", "UG", "MA", "DZ", "MG", "ML", "EH", "MR", "MU", "MW",
-            "MZ", "ER", "AO", "ET", "NA", "ZM", "NE", "NG", "ZW", "BF", "RW", "BI", "BJ", "SC",
-            "SD", "BW", "SL", "KE", "GA", "SN", "SO", "SS", "CD", "ST", "GH", "KM", "CF", "CG",
-            "CI", "GM", "SZ", "GN", "GQ", "CM", "GW", "TD", "TG", "CV", "TN",
+            "MZ", "ER", "AO", "ET", "NA", "ZM", "NE", "ZW", "BF", "RW", "BI", "BJ", "SC", "SD",
+            "BW", "SL", "KE", "GA", "SN", "SO", "SS", "CD", "ST", "GH", "KM", "CF", "CG", "CI",
+            "GM", "SZ", "GN", "GQ", "CM", "GW", "TD", "TG", "CV", "TN",
         ],
     },
     RegionDefinition {
@@ -157,8 +157,14 @@ pub const REGIONS: &[RegionDefinition] = &[
         currency_code: "USD",
         description: "Middle East/Central Asia",
         countries: &[
-            "MN", "EG", "PS", "JO", "AF", "SY", "IQ", "IR", "MV", "LY", "LB", "PK", "OM", "LK",
+            "MN", "PS", "JO", "AF", "SY", "IQ", "IR", "MV", "LY", "LB", "PK", "OM", "LK",
         ],
+    },
+    RegionDefinition {
+        code: "EG",
+        currency_code: "USD",
+        description: "Egypt",
+        countries: &["EG"],
     },
     RegionDefinition {
         code: "EURO",
@@ -251,6 +257,12 @@ pub const REGIONS: &[RegionDefinition] = &[
         currency_code: "MYR",
         description: "Malaysia",
         countries: &["MY"],
+    },
+    RegionDefinition {
+        code: "NG",
+        currency_code: "USD",
+        description: "Nigeria",
+        countries: &["NG"],
     },
     RegionDefinition {
         code: "NO",
@@ -1249,5 +1261,20 @@ mod tests {
         ] {
             assert_eq!(bad_input.normalize().unwrap_err().code, "INVALID_QUERY");
         }
+    }
+
+    #[test]
+    fn v1_regions_match_core_regions_including_eg_and_ng() {
+        assert_eq!(REGIONS.len(), crate::countries::REGIONS.len());
+        for (v1_region, (code, info)) in REGIONS.iter().zip(crate::countries::REGIONS.iter()) {
+            assert_eq!(v1_region.code, *code);
+            assert_eq!(v1_region.currency_code, info.currency_code);
+            assert_eq!(v1_region.description, info.description);
+            assert_eq!(v1_region.countries, info.countries);
+        }
+        assert_eq!(region_for_country("EG"), Some("EG"));
+        assert_eq!(region_for_country("NG"), Some("NG"));
+        assert_eq!(region_for_country("KE"), Some("AFRICA"));
+        assert_eq!(region_for_country("PK"), Some("EAST"));
     }
 }
