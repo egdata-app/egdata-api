@@ -1900,6 +1900,17 @@
   },
   {
     "apiVersion": "v1",
+    "operationId": "getActivityRadar",
+    "method": "GET",
+    "path": "/v1/radar",
+    "sources": [
+      "src/v1/router.ts",
+      "rust/crates/egdata-routes-v1/src/radar.rs"
+    ],
+    "status": "active"
+  },
+  {
+    "apiVersion": "v1",
     "operationId": "getAsset",
     "method": "GET",
     "path": "/v1/assets/{id}",
@@ -2668,6 +2679,17 @@
   },
   {
     "apiVersion": "v1",
+    "operationId": "getOfferTechAudit",
+    "method": "GET",
+    "path": "/v1/offers/{id}/tech-audit",
+    "sources": [
+      "src/v1/router.ts",
+      "rust/crates/egdata-routes-v1/src/tech_intelligence.rs"
+    ],
+    "status": "active"
+  },
+  {
+    "apiVersion": "v1",
     "operationId": "getOfferTechnologies",
     "method": "GET",
     "path": "/v1/offers/{id}/technologies",
@@ -3023,6 +3045,17 @@
       "src/v1/operations/catalog.ts",
       "src/v1/routes/catalog-hydrate.ts",
       "rust/crates/egdata-routes-v1/src/catalog.rs"
+    ],
+    "status": "active"
+  },
+  {
+    "apiVersion": "v1",
+    "operationId": "inspectBuild",
+    "method": "GET",
+    "path": "/v1/builds/{id}/inspect",
+    "sources": [
+      "src/v1/router.ts",
+      "rust/crates/egdata-routes-v1/src/tech_intelligence.rs"
     ],
     "status": "active"
   },
@@ -3551,6 +3584,28 @@
       "src/v1/operations/catalog.ts",
       "src/v1/routes/catalog.ts",
       "rust/crates/egdata-routes-v1/src/catalog_discovery.rs"
+    ],
+    "status": "active"
+  },
+  {
+    "apiVersion": "v1",
+    "operationId": "listTechnologies",
+    "method": "GET",
+    "path": "/v1/technologies",
+    "sources": [
+      "src/v1/router.ts",
+      "rust/crates/egdata-routes-v1/src/tech_intelligence.rs"
+    ],
+    "status": "active"
+  },
+  {
+    "apiVersion": "v1",
+    "operationId": "listTechnologyTransitions",
+    "method": "GET",
+    "path": "/v1/technologies/transitions",
+    "sources": [
+      "src/v1/router.ts",
+      "rust/crates/egdata-routes-v1/src/tech_intelligence.rs"
     ],
     "status": "active"
   },

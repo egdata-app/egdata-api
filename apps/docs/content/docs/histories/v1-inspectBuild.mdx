@@ -1,0 +1,17 @@
+---
+title: v1 inspectBuild
+description: History for GET /v1/builds/{id}/inspect
+---
+
+`GET /v1/builds/{id}/inspect` — active. Recorded dates are not deployment dates.
+
+## 2026-11-29 — Add v1 technology intelligence endpoints and the behind-the-scenes store activity radar
+
+Record: [tech-intelligence-and-activity-radar](https://github.com/egdata-app/egdata-api/blob/main/changes/records/tech-intelligence-and-activity-radar.json).
+
+- **v1 GET /v1/builds/&#123;id&#125;/inspect** (inspectBuild; added; compatible)
+  - Before: No /v1 endpoint existed to perform deep static manifest inspection for SDKs, anti-cheat modules, and storage breakdowns.
+  - After: GET /v1/builds/&#123;id&#125;/inspect streams the build file snapshot to surface detected SDK/upscaler/engine versions, anti-cheat and Linux/Proton readiness audits, and deterministic storage breakdowns.
+  - Client action: None
+
+Verification: cd rust && cargo fmt --all -- --check; cd rust && cargo clippy --workspace --all-targets -- -D warnings; cd rust && cargo test --workspace; cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers; node rust/scripts/check-http-oracles.mjs; pnpm openapi:check; pnpm docs:check; pnpm release:check --base main; pnpm build.

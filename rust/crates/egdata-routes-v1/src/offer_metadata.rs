@@ -332,7 +332,6 @@ async fn features(s: &AppState, id: &str) -> Result<Value, ProblemError> {
 
 pub use egdata_http_core::shared::offers::stored_truthy;
 
-
 pub(super) fn game_features(
     items: &[Document],
     offer: &Value,
@@ -366,14 +365,6 @@ pub(super) fn features_for_tags<'a>(
     let mut tags: Vec<_> = ordered.into_values().collect();
     tags.sort_by_cached_key(|tag| js_array_index(&tag.id).unwrap_or(u32::MAX));
     get_game_features(attrs, &tags)
-}
-
-pub(super) fn age_system(country: &str) -> &'static str {
-    egdata_core::countries::AGE_RATINGS_COUNTRIES
-        .iter()
-        .find(|(_, countries)| countries.contains(&country))
-        .map(|(system, _)| *system)
-        .unwrap_or("Generic")
 }
 
 pub(super) fn matching_genres(offer_tags: &[Value], active_tags: &[Value]) -> Vec<Value> {
@@ -458,17 +449,19 @@ async fn age_rating(s: &AppState, u: &Uri, id: &str) -> Result<(Value, Value), P
             if !single {
                 return Ok(egdata_core::v1::bson_to_serialized_json(ratings));
             }
-            let system = age_system(&country);
-            let selected = ratings
-                .as_document()
-                .and_then(|fields| fields.get(system))
-                .filter(|value| !matches!(value, bson::Bson::Null | bson::Bson::Undefined))
-                .ok_or_else(|| {
-                    not_found(
-                        "AGE_RATING_NOT_FOUND",
-                        format!("No {system} age rating is stored for this offer."),
-                    )
-                })?;
+            let primary = egdata_core::countries::primary_age_rating_system(&country);
+            let (system, selected) = egdata_core::countries::select_age_rating(&country, |sys| {
+                ratings
+                    .as_document()
+                    .and_then(|fields| fields.get(sys))
+                    .filter(|value| !matches!(value, bson::Bson::Null | bson::Bson::Undefined))
+            })
+            .ok_or_else(|| {
+                not_found(
+                    "AGE_RATING_NOT_FOUND",
+                    format!("No {primary} age rating is stored for this offer."),
+                )
+            })?;
             Ok(doc_to_json(doc! {system: selected.clone()}))
         },
     )
@@ -620,11 +613,143 @@ pub(crate) fn build_summary_value(build: &Value) -> Result<Value, ProblemError> 
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use axum::{body::Body, http::Request};
+    use egdata_api_oracle::RecordedReads;
+    use egdata_api_test_support::{capture_response, test_app_state};
+    use egdata_http_core::state::ApiConfig;
+    use std::sync::Arc;
+    use tower::ServiceExt;
+
+    async fn fetch_age_rating(gatings: Value, query: &str) -> Value {
+        let mut state = test_app_state(ApiConfig::default());
+        let reads = Arc::new(RecordedReads::from_case(&json!({
+            "name": format!("iarc-v10-{query}"),
+            "trace": [
+                {
+                    "call": {
+                        "collection": "offers",
+                        "method": "one",
+                        "query": { "id": { "$eq": "offer-iarc" } },
+                        "options": { "projection": { "namespace": 1 } }
+                    },
+                    "result": { "id": "offer-iarc", "namespace": "ns-iarc" }
+                },
+                {
+                    "call": {
+                        "collection": "sandboxes",
+                        "method": "one",
+                        "query": { "_id": "ns-iarc" },
+                        "options": {}
+                    },
+                    "result": { "_id": "ns-iarc", "ageGatings": gatings }
+                }
+            ]
+        })));
+        state.mongo = reads.clone();
+        let app = crate::router(&state).with_state(state);
+        let req = Request::builder()
+            .uri(format!("/v1/offers/offer-iarc/age-rating?{query}"))
+            .header("x-egdata-key-id", "key_test")
+            .header("x-egdata-key-tier", "free")
+            .header("x-request-id", "req_iarc")
+            .body(Body::empty())
+            .unwrap();
+        let response = capture_response(app.oneshot(req).await.unwrap()).await;
+        reads.assert_finished();
+        response
+    }
+
     #[tokio::test]
     async fn offer_metadata_http_node_oracle() {
         egdata_api_oracle::replay_mongo_oracle(include_str!(
             "../../egdata-api/tests/fixtures/offer-metadata-http-node.json"
         ))
         .await;
+    }
+
+    #[tokio::test]
+    async fn iarc_v10_saudi_arabia_and_taiwan_age_ratings_resolve_with_legacy_fallback() {
+        // Saudi Arabia prefers Gmedia over GCAM
+        let res = fetch_age_rating(
+            json!({
+                "Gmedia": { "gameRating": "12" },
+                "GCAM": { "gameRating": "16" },
+                "Generic": { "gameRating": "12+" }
+            }),
+            "country=SA&single=true",
+        )
+        .await;
+        assert_eq!(res["status"], 200);
+        assert_eq!(
+            res["body"]["data"],
+            json!({ "Gmedia": { "gameRating": "12" } })
+        );
+
+        // Saudi Arabia falls back to GCAM when Gmedia is absent
+        let res = fetch_age_rating(
+            json!({ "GCAM": { "gameRating": "16" }, "Generic": { "gameRating": "12+" } }),
+            "country=SA&single=true",
+        )
+        .await;
+        assert_eq!(res["status"], 200);
+        assert_eq!(
+            res["body"]["data"],
+            json!({ "GCAM": { "gameRating": "16" } })
+        );
+
+        // Saudi Arabia rejects Generic-only offers (404 referencing primary Gmedia)
+        let res = fetch_age_rating(
+            json!({ "Generic": { "gameRating": "12+" } }),
+            "country=SA&single=true",
+        )
+        .await;
+        assert_eq!(res["status"], 404);
+        assert_eq!(res["body"]["code"], "AGE_RATING_NOT_FOUND");
+        assert_eq!(
+            res["body"]["detail"],
+            "No Gmedia age rating is stored for this offer."
+        );
+
+        // Taiwan prefers DGSC over CSRR
+        let res = fetch_age_rating(
+            json!({
+                "DGSC": { "gameRating": "15+" },
+                "CSRR": { "gameRating": "PG15" },
+                "Generic": { "gameRating": "16+" }
+            }),
+            "country=TW&single=true",
+        )
+        .await;
+        assert_eq!(res["status"], 200);
+        assert_eq!(
+            res["body"]["data"],
+            json!({ "DGSC": { "gameRating": "15+" } })
+        );
+
+        // Taiwan falls back to CSRR when DGSC is absent
+        let res = fetch_age_rating(
+            json!({ "CSRR": { "gameRating": "PG15" }, "Generic": { "gameRating": "16+" } }),
+            "country=TW&single=true",
+        )
+        .await;
+        assert_eq!(res["status"], 200);
+        assert_eq!(
+            res["body"]["data"],
+            json!({ "CSRR": { "gameRating": "PG15" } })
+        );
+
+        // Taiwan rejects Generic-only offers (404 referencing primary DGSC)
+        let res = fetch_age_rating(
+            json!({ "Generic": { "gameRating": "16+" } }),
+            "country=TW&single=true",
+        )
+        .await;
+        assert_eq!(res["status"], 404);
+        assert_eq!(res["body"]["code"], "AGE_RATING_NOT_FOUND");
+        assert_eq!(
+            res["body"]["detail"],
+            "No DGSC age rating is stored for this offer."
+        );
     }
 }

@@ -5,6 +5,17 @@ description: History for GET /region
 
 `GET /region` — active. Recorded dates are not deployment dates.
 
+## 2026-12-01 — Add standalone EG and NG USD price regions and IARC v10 age ratings for SA and TW
+
+Record: [egypt-nigeria-regions-and-iarc-v10-ratings](https://github.com/egdata-app/egdata-api/blob/main/changes/records/egypt-nigeria-regions-and-iarc-v10-ratings.json).
+
+- **legacy GET /region** (getRegionForCountry; changed; compatible)
+  - Before: Resolved country=EG to region EAST and country=NG to region AFRICA.
+  - After: Resolves country=EG to standalone USD region EG (Egypt) and country=NG to standalone USD region NG (Nigeria).
+  - Client action: Clients keying regional state by resolved region code will now receive EG for Egypt and NG for Nigeria.
+
+Verification: cd rust && cargo fmt --all -- --check; cd rust && cargo clippy --locked --workspace --all-targets -- -D warnings; cd rust && cargo test --workspace --locked; pnpm test; pnpm build; pnpm openapi:check; pnpm docs:check; pnpm release:check --base HEAD.
+
 ## 2026-11-13 — Fix container startup after Aikido removal
 
 Record: [fix-container-startup](https://github.com/egdata-app/egdata-api/blob/main/changes/records/fix-container-startup.json); corrects remove-aikido-runtime.

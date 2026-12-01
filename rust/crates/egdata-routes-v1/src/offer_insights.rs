@@ -405,11 +405,13 @@ async fn load_overview(
     };
     let poll = one(state, "ratings_polls", doc! {"_id":namespace}, None).await?;
     let mut age_rating = Value::Null;
-    if let Some(age) = sandbox.get("ageGatings").and_then(Value::as_object) {
-        let system = super::offer_metadata::age_system(&region.country);
-        if let Some(value) = age.get(system).filter(|v| !v.is_null()) {
-            age_rating = json!({system:value});
-        }
+    if let Some(age) = sandbox.get("ageGatings").and_then(Value::as_object)
+        && let Some((system, value)) =
+            egdata_core::countries::select_age_rating(&region.country, |sys| {
+                age.get(sys).filter(|v| !v.is_null())
+            })
+    {
+        age_rating = json!({system:value});
     }
     let tags = offer["tags"]
         .as_array()
@@ -472,10 +474,6 @@ async fn requirements(state: &AppState, id: &str) -> Result<(Value, Value), Prob
     .await?;
     Ok((data, json!({})))
 }
-
-
-
-
 
 #[cfg(test)]
 mod tests {

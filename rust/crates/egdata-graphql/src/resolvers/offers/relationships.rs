@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use egdata_core::{
     attributes::{FeatureTag, attributes_to_object_value, get_game_features},
-    countries::AGE_RATINGS_COUNTRIES,
+    countries::select_age_rating,
 };
 
 use super::*;
@@ -126,16 +126,12 @@ pub(super) async fn resolve(
             )
             .await?;
             let country = args.get("country").map_or(Some("US"), Value::as_str);
-            let system = AGE_RATINGS_COUNTRIES
-                .iter()
-                .find(|(_, countries)| country.is_some_and(|c| countries.contains(&c)))
-                .map_or("Generic", |(system, _)| *system);
-            let rating = &sandbox["ageGatings"][system];
-            if super::super::js_truthy(rating) {
-                rating.clone()
-            } else {
-                Value::Null
-            }
+            select_age_rating(country.unwrap_or(""), |system| {
+                let rating = &sandbox["ageGatings"][system];
+                super::super::js_truthy(rating).then_some(rating)
+            })
+            .map(|(_, rating)| rating.clone())
+            .unwrap_or(Value::Null)
         }
         ("Offer", "features") => features(db, parent).await?,
         ("Franchise", "allOffers") => {

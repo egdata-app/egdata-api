@@ -2,6 +2,470 @@
 
 Generated from validated change records. Recorded dates are not deployment dates.
 
+## 2026-12-01 — Add standalone EG and NG USD price regions and IARC v10 age ratings for SA and TW
+
+Record: [egypt-nigeria-regions-and-iarc-v10-ratings](https://github.com/egdata-app/egdata-api/blob/main/changes/records/egypt-nigeria-regions-and-iarc-v10-ratings.json).
+
+- **legacy GET /search/&#123;id&#125;/count** (countSavedSearchResults; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /free-games** (getFreeGames; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /free-games/stats** (getFreeGamesStats; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /stats/homepage** (getHomepageStats; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /offers/&#123;id&#125;/age-rating** (getOfferAgeRating; changed; compatible)
+  - Before: Single-country lookups for Saudi Arabia (SA) and Taiwan (TW) had no regional rating system mapping and fell back to Generic.
+  - After: Single-country lookups resolve Saudi Arabia (SA) to IARC v10 Gmedia with legacy GCAM fallback, and Taiwan (TW) to IARC v10 DGSC with legacy CSRR fallback, returning 404 when neither regional rating is stored instead of Generic.
+  - Client action: Clients displaying single-country ratings for SA or TW should expect Gmedia/GCAM and DGSC/CSRR keys instead of Generic.
+- **legacy GET /offers/&#123;id&#125;/bundle** (getOfferBundle; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /offers/events/&#123;id&#125;** (getOfferEvent; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /offers/&#123;id&#125;/og** (getOfferOgPng; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /offers/&#123;id&#125;/og.webp** (getOfferOgWebp; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /offers/&#123;id&#125;/overview** (getOfferOverview; changed; compatible)
+  - Before: Country pricing mapped EG to EAST and NG to AFRICA; ageRating mapped SA and TW to Generic.
+  - After: Country pricing maps EG to standalone USD region EG and NG to standalone USD region NG; ageRating resolves SA to Gmedia (fallback GCAM) and TW to DGSC (fallback CSRR) instead of Generic.
+  - Client action: Clients consuming overview ageRating for SA or TW should expect Gmedia/GCAM or DGSC/CSRR keys.
+- **legacy GET /offers/&#123;id&#125;/has-prepurchase** (getOfferPrepurchaseAlternative; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /offers/&#123;id&#125;/price** (getOfferPrice; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /offers/&#123;id&#125;/price/fairness** (getOfferPriceFairness; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /offers/&#123;id&#125;/price-history** (getOfferPriceHistory; changed; compatible)
+  - Before: Country lookups mapped EG to EAST and NG to AFRICA; multi-region queries and region validation recognized 52 pricing regions without EG or NG.
+  - After: Country lookups map EG to standalone USD region EG and NG to standalone USD region NG; multi-region queries and explicit region filters now include all 54 pricing regions including EG and NG.
+  - Client action: Clients iterating multi-region price maps or passing region=EG / region=NG will now receive standalone EG and NG entries.
+- **legacy GET /offers/&#123;id&#125;/price-stats** (getOfferPriceStats; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /offers/&#123;id&#125;/regional-price** (getOfferRegionalPrices; changed; compatible)
+  - Before: Country lookups mapped EG to EAST and NG to AFRICA; multi-region queries and region validation recognized 52 pricing regions without EG or NG.
+  - After: Country lookups map EG to standalone USD region EG and NG to standalone USD region NG; multi-region queries and explicit region filters now include all 54 pricing regions including EG and NG.
+  - Client action: Clients iterating multi-region price maps or passing region=EG / region=NG will now receive standalone EG and NG entries.
+- **legacy GET /offers/&#123;id&#125;/has-regular** (getOfferRegularAlternative; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /region** (getRegionForCountry; changed; compatible)
+  - Before: Resolved country=EG to region EAST and country=NG to region AFRICA.
+  - After: Resolves country=EG to standalone USD region EG (Egypt) and country=NG to standalone USD region NG (Nigeria).
+  - Client action: Clients keying regional state by resolved region code will now receive EG for Egypt and NG for Nigeria.
+- **legacy GET /sandboxes/&#123;sandboxId&#125;/base-game** (getSandboxBaseGame; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /sellers/&#123;id&#125;/cover** (getSellerCoverOffers; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /base-game/&#123;namespace&#125;** (legacyGet_base_game_namespace__43947330; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /collections/&#123;slug&#125;** (legacyGet_collections_slug__c9e20bbf; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /collections/&#123;slug&#125;/&#123;week&#125;** (legacyGet_collections_slug_week__e7c64eb1; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /collections/&#123;slug&#125;/&#123;week&#125;/og** (legacyGet_collections_slug_week_og_abb2fde5; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /franchises/&#123;slug&#125;** (legacyGet_franchises_slug__468d5cca; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /free-games/og** (legacyGet_free_games_og_656b6e88; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /game-awards** (legacyGet_game_awards_5a8ac742; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /graphql** (legacyGet_graphql_220e6fb1; changed; compatible)
+  - Before: Offer.ageRating and SandboxHub.ageRating had no regional mapping for Saudi Arabia (SA) or Taiwan (TW) and fell back to Generic; country-priced fields mapped EG to EAST and NG to AFRICA.
+  - After: Offer.ageRating and SandboxHub.ageRating resolve SA to Gmedia (fallback GCAM) and TW to DGSC (fallback CSRR), with SandboxHub.ageRating retaining its Generic fallback when absent; country-priced fields map EG to standalone USD region EG and NG to standalone USD region NG.
+  - Client action: GraphQL clients requesting SA or TW ratings should handle Gmedia/GCAM and DGSC/CSRR payloads.
+  - Schema fields: Offer.ageRating, Offer.price, Query.latestReleased, Query.offers, Query.sandboxHub, Query.topSellers, Query.topWishlisted, Query.upcoming, SandboxHub.ageRating, SandboxHub.price
+- **legacy GET /multisearch/offers** (legacyGet_multisearch_offers_f0c29182; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /promotions/&#123;id&#125;** (legacyGet_promotions_id__ca5d27b1; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy POST /graphql** (legacyPost_graphql_fac042a8; changed; compatible)
+  - Before: Offer.ageRating and SandboxHub.ageRating had no regional mapping for Saudi Arabia (SA) or Taiwan (TW) and fell back to Generic; country-priced fields mapped EG to EAST and NG to AFRICA.
+  - After: Offer.ageRating and SandboxHub.ageRating resolve SA to Gmedia (fallback GCAM) and TW to DGSC (fallback CSRR), with SandboxHub.ageRating retaining its Generic fallback when absent; country-priced fields map EG to standalone USD region EG and NG to standalone USD region NG.
+  - Client action: GraphQL clients requesting SA or TW ratings should handle Gmedia/GCAM and DGSC/CSRR payloads.
+  - Schema fields: Offer.ageRating, Offer.price, Query.latestReleased, Query.offers, Query.sandboxHub, Query.topSellers, Query.topWishlisted, Query.upcoming, SandboxHub.ageRating, SandboxHub.price
+- **legacy GET /active-sales** (listActiveSales; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /offers/&#123;id&#125;/in-bundle** (listBundlesContainingOffer; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /offers/featured-discounts** (listFeaturedDiscounts; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /free-games/history** (listFreeGamesHistory; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /offers/latest-achievements** (listLatestAchievementOffers; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /latest-games** (listLatestGames; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /offers/latest-released** (listLatestReleasedOffers; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /free-games/mobile** (listMobileFreeGames; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /offers/&#123;id&#125;/collection** (listOfferCollectionOffers; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /offers/genres** (listOfferGenres; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /offers/&#123;id&#125;/suggestions** (listOfferSuggestions; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /offers** (listOffers; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /regions** (listRegions; changed; compatible)
+  - Before: Returned 52 Epic pricing regions with Egypt (EG) grouped inside EAST and Nigeria (NG) grouped inside AFRICA.
+  - After: Returns 54 Epic pricing regions in Rust, adding standalone USD regions EG (Egypt) and NG (Nigeria) and removing EG from EAST and NG from AFRICA.
+  - Client action: Clients that cache or hardcode the pricing region map should refresh to handle standalone EG and NG region keys.
+- **legacy GET /offers/&#123;id&#125;/related** (listRelatedOffers; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /sales** (listSaleOffers; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /sellers/&#123;id&#125;** (listSellerOffers; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /offers/top-sellers** (listTopSellersOffers; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /offers/top-wishlisted** (listTopWishlistedOffers; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /offers/upcoming** (listUpcomingOffers; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /free-games/search** (searchFreeGames; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy POST /search/v2/search** (searchOffersV2; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **legacy GET /search/v2/search** (searchOffersV2Get; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/radar** (getActivityRadar; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/base-game/&#123;namespace&#125;** (getBaseGame; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/collections/&#123;slug&#125;** (getCollection; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/collections/&#123;slug&#125;/&#123;week&#125;** (getCollectionWeek; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/collections/&#123;slug&#125;/&#123;week&#125;/og** (getCollectionWeekOg; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/featured** (getFeaturedGames; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/franchises/&#123;slug&#125;** (getFranchise; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/free-games/og** (getFreeGamesOg; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/free-games/stats** (getFreeGamesStats; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/game-awards** (getGameAwards; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/stats/homepage** (getHomepageStats; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/items/&#123;id&#125;/offer** (getItemOffer; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/latest-games** (getLatestGames; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/offers/&#123;id&#125;** (getOffer; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/offers/&#123;id&#125;/age-rating** (getOfferAgeRating; changed; compatible)
+  - Before: Single-country lookups for Saudi Arabia (SA) and Taiwan (TW) had no regional rating system mapping and fell back to Generic.
+  - After: Single-country lookups resolve Saudi Arabia (SA) to IARC v10 Gmedia with legacy GCAM fallback, and Taiwan (TW) to IARC v10 DGSC with legacy CSRR fallback, returning 404 when neither regional rating is stored instead of Generic.
+  - Client action: Clients displaying single-country ratings for SA or TW should expect Gmedia/GCAM and DGSC/CSRR keys instead of Generic.
+- **v1 GET /v1/offers/&#123;id&#125;/bundle** (getOfferBundle; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/offers/&#123;id&#125;/collection** (getOfferCollection; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/offers/events/&#123;id&#125;** (getOfferEvent; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/offers/&#123;id&#125;/has-prepurchase** (getOfferHasPrepurchase; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/offers/&#123;id&#125;/has-regular** (getOfferHasRegular; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/offers/&#123;id&#125;/og** (getOfferOg; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/offers/&#123;id&#125;/og.webp** (getOfferOgWebp; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/offers/&#123;id&#125;/overview** (getOfferOverview; changed; compatible)
+  - Before: Country pricing mapped EG to EAST and NG to AFRICA; ageRating mapped SA and TW to Generic.
+  - After: Country pricing maps EG to standalone USD region EG and NG to standalone USD region NG; ageRating resolves SA to Gmedia (fallback GCAM) and TW to DGSC (fallback CSRR) instead of Generic.
+  - Client action: Clients consuming overview ageRating for SA or TW should expect Gmedia/GCAM or DGSC/CSRR keys.
+- **v1 GET /v1/offers/&#123;id&#125;/price** (getOfferPrice; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/offers/&#123;id&#125;/price/fairness** (getOfferPriceFairness; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/offers/&#123;id&#125;/price-stats** (getOfferPriceStats; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/offers/&#123;id&#125;/regional-price** (getOfferRegionalPrice; changed; compatible)
+  - Before: Country lookups mapped EG to EAST and NG to AFRICA; multi-region queries and region validation recognized 52 pricing regions without EG or NG.
+  - After: Country lookups map EG to standalone USD region EG and NG to standalone USD region NG; multi-region queries and explicit region filters now include all 54 pricing regions including EG and NG.
+  - Client action: Clients iterating multi-region price maps or passing region=EG / region=NG will now receive standalone EG and NG entries.
+- **v1 GET /v1/offers/&#123;id&#125;/suggestions** (getOfferSuggestions; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 POST /v1/items/bulk/offers** (getOffersForItemsBulk; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/region** (getRegion; changed; compatible)
+  - Before: Resolved country=EG to region EAST and country=NG to region AFRICA.
+  - After: Resolves country=EG to standalone USD region EG (Egypt) and country=NG to standalone USD region NG (Nigeria).
+  - Client action: Clients keying regional state by resolved region code will now receive EG for Egypt and NG for Nigeria.
+- **v1 GET /v1/offers/&#123;id&#125;/related** (getRelatedOffers; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/sandboxes/&#123;sandboxId&#125;/base-game** (getSandboxBaseGame; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/search/&#123;id&#125;/count** (getSearchQueryCount; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/sellers/&#123;id&#125;/cover** (getSellerCoverOffers; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/active-sales** (listActiveSales; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/offers/&#123;id&#125;/in-bundle** (listBundlesContainingOffer; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/offers/featured-discounts** (listFeaturedDiscounts; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/free-games** (listFreeGames; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/free-games/history** (listFreeGamesHistory; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/offers/latest-achievements** (listLatestAchievements; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/offers/latest-released** (listLatestReleased; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/free-games/mobile** (listMobileFreeGames; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/offers/&#123;id&#125;/price-history** (listOfferPriceHistory; changed; compatible)
+  - Before: Country lookups mapped EG to EAST and NG to AFRICA; multi-region queries and region validation recognized 52 pricing regions without EG or NG.
+  - After: Country lookups map EG to standalone USD region EG and NG to standalone USD region NG; multi-region queries and explicit region filters now include all 54 pricing regions including EG and NG.
+  - Client action: Clients iterating multi-region price maps or passing region=EG / region=NG will now receive standalone EG and NG entries.
+- **v1 GET /v1/offers** (listOffers; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/promotions/&#123;id&#125;** (listPromotionOffers; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/regions** (listRegions; changed; compatible)
+  - Before: Returned 52 Epic pricing regions with Egypt (EG) grouped inside EAST and Nigeria (NG) grouped inside AFRICA.
+  - After: Returns 54 Epic pricing regions in Rust, adding standalone USD regions EG (Egypt) and NG (Nigeria) and removing EG from EAST and NG from AFRICA.
+  - Client action: Clients that cache or hardcode the pricing region map should refresh to handle standalone EG and NG region keys.
+- **v1 GET /v1/sales** (listSales; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/sandboxes/&#123;sandboxId&#125;/offers** (listSandboxOffers; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/sellers/&#123;id&#125;** (listSellerOffers; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/offers/upcoming** (listUpcomingOffers; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/multisearch/offers** (multisearchOffers; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/free-games/search** (searchFreeGames; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/search/facets** (searchOfferFacets; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+- **v1 GET /v1/search** (searchOffers; changed; compatible)
+  - Before: Country-to-region price resolution mapped Egypt (EG) to EAST and Nigeria (NG) to AFRICA.
+  - After: Country-to-region price resolution maps Egypt (EG) to standalone USD region EG and Nigeria (NG) to standalone USD region NG.
+  - Client action: None
+
+Verification: cd rust && cargo fmt --all -- --check; cd rust && cargo clippy --locked --workspace --all-targets -- -D warnings; cd rust && cargo test --workspace --locked; pnpm test; pnpm build; pnpm openapi:check; pnpm docs:check; pnpm release:check --base HEAD.
+
+## 2026-11-29 — Add v1 technology intelligence endpoints and the behind-the-scenes store activity radar
+
+Record: [tech-intelligence-and-activity-radar](https://github.com/egdata-app/egdata-api/blob/main/changes/records/tech-intelligence-and-activity-radar.json).
+
+- **v1 GET /v1/technologies** (listTechnologies; added; compatible)
+  - Before: No /v1 endpoint existed to aggregate observed technologies across verified builds.
+  - After: GET /v1/technologies aggregates technologies across verified builds with distinct app counts, build counts, supported platforms, and latest observation timestamps, supporting section, platform, and limit filters.
+  - Client action: None
+- **v1 GET /v1/technologies/transitions** (listTechnologyTransitions; added; compatible)
+  - Before: No /v1 endpoint existed to list recent technology additions or removals across consecutive builds.
+  - After: GET /v1/technologies/transitions compares recent verified builds against their previousObservedBuildId to return added and removed technologies, size deltas, and linked offer summaries.
+  - Client action: None
+- **v1 GET /v1/builds/&#123;id&#125;/inspect** (inspectBuild; added; compatible)
+  - Before: No /v1 endpoint existed to perform deep static manifest inspection for SDKs, anti-cheat modules, and storage breakdowns.
+  - After: GET /v1/builds/&#123;id&#125;/inspect streams the build file snapshot to surface detected SDK/upscaler/engine versions, anti-cheat and Linux/Proton readiness audits, and deterministic storage breakdowns.
+  - Client action: None
+- **v1 GET /v1/offers/&#123;id&#125;/tech-audit** (getOfferTechAudit; added; compatible)
+  - Before: No /v1 endpoint existed to aggregate per-platform SDK findings, anti-cheat audits, and latest patch deltas for an offer.
+  - After: GET /v1/offers/&#123;id&#125;/tech-audit inspects the latest verified build per platform across an offer's items and assets, returning deduplicated technologies, SDK fingerprints, combined anti-cheat readiness, and latest patch deltas.
+  - Client action: None
+- **v1 GET /v1/radar** (getActivityRadar; added; compatible)
+  - Before: No /v1 endpoint existed to fuse store changelogs, build updates, staging offers, and achievement sets into noise-suppressed activity radar signals.
+  - After: GET /v1/radar suppresses automated store-wide changelog burst sweeps and fuses non-noise catalog, build, dormant-revival, staging/unreleased, and achievement-set signals into ranked radar items filtered by lens (all, unreleased, dormant, builds).
+  - Client action: None
+
+Verification: cd rust && cargo fmt --all -- --check; cd rust && cargo clippy --workspace --all-targets -- -D warnings; cd rust && cargo test --workspace; cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers; node rust/scripts/check-http-oracles.mjs; pnpm openapi:check; pnpm docs:check; pnpm release:check --base main; pnpm build.
+
 ## 2026-11-26 — Expand anonymous Worker edge caching to high-traffic public catalog, sales, suggestions, and builds routes
 
 Record: [expand-anonymous-edge-cache-v2](https://github.com/egdata-app/egdata-api/blob/main/changes/records/expand-anonymous-edge-cache-v2.json).

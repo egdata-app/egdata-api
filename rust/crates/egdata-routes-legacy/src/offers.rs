@@ -12,7 +12,7 @@ use axum::{
     response::Response,
 };
 use bson::{Bson, doc};
-use egdata_core::{countries::AGE_RATINGS_COUNTRIES, ports::MongoFindOptions};
+use egdata_core::{countries::select_age_rating, ports::MongoFindOptions};
 use egdata_infra::bson_json::bson_doc_to_js_json;
 use serde_json::{Value, json};
 use std::{collections::HashSet, future::Future};
@@ -239,13 +239,10 @@ async fn age_rating(
         .ok_or_else(|| not_found("Sandbox not found"))?;
     if single {
         let country = selected_country(&uri, &headers);
-        let rating = AGE_RATINGS_COUNTRIES
-            .iter()
-            .find(|(_, countries)| countries.contains(&country.as_str()))
-            .map_or("Generic", |(name, _)| *name);
-        return Ok(minute(
-            &json!({(rating):value.get(rating).filter(|v|truthy(v)).ok_or_else(||not_found("Age rating not found"))?}),
-        ));
+        let (system, rating) =
+            select_age_rating(&country, |sys| value.get(sys).filter(|v| truthy(v)))
+                .ok_or_else(|| not_found("Age rating not found"))?;
+        return Ok(minute(&json!({ (system): rating })));
     }
     store(&s, &key, value, 3600).await?;
     Ok(minute(value))
@@ -626,10 +623,93 @@ async fn polls(State(s): State<AppState>, Path(id): Path<String>) -> Result<Resp
 }
 
 #[cfg(test)]
-#[tokio::test]
-async fn legacy_offers_http_node_oracle() {
-    egdata_api_oracle::replay_legacy_oracle(include_str!(
-        "../../egdata-api/tests/fixtures/legacy-offers-http-node.json"
-    ))
-    .await;
+mod tests {
+    use axum::{body::Body, http::Request};
+    use egdata_api_oracle::RecordedReads;
+    use egdata_api_test_support::{capture_response, test_app_state};
+    use egdata_http_core::state::ApiConfig;
+    use serde_json::{Value, json};
+    use std::sync::Arc;
+    use tower::ServiceExt;
+
+    #[tokio::test]
+    async fn legacy_offers_http_node_oracle() {
+        egdata_api_oracle::replay_legacy_oracle(include_str!(
+            "../../egdata-api/tests/fixtures/legacy-offers-http-node.json"
+        ))
+        .await;
+    }
+
+    #[tokio::test]
+    async fn legacy_age_rating_resolves_saudi_arabia_and_taiwan() {
+        for (country, gatings, expected_status, expected_body) in [
+            (
+                "SA",
+                json!({ "Gmedia": { "gameRating": "12" }, "GCAM": { "gameRating": "16" } }),
+                200,
+                json!({ "Gmedia": { "gameRating": "12" } }),
+            ),
+            (
+                "SA",
+                json!({ "GCAM": { "gameRating": "16" }, "Generic": { "gameRating": "12+" } }),
+                200,
+                json!({ "GCAM": { "gameRating": "16" } }),
+            ),
+            (
+                "TW",
+                json!({ "DGSC": { "gameRating": "15+" }, "CSRR": { "gameRating": "PG15" } }),
+                200,
+                json!({ "DGSC": { "gameRating": "15+" } }),
+            ),
+            (
+                "TW",
+                json!({ "CSRR": { "gameRating": "PG15" } }),
+                200,
+                json!({ "CSRR": { "gameRating": "PG15" } }),
+            ),
+            (
+                "SA",
+                json!({ "Generic": { "gameRating": "12+" } }),
+                404,
+                json!({ "message": "Age rating not found" }),
+            ),
+        ] {
+            let mut state = test_app_state(ApiConfig::default());
+            let reads = Arc::new(RecordedReads::from_case(&json!({
+                "name": format!("legacy-age-rating-{country}"),
+                "trace": [
+                    {
+                        "call": {
+                            "collection": "offers",
+                            "method": "one",
+                            "query": { "id": "offer-iarc" },
+                            "options": {}
+                        },
+                        "result": { "id": "offer-iarc", "namespace": "ns-iarc" }
+                    },
+                    {
+                        "call": {
+                            "collection": "sandboxes",
+                            "method": "one",
+                            "query": { "_id": "ns-iarc" },
+                            "options": {}
+                        },
+                        "result": { "_id": "ns-iarc", "ageGatings": gatings }
+                    }
+                ]
+            })));
+            state.mongo = reads.clone();
+            let app = egdata_api::runtime::application(state);
+            let req = Request::builder()
+                .uri(format!(
+                    "/offers/offer-iarc/age-rating?single=1&country={country}"
+                ))
+                .body(Body::empty())
+                .unwrap();
+            let res: Value = capture_response(app.oneshot(req).await.unwrap()).await;
+            reads.assert_finished();
+            assert_eq!(res["status"], expected_status);
+            assert_eq!(res["body"], expected_body);
+        }
+    }
 }

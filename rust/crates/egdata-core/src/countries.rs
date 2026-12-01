@@ -31,7 +31,7 @@ pub const COUNTRIES: &[&str] = &[
     "VI", "VN", "VU", "WF", "WS", "XK", "YE", "YT", "ZA", "ZM", "ZW",
 ];
 
-/// All 52 Epic pricing regions in canonical key order.
+/// All 54 Epic pricing regions in canonical key order.
 pub const REGIONS: &[(&str, RegionInfo)] = &[
     (
         "AE",
@@ -48,9 +48,9 @@ pub const REGIONS: &[(&str, RegionInfo)] = &[
             description: "Africa",
             countries: &[
                 "LR", "TZ", "DJ", "LS", "YE", "UG", "MA", "DZ", "MG", "ML", "EH", "MR", "MU", "MW",
-                "MZ", "ER", "AO", "ET", "NA", "ZM", "NE", "NG", "ZW", "BF", "RW", "BI", "BJ", "SC",
-                "SD", "BW", "SL", "KE", "GA", "SN", "SO", "SS", "CD", "ST", "GH", "KM", "CF", "CG",
-                "CI", "GM", "SZ", "GN", "GQ", "CM", "GW", "TD", "TG", "CV", "TN",
+                "MZ", "ER", "AO", "ET", "NA", "ZM", "NE", "ZW", "BF", "RW", "BI", "BJ", "SC", "SD",
+                "BW", "SL", "KE", "GA", "SN", "SO", "SS", "CD", "ST", "GH", "KM", "CF", "CG", "CI",
+                "GM", "SZ", "GN", "GQ", "CM", "GW", "TD", "TG", "CV", "TN",
             ],
         },
     ),
@@ -175,8 +175,16 @@ pub const REGIONS: &[(&str, RegionInfo)] = &[
             currency_code: "USD",
             description: "Middle East/Central Asia",
             countries: &[
-                "MN", "EG", "PS", "JO", "AF", "SY", "IQ", "IR", "MV", "LY", "LB", "PK", "OM", "LK",
+                "MN", "PS", "JO", "AF", "SY", "IQ", "IR", "MV", "LY", "LB", "PK", "OM", "LK",
             ],
+        },
+    ),
+    (
+        "EG",
+        RegionInfo {
+            currency_code: "USD",
+            description: "Egypt",
+            countries: &["EG"],
         },
     ),
     (
@@ -297,6 +305,14 @@ pub const REGIONS: &[(&str, RegionInfo)] = &[
             currency_code: "MYR",
             description: "Malaysia",
             countries: &["MY"],
+        },
+    ),
+    (
+        "NG",
+        RegionInfo {
+            currency_code: "USD",
+            description: "Nigeria",
+            countries: &["NG"],
         },
     ),
     (
@@ -493,6 +509,10 @@ pub const AGE_RATINGS_COUNTRIES: &[(&str, &[&str])] = &[
     ("FVLB", &["NZ"]),
     ("MDA", &["SG"]),
     ("FPB", &["ZA"]),
+    ("Gmedia", &["SA"]),
+    ("GCAM", &["SA"]),
+    ("DGSC", &["TW"]),
+    ("CSRR", &["TW"]),
 ];
 
 /// Look up an Epic pricing region by its region code (e.g. `"EURO"`, `"US"`).
@@ -525,16 +545,48 @@ pub fn age_ratings_countries(system: &str) -> Option<&'static [&'static str]> {
         .map(|(_, countries)| *countries)
 }
 
+/// Return the primary age rating system for a country code, falling back to `"Generic"`.
+pub fn primary_age_rating_system(country: &str) -> &'static str {
+    AGE_RATINGS_COUNTRIES
+        .iter()
+        .find(|(_, countries)| countries.contains(&country))
+        .map_or("Generic", |(system, _)| *system)
+}
+
+/// Resolve the preferred age rating system and value for `country` using `lookup`.
+///
+/// Countries with multiple mapped rating systems try them in preference order
+/// (e.g. `Gmedia` then `GCAM` for `"SA"`, `DGSC` then `CSRR` for `"TW"`).
+/// Countries with no mapped regional system check `"Generic"`.
+pub fn select_age_rating<T, F>(country: &str, mut lookup: F) -> Option<(&'static str, T)>
+where
+    F: FnMut(&str) -> Option<T>,
+{
+    let mut matched_region = false;
+    for &(system, countries) in AGE_RATINGS_COUNTRIES {
+        if countries.contains(&country) {
+            matched_region = true;
+            if let Some(value) = lookup(system) {
+                return Some((system, value));
+            }
+        }
+    }
+    if !matched_region {
+        return lookup("Generic").map(|value| ("Generic", value));
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::HashSet;
+    use std::collections::{HashMap, HashSet};
 
     #[test]
     fn countries_and_regions_have_expected_cardinality() {
         assert_eq!(COUNTRIES.len(), 251);
-        assert_eq!(REGIONS.len(), 52);
-        assert_eq!(AGE_RATINGS_COUNTRIES.len(), 12);
+        assert_eq!(REGIONS.len(), 54);
+        assert_eq!(AGE_RATINGS_COUNTRIES.len(), 16);
 
         let all_countries: HashSet<&str> = COUNTRIES.iter().copied().collect();
         assert_eq!(all_countries.len(), 251);
@@ -555,7 +607,10 @@ mod tests {
         assert_eq!(country_to_region(Some("IT"), "US"), "EURO");
         assert_eq!(country_to_region(Some("AR"), "US"), "AR");
         assert_eq!(country_to_region(Some("AE"), "US"), "AE");
-        assert_eq!(country_to_region(Some("NG"), "US"), "AFRICA");
+        assert_eq!(country_to_region(Some("EG"), "US"), "EG");
+        assert_eq!(country_to_region(Some("NG"), "US"), "NG");
+        assert_eq!(country_to_region(Some("KE"), "US"), "AFRICA");
+        assert_eq!(country_to_region(Some("PK"), "US"), "EAST");
         assert_eq!(country_to_region(Some("BR"), "US"), "BR2");
     }
 
@@ -575,10 +630,70 @@ mod tests {
         assert_eq!(euro.currency_code, "EUR");
         assert_eq!(euro.description, "Europe");
         assert!(euro.countries.contains(&"ES"));
+
+        let eg = get_region("EG").expect("EG exists");
+        assert_eq!(eg.currency_code, "USD");
+        assert_eq!(eg.description, "Egypt");
+        assert_eq!(eg.countries, &["EG"]);
+
+        let ng = get_region("NG").expect("NG exists");
+        assert_eq!(ng.currency_code, "USD");
+        assert_eq!(ng.description, "Nigeria");
+        assert_eq!(ng.countries, &["NG"]);
+
         assert!(get_region("UNKNOWN").is_none());
 
         assert_eq!(age_ratings_countries("ESRB"), Some(&["US", "CA", "MX"][..]));
         assert_eq!(age_ratings_countries("USK"), Some(&["DE"][..]));
+        assert_eq!(age_ratings_countries("Gmedia"), Some(&["SA"][..]));
+        assert_eq!(age_ratings_countries("GCAM"), Some(&["SA"][..]));
+        assert_eq!(age_ratings_countries("DGSC"), Some(&["TW"][..]));
+        assert_eq!(age_ratings_countries("CSRR"), Some(&["TW"][..]));
         assert!(age_ratings_countries("UNKNOWN").is_none());
+
+        assert_eq!(primary_age_rating_system("SA"), "Gmedia");
+        assert_eq!(primary_age_rating_system("TW"), "DGSC");
+        assert_eq!(primary_age_rating_system("AR"), "Generic");
+    }
+
+    #[test]
+    fn select_age_rating_prefers_iarc_v10_with_legacy_fallback() {
+        let both_sa = HashMap::from([("Gmedia", "12"), ("GCAM", "16"), ("Generic", "12+")]);
+        assert_eq!(
+            select_age_rating("SA", |k| both_sa.get(k).copied()),
+            Some(("Gmedia", "12"))
+        );
+
+        let legacy_sa = HashMap::from([("GCAM", "16"), ("Generic", "12+")]);
+        assert_eq!(
+            select_age_rating("SA", |k| legacy_sa.get(k).copied()),
+            Some(("GCAM", "16"))
+        );
+
+        let generic_only = HashMap::from([("Generic", "12+")]);
+        assert_eq!(
+            select_age_rating("SA", |k| generic_only.get(k).copied()),
+            None
+        );
+        assert_eq!(
+            select_age_rating("TW", |k| generic_only.get(k).copied()),
+            None
+        );
+        assert_eq!(
+            select_age_rating("AR", |k| generic_only.get(k).copied()),
+            Some(("Generic", "12+"))
+        );
+
+        let both_tw = HashMap::from([("DGSC", "15+"), ("CSRR", "PG15")]);
+        assert_eq!(
+            select_age_rating("TW", |k| both_tw.get(k).copied()),
+            Some(("DGSC", "15+"))
+        );
+
+        let legacy_tw = HashMap::from([("CSRR", "PG15")]);
+        assert_eq!(
+            select_age_rating("TW", |k| legacy_tw.get(k).copied()),
+            Some(("CSRR", "PG15"))
+        );
     }
 }

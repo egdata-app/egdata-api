@@ -164,6 +164,15 @@ export const generatedV1Routes: GeneratedV1Route[] = [
     "expensive": "bulk"
   },
   {
+    "operationId": "getActivityRadar",
+    "path": "/v1/radar",
+    "methods": [
+      "GET"
+    ],
+    "scope": "catalog:read",
+    "expensive": "heavy"
+  },
+  {
     "operationId": "listOffers",
     "path": "/v1/offers",
     "methods": [
@@ -467,6 +476,15 @@ export const generatedV1Routes: GeneratedV1Route[] = [
       "GET"
     ],
     "scope": "offers:read"
+  },
+  {
+    "operationId": "getOfferTechAudit",
+    "path": "/v1/offers/{id}/tech-audit",
+    "methods": [
+      "GET"
+    ],
+    "scope": "offers:read",
+    "expensive": "heavy"
   },
   {
     "operationId": "getOfferBuilds",
@@ -1033,6 +1051,31 @@ export const generatedV1Routes: GeneratedV1Route[] = [
   {
     "operationId": "getBuildInstallOptions",
     "path": "/v1/builds/{id}/install-options",
+    "methods": [
+      "GET"
+    ],
+    "scope": "builds:read"
+  },
+  {
+    "operationId": "inspectBuild",
+    "path": "/v1/builds/{id}/inspect",
+    "methods": [
+      "GET"
+    ],
+    "scope": "builds:read",
+    "expensive": "heavy"
+  },
+  {
+    "operationId": "listTechnologies",
+    "path": "/v1/technologies",
+    "methods": [
+      "GET"
+    ],
+    "scope": "builds:read"
+  },
+  {
+    "operationId": "listTechnologyTransitions",
+    "path": "/v1/technologies/transitions",
     "methods": [
       "GET"
     ],

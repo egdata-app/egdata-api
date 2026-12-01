@@ -9,9 +9,6 @@ use super::{
     system::selected_country,
 };
 use crate::state::AppState;
-use egdata_http_core::shared::offer_regional_price::stored_number;
-use egdata_http_core::shared::offer_metadata::feature_attributes;
-use egdata_http_core::shared::offers::stored_truthy;
 use axum::{
     extract::{Path, State},
     http::{HeaderMap, Uri},
@@ -29,11 +26,14 @@ use egdata_core::{
     },
 };
 use egdata_core::{
-    countries::AGE_RATINGS_COUNTRIES,
+    countries::select_age_rating,
     localization::{get_localized_cache_ttl_seconds, locale_cache_segment},
     ports::MongoFindOptions,
 };
 use egdata_http_core::shared::changelog::id_or_oid_filter;
+use egdata_http_core::shared::offer_metadata::feature_attributes;
+use egdata_http_core::shared::offer_regional_price::stored_number;
+use egdata_http_core::shared::offers::stored_truthy;
 use egdata_infra::bson_json::{bson_doc_to_js_json, bson_to_js_json};
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
@@ -655,15 +655,11 @@ fn resolve_age_rating(sandbox: Option<&Document>, country: &str) -> Value {
     let Some(gatings) = sandbox.and_then(|s| s.get_document("ageGatings").ok()) else {
         return Value::Null;
     };
-    let system = AGE_RATINGS_COUNTRIES
-        .iter()
-        .find(|(_, countries)| countries.contains(&country))
-        .map_or("Generic", |(name, _)| *name);
-    match gatings.get(system) {
-        Some(rating) if stored_truthy(rating) => {
-            json!({ (system): bson_to_js_json(rating) })
-        }
-        _ => Value::Null,
+    match select_age_rating(country, |sys| {
+        gatings.get(sys).filter(|rating| stored_truthy(rating))
+    }) {
+        Some((system, rating)) => json!({ (system): bson_to_js_json(rating) }),
+        None => Value::Null,
     }
 }
 
@@ -918,11 +914,50 @@ async fn offer_overview(
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[tokio::test]
     async fn legacy_top_reads_http_node_oracle() {
         egdata_api_oracle::replay_legacy_oracle(include_str!(
             "../../egdata-api/tests/fixtures/legacy-top-reads-http-node.json"
         ))
         .await;
+    }
+
+    #[test]
+    fn resolve_age_rating_prefers_iarc_v10_and_falls_back_to_legacy_for_sa_and_tw() {
+        let both_sa = doc! {
+            "ageGatings": {
+                "Gmedia": { "gameRating": "12" },
+                "GCAM": { "gameRating": "16" }
+            }
+        };
+        assert_eq!(
+            resolve_age_rating(Some(&both_sa), "SA"),
+            json!({ "Gmedia": { "gameRating": "12" } })
+        );
+        let legacy_sa = doc! { "ageGatings": { "GCAM": { "gameRating": "16" } } };
+        assert_eq!(
+            resolve_age_rating(Some(&legacy_sa), "SA"),
+            json!({ "GCAM": { "gameRating": "16" } })
+        );
+        let both_tw = doc! {
+            "ageGatings": {
+                "DGSC": { "gameRating": "15+" },
+                "CSRR": { "gameRating": "PG15" }
+            }
+        };
+        assert_eq!(
+            resolve_age_rating(Some(&both_tw), "TW"),
+            json!({ "DGSC": { "gameRating": "15+" } })
+        );
+        let legacy_tw = doc! { "ageGatings": { "CSRR": { "gameRating": "PG15" } } };
+        assert_eq!(
+            resolve_age_rating(Some(&legacy_tw), "TW"),
+            json!({ "CSRR": { "gameRating": "PG15" } })
+        );
+        let generic_only = doc! { "ageGatings": { "Generic": { "gameRating": "12+" } } };
+        assert_eq!(resolve_age_rating(Some(&generic_only), "SA"), Value::Null);
+        assert_eq!(resolve_age_rating(Some(&generic_only), "TW"), Value::Null);
     }
 }

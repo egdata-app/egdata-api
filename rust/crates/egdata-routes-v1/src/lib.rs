@@ -21,23 +21,19 @@ pub mod offers;
 pub mod og;
 pub mod profiles;
 pub mod promotions;
+pub mod radar;
 pub mod search;
 pub mod ssr_telemetry;
 pub mod system;
+pub mod tech_intelligence;
 
 #[cfg(test)]
 pub use egdata_api_test_support as test_support;
 
+pub use egdata_http_core::state;
 /// Shared modules re-exported so intra-crate paths mirror the pre-split layout.
 pub use egdata_http_core::v1_helpers as helpers;
-pub use egdata_http_core::state;
 
-
-use egdata_http_core::middleware::{
-    response_etag::response_etag,
-    v1_context::{v1_cache_policy, v1_context},
-};
-use egdata_http_core::state::AppState;
 use axum::{
     Router,
     body::Body,
@@ -49,6 +45,11 @@ use axum::{
     routing::{get, post, put},
 };
 use egdata_core::v1::{ProblemError, operations::v1_operations};
+use egdata_http_core::middleware::{
+    response_etag::response_etag,
+    v1_context::{v1_cache_policy, v1_context},
+};
+use egdata_http_core::state::AppState;
 use helpers::{V1RequestContext, problem_response};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -129,6 +130,8 @@ pub fn routes() -> RouteGroup {
         .merge(offer_relations::route_group("/v1"))
         .merge(builds::route_group("/v1"))
         .merge(build_launcher::route_group("/v1"))
+        .merge(tech_intelligence::route_group("/v1"))
+        .merge(radar::route_group("/v1"))
         .merge(search::route_group("/v1"))
         .merge(catalog_list::route_group("/v1"))
 }
@@ -183,7 +186,10 @@ pub fn router(state: &AppState) -> Router<AppState> {
             state.clone(),
             ssr_telemetry::record,
         ))
-        .layer(axum::middleware::from_fn_with_state(state.clone(), v1_context))
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            v1_context,
+        ))
 }
 
 async fn openapi_document(request: Request) -> Response {
@@ -284,7 +290,7 @@ async fn preflight(request: Request, next: Next) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{test_support::test_app_state, state::ApiConfig};
+    use crate::{state::ApiConfig, test_support::test_app_state};
     use http_body_util::BodyExt;
     use serde_json::{Value, json};
     use tower::ServiceExt;
@@ -315,7 +321,7 @@ mod tests {
             "{:?}",
             coverage.undocumented_handlers
         );
-        assert_eq!(coverage.documented, 155);
+        assert_eq!(coverage.documented, 160);
         assert_eq!(coverage.implemented, coverage.documented);
         assert!(coverage.missing_handlers.is_empty());
     }
@@ -354,7 +360,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(unauthenticated.status(), StatusCode::UNAUTHORIZED);
-        for (path, count) in [("/v1/countries", 251), ("/v1/regions", 52)] {
+        for (path, count) in [("/v1/countries", 251), ("/v1/regions", 54)] {
             let response = app
                 .clone()
                 .oneshot(request("GET", path).body(Body::empty()).unwrap())
@@ -481,13 +487,14 @@ mod tests {
         );
     }
 
-    // SHA-1 digests of JSON.stringify envelopes emitted by the checked-in
-    // TypeScript countries/regions data. These also catch object-order drift.
+    // SHA-1 digests of JSON.stringify envelopes emitted for countries/regions
+    // (including the post-freeze EG and NG standalone regions). These also catch
+    // object-order drift.
     #[tokio::test]
     async fn metadata_etags_match_node_serialization() {
         for (path, digest) in [
             ("/v1/countries", "d9f5dda859c16f5e2fe5e31068c1a3a00dfeb42a"),
-            ("/v1/regions", "dc9df9c363938b7d82ba3b4d067f8762db7daef1"),
+            ("/v1/regions", "1af86192b781572fe8d15fd94a276445439faa68"),
             (
                 "/v1/region?country=GB",
                 "bf796de4101aaccad7ff219c21801a00bf6af36d",

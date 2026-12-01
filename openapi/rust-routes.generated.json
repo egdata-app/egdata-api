@@ -1179,6 +1179,11 @@
     },
     {
       "method": "GET",
+      "path": "/v1/builds/{id}/inspect",
+      "file": "rust/crates/egdata-routes-v1/src/tech_intelligence.rs"
+    },
+    {
+      "method": "GET",
       "path": "/v1/builds/{id}/install-options",
       "file": "rust/crates/egdata-routes-v1/src/builds.rs"
     },
@@ -1599,6 +1604,11 @@
     },
     {
       "method": "GET",
+      "path": "/v1/offers/{id}/tech-audit",
+      "file": "rust/crates/egdata-routes-v1/src/tech_intelligence.rs"
+    },
+    {
+      "method": "GET",
       "path": "/v1/offers/{id}/technologies",
       "file": "rust/crates/egdata-routes-v1/src/offer_metadata.rs"
     },
@@ -1681,6 +1691,11 @@
       "method": "GET",
       "path": "/v1/promotions/{id}/cover",
       "file": "rust/crates/egdata-routes-v1/src/promotions.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/radar",
+      "file": "rust/crates/egdata-routes-v1/src/radar.rs"
     },
     {
       "method": "GET",
@@ -1871,6 +1886,16 @@
       "method": "GET",
       "path": "/v1/tags",
       "file": "rust/crates/egdata-routes-v1/src/catalog_discovery.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/technologies",
+      "file": "rust/crates/egdata-routes-v1/src/tech_intelligence.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/technologies/transitions",
+      "file": "rust/crates/egdata-routes-v1/src/tech_intelligence.rs"
     },
     {
       "method": "POST",

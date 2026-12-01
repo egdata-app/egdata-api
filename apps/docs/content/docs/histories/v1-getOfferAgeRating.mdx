@@ -5,6 +5,17 @@ description: History for GET /v1/offers/{id}/age-rating
 
 `GET /v1/offers/{id}/age-rating` — active. Recorded dates are not deployment dates.
 
+## 2026-12-01 — Add standalone EG and NG USD price regions and IARC v10 age ratings for SA and TW
+
+Record: [egypt-nigeria-regions-and-iarc-v10-ratings](https://github.com/egdata-app/egdata-api/blob/main/changes/records/egypt-nigeria-regions-and-iarc-v10-ratings.json).
+
+- **v1 GET /v1/offers/&#123;id&#125;/age-rating** (getOfferAgeRating; changed; compatible)
+  - Before: Single-country lookups for Saudi Arabia (SA) and Taiwan (TW) had no regional rating system mapping and fell back to Generic.
+  - After: Single-country lookups resolve Saudi Arabia (SA) to IARC v10 Gmedia with legacy GCAM fallback, and Taiwan (TW) to IARC v10 DGSC with legacy CSRR fallback, returning 404 when neither regional rating is stored instead of Generic.
+  - Client action: Clients displaying single-country ratings for SA or TW should expect Gmedia/GCAM and DGSC/CSRR keys instead of Generic.
+
+Verification: cd rust && cargo fmt --all -- --check; cd rust && cargo clippy --locked --workspace --all-targets -- -D warnings; cd rust && cargo test --workspace --locked; pnpm test; pnpm build; pnpm openapi:check; pnpm docs:check; pnpm release:check --base HEAD.
+
 ## 2026-11-16 — Accept dashboard console session key identities on v1 endpoints
 
 Record: [console-session-v1-key-context](https://github.com/egdata-app/egdata-api/blob/main/changes/records/console-session-v1-key-context.json).

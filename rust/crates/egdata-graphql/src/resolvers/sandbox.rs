@@ -4,7 +4,7 @@ use async_graphql::Result;
 use bson::{Document, doc, oid::ObjectId};
 use egdata_core::{
     attributes::order_offers_object,
-    countries::{AGE_RATINGS_COUNTRIES, country_to_region},
+    countries::{country_to_region, select_age_rating},
     localization::{get_localized_cache_ttl_seconds, locale_cache_segment},
     ports::MongoFindOptions,
 };
@@ -406,10 +406,12 @@ async fn hub(args: &Value, s: &GraphqlServices) -> Result<Value> {
     featured.sort_by_key(offer_precedence);
     featured.truncate(offer_limit as usize);
     let featured = offers::localize_offers(s.mongo.as_ref(), featured, &locale).await?;
-    let rating = AGE_RATINGS_COUNTRIES
-        .iter()
-        .find(|(_, cs)| cs.contains(&country))
-        .map_or("Generic", |(k, _)| k);
+    let age_rating = select_age_rating(country, |system| {
+        let value = &sandbox["ageGatings"][system];
+        js_truthy(value).then_some(value)
+    })
+    .map(|(_, value)| value.clone())
+    .unwrap_or_else(|| first(&[&sandbox["ageGatings"]["Generic"]]));
     let all = sets
         .iter()
         .flat_map(|r| array(&r["achievements"]))
@@ -428,7 +430,7 @@ async fn hub(args: &Value, s: &GraphqlServices) -> Result<Value> {
         "primaryKind":kind,"primaryOffer":primary,"primaryItem":item,"sandbox":sandbox,"price":price,"seller":primary["seller"],
         "developer":first(&[&primary["developerDisplayName"],&item["developer"]]),"publisher":first(&[&primary["publisherDisplayName"]]),
         "keyImages":first(&[&primary["keyImages"],&item["keyImages"],&json!([])]),"genres":genres,"platforms":platforms,"stats":stats,
-        "featuredOffers":featured,"recentBuilds":builds,"recentChanges":changes,"ageRating":first(&[&sandbox["ageGatings"][rating],&sandbox["ageGatings"]["Generic"]]),"achievements":achievements});
+        "featuredOffers":featured,"recentBuilds":builds,"recentChanges":changes,"ageRating":age_rating,"achievements":achievements});
     for (key, skey, okey) in [
         ("created", "createdAt", "creationDate"),
         ("updated", "updatedAt", "lastModifiedDate"),

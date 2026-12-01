@@ -3,6 +3,7 @@
 pub mod abuse;
 pub mod attributes;
 pub mod bson_json;
+pub mod build_inspector;
 pub mod builds;
 pub mod catalog;
 pub mod countries;
@@ -10,6 +11,7 @@ pub mod error;
 pub mod localization;
 pub mod ports;
 pub mod pricing;
+pub mod radar;
 pub mod sitemap;
 pub mod v1;
 
