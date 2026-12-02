@@ -135,6 +135,12 @@ export interface DashboardEnv
     | "WEB_PROJECT_ID"
     | "WEB_BROWSER_KEY_ID"
     | "WEB_SSR_KEY_ID"
+    | "MOBILE_EPHEMERAL_KEY_SECRET"
+    | "FIREBASE_PROJECT_NUMBER"
+    | "MOBILE_ALLOWED_APP_IDS"
+    | "MOBILE_OWNER_EPIC_ID"
+    | "MOBILE_PROJECT_ID"
+    | "MOBILE_KEY_ID"
   > {
   FLAGS?: Pick<Flagship, "getBooleanValue">;
   RATE_LIMITER_LEGACY_SEARCH?: RateLimit;
@@ -154,6 +160,12 @@ export interface DashboardEnv
   WEB_PROJECT_ID?: string;
   WEB_BROWSER_KEY_ID?: string;
   WEB_SSR_KEY_ID?: string;
+  MOBILE_EPHEMERAL_KEY_SECRET?: string;
+  FIREBASE_PROJECT_NUMBER?: string;
+  MOBILE_ALLOWED_APP_IDS?: string;
+  MOBILE_OWNER_EPIC_ID?: string;
+  MOBILE_PROJECT_ID?: string;
+  MOBILE_KEY_ID?: string;
   /** One SQLite-backed quota object per environment and account ID. Binding name retained for deployment compatibility. */
   API_KEY_RATE_LIMITER: DurableObjectNamespace<
     import("./rate-limiter.js").ApiKeyRateLimiter

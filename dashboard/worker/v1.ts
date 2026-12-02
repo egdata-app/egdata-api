@@ -10,6 +10,15 @@ import { fetchV1WithEdgeCache } from "./edge-cache.js";
 import { ingestUsage } from "./endpoint-alerts.js";
 import { resolveCommercialLimitsEnabled } from "./flags.js";
 import { resolveApiKeyMetadata } from "./key-cache.js";
+import {
+  MOBILE_TOKEN_TTL_SECONDS,
+  type MobileAppKeyState,
+  resolveMobileAppKeyState,
+  resolveMobileOwnerEpicId,
+  signMobileEphemeralToken,
+  verifyFirebaseAppCheckJwt,
+  verifyMobileEphemeralToken,
+} from "./mobile-auth.js";
 import { computeIpSubnet, evaluateKeyPermissions } from "./permissions.js";
 import { evaluatePlanEntitlement } from "./plans.js";
 import {
@@ -43,6 +52,16 @@ import {
 } from "./v1-routes.js";
 
 export { computeIpSubnet } from "./permissions.js";
+export {
+  clearMobileAuthCaches,
+  FIREBASE_APP_CHECK_JWKS_URL,
+  MOBILE_TOKEN_TTL_SECONDS,
+  type MobileEphemeralPayload,
+  type MobileEphemeralTokenResult,
+  signMobileEphemeralToken,
+  verifyFirebaseAppCheckJwt,
+  verifyMobileEphemeralToken,
+} from "./mobile-auth.js";
 
 export interface WebEphemeralPayload {
   exp: number;
@@ -572,7 +591,7 @@ export async function handleV1ApiProxy(
         ...corsFor(request),
         "Access-Control-Allow-Methods": "GET, HEAD, POST, OPTIONS",
         "Access-Control-Allow-Headers":
-          "X-API-Key, Authorization, Content-Type, If-None-Match, X-Request-Id",
+          "X-API-Key, Authorization, Content-Type, If-None-Match, X-Request-Id, X-Firebase-AppCheck",
         "Access-Control-Max-Age": "600",
         "Cache-Control": "private, no-store",
         "X-Request-Id": requestId,
@@ -604,6 +623,193 @@ export async function handleV1ApiProxy(
     response.headers.set("CDN-Cache-Control", "no-store");
     applyCors(response.headers, request);
     return response;
+  }
+
+  if (pathname === "/v1/auth/mobile-token") {
+    if (request.method !== "POST") {
+      return v1Problem(request, {
+        requestId,
+        status: 405,
+        code: "METHOD_NOT_ALLOWED",
+        detail: `The ${request.method} method is not supported for /v1/auth/mobile-token.`,
+        headers: {
+          ...corsFor(request),
+          Allow: "POST, OPTIONS",
+        },
+      });
+    }
+
+    const mobileOwnerEpicId = await resolveMobileOwnerEpicId(env);
+    const mobileKeyId = env.MOBILE_KEY_ID || "key_egdata_mobile_app";
+    const mobileProjectId = env.MOBILE_PROJECT_ID || "prj_egdata_mobile";
+    const mobileMeta = {
+      ownerEpicId: mobileOwnerEpicId,
+      keyId: mobileKeyId,
+      projectId: mobileProjectId,
+    };
+
+    if (
+      env.RATE_LIMITER_DASHBOARD_API &&
+      typeof env.RATE_LIMITER_DASHBOARD_API.limit === "function"
+    ) {
+      const { success } = await env.RATE_LIMITER_DASHBOARD_API.limit({
+        key: `mobile-auth:${clientIp ?? "unknown"}`,
+      });
+      if (!success) {
+        recordApiTelemetry(
+          env,
+          baseTelemetry(request, mobileMeta, {
+            routeTemplate: "/v1/auth/mobile-token",
+            statusCode: 429,
+            cacheStatus: "EDGE_BLOCK",
+            limitOutcome: "rate_limited",
+            startedAt,
+            country,
+            clientIp,
+            userAgent,
+            policyFamily: "mobile_token_exchange",
+            errorCode: "RATE_LIMITED",
+          }),
+        );
+        return v1Problem(request, {
+          requestId,
+          status: 429,
+          code: "RATE_LIMITED",
+          detail: "Too many mobile token exchange requests. Retry shortly.",
+          headers: {
+            ...corsFor(request),
+            "Retry-After": "60",
+          },
+        });
+      }
+    }
+
+    const appCheckToken = request.headers.get("x-firebase-appcheck")?.trim();
+    if (!appCheckToken) {
+      return v1Problem(request, {
+        requestId,
+        status: 401,
+        code: "MISSING_APP_CHECK_TOKEN",
+        detail:
+          "A Firebase App Check token is required in the `X-Firebase-AppCheck` header.",
+        headers: corsFor(request),
+      });
+    }
+
+    const appCheck = await verifyFirebaseAppCheckJwt(appCheckToken, env);
+    if (!appCheck.ok) {
+      recordApiTelemetry(
+        env,
+        baseTelemetry(request, mobileMeta, {
+          routeTemplate: "/v1/auth/mobile-token",
+          statusCode: appCheck.status,
+          cacheStatus: "EDGE_BLOCK",
+          limitOutcome: "forbidden",
+          startedAt,
+          country,
+          clientIp,
+          userAgent,
+          policyFamily: "mobile_token_exchange",
+          errorCode: appCheck.code,
+        }),
+      );
+      return v1Problem(request, {
+        requestId,
+        status: appCheck.status,
+        code: appCheck.code,
+        detail: appCheck.detail,
+        headers: corsFor(request),
+      });
+    }
+
+    let keyState: MobileAppKeyState;
+    try {
+      keyState = await resolveMobileAppKeyState(env, mobileKeyId, {
+        bypassCache: true,
+      });
+    } catch {
+      return v1Problem(request, {
+        requestId,
+        status: 503,
+        code: "ACCOUNT_STATUS_UNAVAILABLE",
+        detail:
+          "Credential and account status could not be verified. Please retry shortly.",
+        headers: { ...corsFor(request), "Retry-After": "30" },
+      });
+    }
+
+    const nowMs = Date.now();
+    const keyExpiresAtMs = keyState.expiresAt
+      ? Date.parse(keyState.expiresAt)
+      : Number.NaN;
+    const keyExpired =
+      Number.isFinite(keyExpiresAtMs) && nowMs >= keyExpiresAtMs;
+    if (keyState.revoked || !keyState.active || keyExpired) {
+      return v1Problem(request, {
+        requestId,
+        status: 401,
+        code: "INVALID_API_KEY",
+        detail: "Mobile client authentication is currently disabled.",
+        headers: corsFor(request),
+      });
+    }
+
+    const secret = env.MOBILE_EPHEMERAL_KEY_SECRET;
+    if (!secret || secret.length < 32) {
+      return v1Problem(request, {
+        requestId,
+        status: 503,
+        code: "MOBILE_AUTH_NOT_CONFIGURED",
+        detail: "Mobile ephemeral token signing is not configured.",
+        headers: corsFor(request),
+      });
+    }
+
+    const defaultExpMs = nowMs + MOBILE_TOKEN_TTL_SECONDS * 1000;
+    const expMs = Number.isFinite(keyExpiresAtMs)
+      ? Math.min(defaultExpMs, keyExpiresAtMs)
+      : defaultExpMs;
+    const ttlSeconds = Math.max(1, Math.floor((expMs - nowMs) / 1000));
+    const token = await signMobileEphemeralToken(
+      { exp: expMs, appId: appCheck.appId },
+      secret,
+    );
+
+    recordApiTelemetry(
+      env,
+      baseTelemetry(request, mobileMeta, {
+        routeTemplate: "/v1/auth/mobile-token",
+        statusCode: 200,
+        cacheStatus: "BYPASS",
+        limitOutcome: "ok",
+        startedAt,
+        country,
+        clientIp,
+        userAgent,
+        policyFamily: "mobile_token_exchange",
+      }),
+    );
+
+    const headers = new Headers({
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "private, no-store",
+      "CDN-Cache-Control": "no-store",
+      "Cloudflare-CDN-Cache-Control": "no-store",
+      "X-Request-Id": requestId,
+    });
+    applyCors(headers, request);
+    return new Response(
+      JSON.stringify({
+        data: {
+          token,
+          expiresAt: new Date(expMs).toISOString(),
+        },
+        meta: {
+          ttlSeconds,
+        },
+      }),
+      { status: 200, headers },
+    );
   }
 
   if (!isKnownV1Path(pathname)) {
@@ -653,6 +859,8 @@ export async function handleV1ApiProxy(
   }
 
   const isWebEphemeral = Boolean(credentials.rawKey?.startsWith("egw_"));
+  const isMobileEphemeral = Boolean(credentials.rawKey?.startsWith("egm_"));
+  const isEphemeral = isWebEphemeral || isMobileEphemeral;
   let meta: CachedKeyMetadata | null = null;
 
   if (isWebEphemeral) {
@@ -797,6 +1005,143 @@ export async function handleV1ApiProxy(
       customRpm: null,
       expiresAt: keyState.expiresAt,
     };
+  } else if (isMobileEphemeral) {
+    const mobileOwnerEpicId = await resolveMobileOwnerEpicId(env);
+    const mobileKeyId = env.MOBILE_KEY_ID || "key_egdata_mobile_app";
+    const mobileProjectId = env.MOBILE_PROJECT_ID || "prj_egdata_mobile";
+
+    const verification = await verifyMobileEphemeralToken(
+      credentials.rawKey!,
+      env,
+    );
+    if (!verification.ok) {
+      recordApiTelemetry(
+        env,
+        baseTelemetry(
+          request,
+          {
+            ownerEpicId: mobileOwnerEpicId,
+            keyId: mobileKeyId,
+            projectId: mobileProjectId,
+          },
+          {
+            routeTemplate: route?.path ?? pathname,
+            statusCode: verification.status,
+            cacheStatus: "EDGE_BLOCK",
+            limitOutcome: "forbidden",
+            startedAt,
+            country,
+            clientIp,
+            userAgent,
+            operationId: route?.operationId,
+            policyFamily: "mobile_token",
+            errorCode: verification.code,
+          },
+        ),
+      );
+      return v1Problem(request, {
+        requestId,
+        status: verification.status,
+        code: verification.code,
+        detail: verification.detail,
+        headers: corsFor(request),
+      });
+    }
+
+    let keyState: MobileAppKeyState;
+    try {
+      keyState = await resolveMobileAppKeyState(env, mobileKeyId);
+    } catch {
+      recordApiTelemetry(
+        env,
+        baseTelemetry(
+          request,
+          {
+            ownerEpicId: mobileOwnerEpicId,
+            keyId: mobileKeyId,
+            projectId: mobileProjectId,
+          },
+          {
+            routeTemplate: route?.path ?? pathname,
+            statusCode: 503,
+            cacheStatus: "EDGE_BLOCK",
+            limitOutcome: "account_status_unavailable",
+            startedAt,
+            country,
+            clientIp,
+            userAgent,
+            operationId: route?.operationId,
+            policyFamily: "mobile_token",
+            errorCode: "ACCOUNT_STATUS_UNAVAILABLE",
+          },
+        ),
+      );
+      const response = v1Problem(request, {
+        requestId,
+        status: 503,
+        code: "ACCOUNT_STATUS_UNAVAILABLE",
+        detail:
+          "Credential and account status could not be verified. Please retry shortly.",
+        headers: { ...corsFor(request), "Retry-After": "30" },
+      });
+      return request.method === "HEAD"
+        ? new Response(null, response)
+        : response;
+    }
+
+    if (keyState.revoked) {
+      recordApiTelemetry(
+        env,
+        baseTelemetry(
+          request,
+          {
+            ownerEpicId: mobileOwnerEpicId,
+            keyId: mobileKeyId,
+            projectId: mobileProjectId,
+          },
+          {
+            routeTemplate: route?.path ?? pathname,
+            statusCode: 401,
+            cacheStatus: "EDGE_BLOCK",
+            limitOutcome: "forbidden",
+            startedAt,
+            country,
+            clientIp,
+            userAgent,
+            operationId: route?.operationId,
+            policyFamily: "mobile_token",
+            errorCode: "INVALID_API_KEY",
+          },
+        ),
+      );
+      return v1Problem(request, {
+        requestId,
+        status: 401,
+        code: "INVALID_API_KEY",
+        detail: "The provided API key is invalid, revoked, or expired.",
+        headers: {
+          ...corsFor(request),
+          "WWW-Authenticate": 'Bearer realm="egdata-v1", error="invalid_token"',
+        },
+      });
+    }
+
+    meta = {
+      keyId: mobileKeyId,
+      projectId: mobileProjectId,
+      ownerEpicId:
+        env.MOBILE_OWNER_EPIC_ID || keyState.ownerEpicId || mobileOwnerEpicId,
+      name: "egdata.app Mobile (Ephemeral)",
+      tier: "enterprise",
+      active: keyState.active,
+      scopes: [...API_SCOPES],
+      allowedIps: [],
+      allowedOrigins: [],
+      allowedPaths: [],
+      allowedMethods: ["GET", "HEAD", "POST"],
+      customRpm: null,
+      expiresAt: keyState.expiresAt,
+    };
   } else {
     try {
       meta =
@@ -898,13 +1243,15 @@ export async function handleV1ApiProxy(
     null;
   const admittedAtMs = Date.now();
 
-  if (isWebEphemeral) {
+  if (isEphemeral) {
     if (
       env.RATE_LIMITER_PRO &&
       typeof env.RATE_LIMITER_PRO.limit === "function"
     ) {
+      const ratePrefix = isWebEphemeral ? "web" : "mobile";
+      const policyFamily = isWebEphemeral ? "web-ip" : "mobile-ip";
       const { success } = await env.RATE_LIMITER_PRO.limit({
-        key: `web:${clientIp ?? "unknown"}`,
+        key: `${ratePrefix}:${clientIp ?? "unknown"}`,
       });
       if (!success) {
         recordApiTelemetry(
@@ -919,7 +1266,7 @@ export async function handleV1ApiProxy(
             clientIp,
             userAgent,
             operationId: route.operationId,
-            policyFamily: "web-ip",
+            policyFamily,
             errorCode: "RATE_LIMITED",
           }),
         );
@@ -927,7 +1274,9 @@ export async function handleV1ApiProxy(
           requestId,
           status: 429,
           code: "RATE_LIMITED",
-          detail: "Per-IP rate limit exceeded for web token.",
+          detail: isWebEphemeral
+            ? "Per-IP rate limit exceeded for web token."
+            : "Per-IP rate limit exceeded for mobile token.",
           headers: {
             ...corsFor(request),
             "Retry-After": "60",
@@ -1184,7 +1533,7 @@ export async function handleV1ApiProxy(
     upstreamResponse = cachedResult.response;
     cacheStatus = cachedResult.cacheStatus;
   } catch {
-    if (!isWebEphemeral && entitlement && admission) {
+    if (!isEphemeral && entitlement && admission) {
       ctx.waitUntil(
         creditAdmittedRequestUsage(env, {
           adjustmentId: `svc502:${requestId}`,
@@ -1209,7 +1558,7 @@ export async function handleV1ApiProxy(
 
   if (
     upstreamResponse.status >= 500 &&
-    !isWebEphemeral &&
+    !isEphemeral &&
     entitlement &&
     admission
   ) {
@@ -1244,7 +1593,9 @@ export async function handleV1ApiProxy(
       operationId: route.operationId,
       policyFamily: isWebEphemeral
         ? "web-ip"
-        : (periodBudget?.key ?? route.expensive ?? ""),
+        : isMobileEphemeral
+          ? "mobile-ip"
+          : (periodBudget?.key ?? route.expensive ?? ""),
       errorCode:
         upstreamResponse.status >= 400 ? `HTTP_${upstreamResponse.status}` : "",
       upstreamLatencyMs: upstreamElapsedMs,
@@ -1253,7 +1604,7 @@ export async function handleV1ApiProxy(
   );
 
   if (
-    isWebEphemeral &&
+    isEphemeral &&
     env.USAGE_TRACKING_ENABLED === "true" &&
     route.operationId
   ) {
