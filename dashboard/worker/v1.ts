@@ -736,7 +736,13 @@ export async function handleV1ApiProxy(
       });
     }
 
-    if (keyState.revoked || !keyState.active) {
+    const nowMs = Date.now();
+    const keyExpiresAtMs = keyState.expiresAt
+      ? Date.parse(keyState.expiresAt)
+      : Number.NaN;
+    const keyExpired =
+      Number.isFinite(keyExpiresAtMs) && nowMs >= keyExpiresAtMs;
+    if (keyState.revoked || !keyState.active || keyExpired) {
       return v1Problem(request, {
         requestId,
         status: 401,
@@ -757,7 +763,11 @@ export async function handleV1ApiProxy(
       });
     }
 
-    const expMs = Date.now() + MOBILE_TOKEN_TTL_SECONDS * 1000;
+    const defaultExpMs = nowMs + MOBILE_TOKEN_TTL_SECONDS * 1000;
+    const expMs = Number.isFinite(keyExpiresAtMs)
+      ? Math.min(defaultExpMs, keyExpiresAtMs)
+      : defaultExpMs;
+    const ttlSeconds = Math.max(1, Math.floor((expMs - nowMs) / 1000));
     const token = await signMobileEphemeralToken(
       { exp: expMs, appId: appCheck.appId },
       secret,
@@ -793,7 +803,7 @@ export async function handleV1ApiProxy(
           expiresAt: new Date(expMs).toISOString(),
         },
         meta: {
-          ttlSeconds: MOBILE_TOKEN_TTL_SECONDS,
+          ttlSeconds,
         },
       }),
       { status: 200, headers },

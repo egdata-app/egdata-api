@@ -395,4 +395,42 @@ describe("Mobile App Check exchange & egm_ ephemeral tokens", () => {
       "INVALID_API_KEY",
     );
   });
+
+  it("rejects an expired mobile API key during /v1/auth/mobile-token exchange", async () => {
+    const { env, sqlite } = createTestEnv();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ keys: [keyA.publicJwk] }), {
+            status: 200,
+          }),
+      ),
+    );
+
+    sqlite.exec(`
+      INSERT INTO users (epic_account_id, display_name, project_limit, last_project_created_at, created_at, updated_at)
+      VALUES ('egdata_mobile_owner', 'egdata.app Mobile', 100, 0, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
+      INSERT INTO projects (id, owner_epic_id, name, slug, description, website_url, tier, created_at, updated_at)
+      VALUES ('prj_egdata_mobile', 'egdata_mobile_owner', 'egdata.app Mobile', 'egdata-mobile', 'Mobile', 'https://egdata.app', 'enterprise', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
+      INSERT INTO api_keys (id, project_id, owner_epic_id, name, key_prefix, key_hash, tier, active, expires_at, scopes_json, allowed_ips_json, allowed_origins_json, allowed_paths_json, allowed_methods_json, created_at, updated_at)
+      VALUES ('key_egdata_mobile_app', 'prj_egdata_mobile', 'egdata_mobile_owner', 'Mobile', 'egm_mobile_', 'system_ephemeral_mobile_key_hash', 'enterprise', 1, '2025-01-01T00:00:00Z', '["catalog:read"]', '[]', '[]', '[]', '["GET"]', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
+    `);
+    clearMobileAuthCaches();
+
+    const jwt = await signAppCheckJwt(keyA, validClaims(ANDROID_APP_ID));
+    const exchangeRes = await handleV1ApiProxy(
+      new Request("https://api.egdata.app/v1/auth/mobile-token", {
+        method: "POST",
+        headers: { "X-Firebase-AppCheck": jwt },
+      }),
+      env,
+      ctx,
+      "/v1/auth/mobile-token",
+    );
+    expect(exchangeRes.status).toBe(401);
+    expect(((await exchangeRes.json()) as { code: string }).code).toBe(
+      "INVALID_API_KEY",
+    );
+  });
 });
