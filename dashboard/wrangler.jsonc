@@ -175,6 +175,10 @@
     "RATE_LIMIT_ENVIRONMENT": "staging",
     "WEB_PROJECT_ID": "prj_egdata_web",
     "WEB_BROWSER_KEY_ID": "key_egdata_web_browser",
-    "WEB_SSR_KEY_ID": "key_egdata_web_ssr"
+    "WEB_SSR_KEY_ID": "key_egdata_web_ssr",
+    "FIREBASE_PROJECT_NUMBER": "837769829906",
+    "MOBILE_ALLOWED_APP_IDS": "1:837769829906:android:daa6c20fca1cba997f42cb,1:837769829906:ios:a8844b494dbd44017f42cb",
+    "MOBILE_PROJECT_ID": "prj_egdata_mobile",
+    "MOBILE_KEY_ID": "key_egdata_mobile_app"
   }
 }

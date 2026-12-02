@@ -310,6 +310,12 @@ describe("0012 migration & Phase B paid-plans foundations", () => {
       },
       { project_id: "p_pro", source: "manual", tier: "pro", rpm_limit: 1200 },
       {
+        project_id: "prj_egdata_mobile",
+        source: "manual",
+        tier: "enterprise",
+        rpm_limit: 6000,
+      },
+      {
         project_id: "prj_egdata_web",
         source: "manual",
         tier: "enterprise",
