@@ -11,7 +11,7 @@ export const MOBILE_TOKEN_TTL_SECONDS = 3600;
 const JWKS_MIN_CACHE_MS = 5 * 60 * 1000;
 const JWKS_MAX_CACHE_MS = 6 * 60 * 60 * 1000;
 const JWKS_DEFAULT_CACHE_MS = 60 * 60 * 1000;
-const CLOCK_SKEW_SECONDS = 30;
+const JWKS_FORCED_REFRESH_COOLDOWN_MS = 60 * 1000;
 const MAX_FUTURE_IAT_SECONDS = 5 * 60;
 
 export interface MobileEphemeralPayload {
@@ -41,8 +41,18 @@ interface FirebaseJwk extends JsonWebKey {
   kty?: string;
 }
 
-let cachedJwks: { keys: Map<string, FirebaseJwk>; expiresAt: number } | null =
-  null;
+let cachedJwks: {
+  keys: Map<string, FirebaseJwk>;
+  expiresAt: number;
+  seq: number;
+} | null = null;
+let inFlightJwksFetch: {
+  seq: number;
+  promise: Promise<Map<string, FirebaseJwk>>;
+} | null = null;
+let jwksFetchSeq = 0;
+let lastForcedJwksRefreshAt = 0;
+
 let cachedMobileOwnerEpicId: string | null = null;
 let cachedMobileKeyState: {
   state: MobileAppKeyState;
@@ -51,6 +61,9 @@ let cachedMobileKeyState: {
 
 export function clearMobileAuthCaches(): void {
   cachedJwks = null;
+  inFlightJwksFetch = null;
+  jwksFetchSeq = 0;
+  lastForcedJwksRefreshAt = 0;
   cachedMobileOwnerEpicId = null;
   cachedMobileKeyState = null;
 }
@@ -84,30 +97,61 @@ async function fetchFirebaseJwks(
     return cachedJwks.keys;
   }
 
-  const response = await fetch(FIREBASE_APP_CHECK_JWKS_URL, {
-    headers: { Accept: "application/json" },
-  });
-  if (!response.ok) {
-    throw new Error(`JWKS fetch failed with status ${response.status}`);
+  if (inFlightJwksFetch) {
+    return inFlightJwksFetch.promise;
   }
 
-  const body = (await response.json()) as { keys?: FirebaseJwk[] };
-  if (!Array.isArray(body?.keys)) {
-    throw new Error("JWKS payload did not contain keys array");
+  if (forceRefresh) {
+    if (
+      cachedJwks &&
+      now - lastForcedJwksRefreshAt < JWKS_FORCED_REFRESH_COOLDOWN_MS
+    ) {
+      return cachedJwks.keys;
+    }
+    lastForcedJwksRefreshAt = now;
   }
 
-  const map = new Map<string, FirebaseJwk>();
-  for (const jwk of body.keys) {
-    if (jwk && typeof jwk.kid === "string" && jwk.kid.length > 0) {
-      map.set(jwk.kid, jwk);
+  const seq = ++jwksFetchSeq;
+  const promise = (async () => {
+    const response = await fetch(FIREBASE_APP_CHECK_JWKS_URL, {
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok) {
+      throw new Error(`JWKS fetch failed with status ${response.status}`);
+    }
+
+    const body = (await response.json()) as { keys?: FirebaseJwk[] };
+    if (!Array.isArray(body?.keys)) {
+      throw new Error("JWKS payload did not contain keys array");
+    }
+
+    const map = new Map<string, FirebaseJwk>();
+    for (const jwk of body.keys) {
+      if (jwk && typeof jwk.kid === "string" && jwk.kid.length > 0) {
+        map.set(jwk.kid, jwk);
+      }
+    }
+
+    // Never allow an older in-flight fetch to overwrite a newer key set.
+    if (!cachedJwks || seq >= cachedJwks.seq) {
+      cachedJwks = {
+        keys: map,
+        expiresAt:
+          Date.now() + parseCacheMaxAgeMs(response.headers.get("cache-control")),
+        seq,
+      };
+    }
+    return cachedJwks.keys;
+  })();
+
+  inFlightJwksFetch = { seq, promise };
+  try {
+    return await promise;
+  } finally {
+    if (inFlightJwksFetch?.seq === seq) {
+      inFlightJwksFetch = null;
     }
   }
-
-  cachedJwks = {
-    keys: map,
-    expiresAt: now + parseCacheMaxAgeMs(response.headers.get("cache-control")),
-  };
-  return map;
 }
 
 function decodeBase64UrlJson<T>(segment: string): T | null {
@@ -150,12 +194,15 @@ export async function verifyFirebaseAppCheckJwt(
     alg?: unknown;
     kid?: unknown;
     typ?: unknown;
+    crit?: unknown;
   }>(headerB64);
   if (
     !header ||
     header.alg !== "RS256" ||
+    header.typ !== "JWT" ||
     typeof header.kid !== "string" ||
-    header.kid.length === 0
+    header.kid.length === 0 ||
+    header.crit !== undefined
   ) {
     return {
       ok: false,
@@ -265,10 +312,7 @@ export async function verifyFirebaseAppCheckJwt(
   }
 
   const nowSeconds = Math.floor(Date.now() / 1000);
-  if (
-    typeof payload.exp !== "number" ||
-    payload.exp + CLOCK_SKEW_SECONDS <= nowSeconds
-  ) {
+  if (typeof payload.exp !== "number" || payload.exp <= nowSeconds) {
     return {
       ok: false,
       status: 401,
@@ -441,8 +485,10 @@ export async function verifyMobileEphemeralToken(
     };
   }
 
+  // Empty allowlist is deny-all so removing the last app ID immediately blocks
+  // existing tokens rather than disabling app ID checks.
   const allowedAppIds = parseAllowedMobileAppIds(env);
-  if (allowedAppIds.size > 0 && !allowedAppIds.has(payload.appId)) {
+  if (allowedAppIds.size === 0 || !allowedAppIds.has(payload.appId)) {
     return {
       ok: false,
       status: 403,
@@ -463,13 +509,15 @@ export async function verifyMobileEphemeralToken(
 export async function resolveMobileAppKeyState(
   env: DashboardEnv,
   mobileKeyId: string,
+  options?: { bypassCache?: boolean },
 ): Promise<MobileAppKeyState> {
   const now = Date.now();
-  if (cachedMobileKeyState && cachedMobileKeyState.expiresAt > now) {
+  const bypassCache = options?.bypassCache === true;
+  if (!bypassCache && cachedMobileKeyState && cachedMobileKeyState.expiresAt > now) {
     return cachedMobileKeyState.state;
   }
 
-  if (env.API_KEYS_KV) {
+  if (!bypassCache && env.API_KEYS_KV) {
     try {
       const fromKv = await env.API_KEYS_KV.get<
         CachedKeyMetadata & { cacheExpiresAt?: number }
@@ -534,17 +582,19 @@ export async function resolveMobileAppKeyState(
     return state;
   }
 
-  const defaultState: MobileAppKeyState = {
-    revoked: false,
-    active: true,
+  // Fail closed when the configured mobile key row is missing in D1 so tokens
+  // cannot be minted or accepted without an operator-controllable key record.
+  const missingState: MobileAppKeyState = {
+    revoked: true,
+    active: false,
     expiresAt: null,
     ownerEpicId: null,
   };
   cachedMobileKeyState = {
-    state: defaultState,
+    state: missingState,
     expiresAt: now + 30_000,
   };
-  return defaultState;
+  return missingState;
 }
 
 export async function resolveMobileOwnerEpicId(

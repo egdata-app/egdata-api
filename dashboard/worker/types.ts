@@ -135,6 +135,12 @@ export interface DashboardEnv
     | "WEB_PROJECT_ID"
     | "WEB_BROWSER_KEY_ID"
     | "WEB_SSR_KEY_ID"
+    | "MOBILE_EPHEMERAL_KEY_SECRET"
+    | "FIREBASE_PROJECT_NUMBER"
+    | "MOBILE_ALLOWED_APP_IDS"
+    | "MOBILE_OWNER_EPIC_ID"
+    | "MOBILE_PROJECT_ID"
+    | "MOBILE_KEY_ID"
   > {
   FLAGS?: Pick<Flagship, "getBooleanValue">;
   RATE_LIMITER_LEGACY_SEARCH?: RateLimit;

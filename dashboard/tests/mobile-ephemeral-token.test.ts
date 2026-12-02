@@ -1,5 +1,13 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { bytesToBase64Url } from "../worker/crypto";
 import type { DashboardEnv } from "../worker/types";
 import {
@@ -58,16 +66,16 @@ async function signAppCheckJwt(
   headerOverrides: Record<string, unknown> = {},
 ): Promise<string> {
   const enc = new TextEncoder();
-  const headerB64 = bytesToBase64Url(
-    enc.encode(
-      JSON.stringify({
-        alg: "RS256",
-        typ: "JWT",
-        kid: key.kid,
-        ...headerOverrides,
-      }),
-    ),
-  );
+  const headerObj: Record<string, unknown> = {
+    alg: "RS256",
+    typ: "JWT",
+    kid: key.kid,
+    ...headerOverrides,
+  };
+  for (const [k, v] of Object.entries(headerObj)) {
+    if (v === undefined) delete headerObj[k];
+  }
+  const headerB64 = bytesToBase64Url(enc.encode(JSON.stringify(headerObj)));
   const payloadB64 = bytesToBase64Url(enc.encode(JSON.stringify(claims)));
   const sig = await crypto.subtle.sign(
     "RSASSA-PKCS1-v1_5",
@@ -77,7 +85,37 @@ async function signAppCheckJwt(
   return `${headerB64}.${payloadB64}.${bytesToBase64Url(new Uint8Array(sig))}`;
 }
 
-function createTestEnv(overrides: Partial<DashboardEnv> = {}): {
+function seedMobileIdentity(
+  sqlite: ReturnType<typeof sqliteD1>["sqlite"],
+  options: {
+    active?: number;
+    revokedAt?: string | null;
+    expiresAt?: string | null;
+  } = {},
+): void {
+  const active = options.active ?? 1;
+  const revokedSql =
+    options.revokedAt === undefined || options.revokedAt === null
+      ? "NULL"
+      : `'${options.revokedAt}'`;
+  const expiresSql =
+    options.expiresAt === undefined || options.expiresAt === null
+      ? "NULL"
+      : `'${options.expiresAt}'`;
+  sqlite.exec(`
+    INSERT OR IGNORE INTO users (epic_account_id, display_name, project_limit, last_project_created_at, created_at, updated_at)
+    VALUES ('egdata_mobile_owner', 'egdata.app Mobile', 100, 0, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
+    INSERT OR IGNORE INTO projects (id, owner_epic_id, name, slug, description, website_url, tier, created_at, updated_at)
+    VALUES ('prj_egdata_mobile', 'egdata_mobile_owner', 'egdata.app Mobile', 'egdata-mobile', 'Mobile', 'https://egdata.app', 'enterprise', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
+    INSERT OR REPLACE INTO api_keys (id, project_id, owner_epic_id, name, key_prefix, key_hash, tier, active, revoked_at, expires_at, scopes_json, allowed_ips_json, allowed_origins_json, allowed_paths_json, allowed_methods_json, created_at, updated_at)
+    VALUES ('key_egdata_mobile_app', 'prj_egdata_mobile', 'egdata_mobile_owner', 'Mobile', 'egm_mobile_', 'system_ephemeral_mobile_key_hash', 'enterprise', ${active}, ${revokedSql}, ${expiresSql}, '["catalog:read","offers:read","items:read","search:read","stats:read","builds:read"]', '[]', '[]', '[]', '["GET","HEAD","POST"]', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
+  `);
+}
+
+function createTestEnv(
+  overrides: Partial<DashboardEnv> = {},
+  options: { seedMobileKey?: boolean } = {},
+): {
   env: DashboardEnv;
   sqlite: ReturnType<typeof sqliteD1>["sqlite"];
 } {
@@ -87,6 +125,9 @@ function createTestEnv(overrides: Partial<DashboardEnv> = {}): {
     .filter((f) => f.endsWith(".sql"))
     .sort()) {
     fresh.sqlite.exec(readFileSync(`migrations/${file}`, "utf8"));
+  }
+  if (options.seedMobileKey !== false) {
+    seedMobileIdentity(fresh.sqlite);
   }
   const env = {
     DB: fresh.db,
@@ -115,7 +156,7 @@ function validClaims(sub = ANDROID_APP_ID): Record<string, unknown> {
   const nowSec = Math.floor(Date.now() / 1000);
   return {
     iss: `https://firebaseappcheck.googleapis.com/${PROJECT_NUMBER}`,
-    aud: [`projects/${PROJECT_NUMBER}`, `projects/egdata-53c53`],
+    aud: [`projects/${PROJECT_NUMBER}`, "projects/egdata-53c53"],
     sub,
     iat: nowSec - 10,
     exp: nowSec + 3600,
@@ -134,35 +175,43 @@ describe("Mobile App Check exchange & egm_ ephemeral tokens", () => {
 
   afterEach(() => {
     clearMobileAuthCaches();
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
   it("exchanges a valid Firebase App Check JWT for an egm_ token and authorizes /v1/free-games across IP changes", async () => {
     const { env } = createTestEnv();
-    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
-      if (url === FIREBASE_APP_CHECK_JWKS_URL) {
-        return new Response(JSON.stringify({ keys: [keyA.publicJwk] }), {
+    const fetchMock = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url =
+          typeof input === "string"
+            ? input
+            : input instanceof URL
+              ? input.toString()
+              : input.url;
+        if (url === FIREBASE_APP_CHECK_JWKS_URL) {
+          return new Response(JSON.stringify({ keys: [keyA.publicJwk] }), {
+            status: 200,
+            headers: {
+              "Content-Type": "application/json",
+              "Cache-Control": "public, max-age=3600",
+            },
+          });
+        }
+        const headers = new Headers(
+          input instanceof Request ? input.headers : init?.headers,
+        );
+        expect(headers.get("x-egdata-key-id")).toBe("key_egdata_mobile_app");
+        expect(headers.get("x-egdata-key-project")).toBe("prj_egdata_mobile");
+        expect(headers.get("x-egdata-key-tier")).toBe("enterprise");
+        expect(headers.get("x-egdata-authenticated")).toBe("1");
+        return new Response(JSON.stringify({ data: [], meta: {} }), {
           status: 200,
-          headers: {
-            "Content-Type": "application/json",
-            "Cache-Control": "public, max-age=3600",
-          },
+          headers: { "Content-Type": "application/json" },
         });
-      }
-      const headers = new Headers(
-        input instanceof Request ? input.headers : init?.headers,
-      );
-      expect(headers.get("x-egdata-key-id")).toBe("key_egdata_mobile_app");
-      expect(headers.get("x-egdata-key-project")).toBe("prj_egdata_mobile");
-      expect(headers.get("x-egdata-key-tier")).toBe("enterprise");
-      expect(headers.get("x-egdata-authenticated")).toBe("1");
-      return new Response(JSON.stringify({ data: [], meta: {} }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      });
-    });
+      },
+    );
     vi.stubGlobal("fetch", fetchMock);
 
     const jwt = await signAppCheckJwt(keyA, validClaims(ANDROID_APP_ID));
@@ -204,16 +253,24 @@ describe("Mobile App Check exchange & egm_ ephemeral tokens", () => {
     expect(apiRes.status).toBe(200);
   });
 
-  it("refetches JWKS when encountering a rotated kid", async () => {
+  it("refetches JWKS on rotated kid and bounds repeated unknown-kid refreshes", async () => {
     const { env } = createTestEnv();
     let jwksCalls = 0;
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
-        const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+        const url =
+          typeof input === "string"
+            ? input
+            : input instanceof URL
+              ? input.toString()
+              : input.url;
         if (url === FIREBASE_APP_CHECK_JWKS_URL) {
           jwksCalls++;
-          const keys = jwksCalls === 1 ? [keyA.publicJwk] : [keyA.publicJwk, keyB.publicJwk];
+          const keys =
+            jwksCalls === 1
+              ? [keyA.publicJwk]
+              : [keyA.publicJwk, keyB.publicJwk];
           return new Response(JSON.stringify({ keys }), { status: 200 });
         }
         return new Response("not found", { status: 404 });
@@ -234,7 +291,7 @@ describe("Mobile App Check exchange & egm_ ephemeral tokens", () => {
     expect(res1.status).toBe(200);
     expect(jwksCalls).toBe(1);
 
-    // Present token signed by rotated keyB -> should refetch JWKS once and succeed
+    // Present token signed by rotated keyB -> refetches JWKS once and succeeds
     const jwtB = await signAppCheckJwt(keyB, validClaims(IOS_APP_ID));
     const res2 = await handleV1ApiProxy(
       new Request("https://api.egdata.app/v1/auth/mobile-token", {
@@ -247,9 +304,29 @@ describe("Mobile App Check exchange & egm_ ephemeral tokens", () => {
     );
     expect(res2.status).toBe(200);
     expect(jwksCalls).toBe(2);
+
+    // Repeated unknown kid values during cooldown must NOT trigger extra JWKS fetches
+    for (const bogusKid of ["bogus-1", "bogus-2"]) {
+      const bogusJwt = await signAppCheckJwt(
+        keyA,
+        validClaims(ANDROID_APP_ID),
+        { kid: bogusKid },
+      );
+      const bogusRes = await handleV1ApiProxy(
+        new Request("https://api.egdata.app/v1/auth/mobile-token", {
+          method: "POST",
+          headers: { "X-Firebase-AppCheck": bogusJwt },
+        }),
+        env,
+        ctx,
+        "/v1/auth/mobile-token",
+      );
+      expect(bogusRes.status).toBe(401);
+    }
+    expect(jwksCalls).toBe(2);
   });
 
-  it("rejects missing header, non-POST, invalid issuer/aud, expired JWT, and disallowed appId", async () => {
+  it("rejects non-POST, missing header, wrong typ, crit header, wrong iss/aud, expired JWT, and disallowed appId", async () => {
     const { env } = createTestEnv();
     vi.stubGlobal(
       "fetch",
@@ -286,6 +363,80 @@ describe("Mobile App Check exchange & egm_ ephemeral tokens", () => {
       "MISSING_APP_CHECK_TOKEN",
     );
 
+    // Missing / wrong typ -> 401 INVALID_APP_CHECK_TOKEN
+    const badTypJwt = await signAppCheckJwt(keyA, validClaims(), {
+      typ: "at+jwt",
+    });
+    const badTypRes = await handleV1ApiProxy(
+      new Request("https://api.egdata.app/v1/auth/mobile-token", {
+        method: "POST",
+        headers: { "X-Firebase-AppCheck": badTypJwt },
+      }),
+      env,
+      ctx,
+      "/v1/auth/mobile-token",
+    );
+    expect(badTypRes.status).toBe(401);
+    expect(((await badTypRes.json()) as { code: string }).code).toBe(
+      "INVALID_APP_CHECK_TOKEN",
+    );
+
+    // Unsupported JWS critical extension -> 401 INVALID_APP_CHECK_TOKEN
+    const critJwt = await signAppCheckJwt(keyA, validClaims(), {
+      crit: ["exp"],
+    });
+    const critRes = await handleV1ApiProxy(
+      new Request("https://api.egdata.app/v1/auth/mobile-token", {
+        method: "POST",
+        headers: { "X-Firebase-AppCheck": critJwt },
+      }),
+      env,
+      ctx,
+      "/v1/auth/mobile-token",
+    );
+    expect(critRes.status).toBe(401);
+    expect(((await critRes.json()) as { code: string }).code).toBe(
+      "INVALID_APP_CHECK_TOKEN",
+    );
+
+    // Wrong issuer -> 401 INVALID_APP_CHECK_TOKEN
+    const badIssJwt = await signAppCheckJwt(keyA, {
+      ...validClaims(),
+      iss: "https://firebaseappcheck.googleapis.com/999999999999",
+    });
+    const badIssRes = await handleV1ApiProxy(
+      new Request("https://api.egdata.app/v1/auth/mobile-token", {
+        method: "POST",
+        headers: { "X-Firebase-AppCheck": badIssJwt },
+      }),
+      env,
+      ctx,
+      "/v1/auth/mobile-token",
+    );
+    expect(badIssRes.status).toBe(401);
+    expect(((await badIssRes.json()) as { code: string }).code).toBe(
+      "INVALID_APP_CHECK_TOKEN",
+    );
+
+    // Wrong audience -> 401 INVALID_APP_CHECK_TOKEN
+    const badAudJwt = await signAppCheckJwt(keyA, {
+      ...validClaims(),
+      aud: ["projects/999999999999"],
+    });
+    const badAudRes = await handleV1ApiProxy(
+      new Request("https://api.egdata.app/v1/auth/mobile-token", {
+        method: "POST",
+        headers: { "X-Firebase-AppCheck": badAudJwt },
+      }),
+      env,
+      ctx,
+      "/v1/auth/mobile-token",
+    );
+    expect(badAudRes.status).toBe(401);
+    expect(((await badAudRes.json()) as { code: string }).code).toBe(
+      "INVALID_APP_CHECK_TOKEN",
+    );
+
     // Disallowed sub -> 403 FORBIDDEN_APP_ID
     const badAppJwt = await signAppCheckJwt(
       keyA,
@@ -305,10 +456,10 @@ describe("Mobile App Check exchange & egm_ ephemeral tokens", () => {
       "FORBIDDEN_APP_ID",
     );
 
-    // Expired JWT -> 401 INVALID_APP_CHECK_TOKEN
+    // Expired JWT (even 5s ago) -> 401 INVALID_APP_CHECK_TOKEN
     const expiredJwt = await signAppCheckJwt(keyA, {
       ...validClaims(),
-      exp: Math.floor(Date.now() / 1000) - 120,
+      exp: Math.floor(Date.now() / 1000) - 5,
     });
     const expiredRes = await handleV1ApiProxy(
       new Request("https://api.egdata.app/v1/auth/mobile-token", {
@@ -325,9 +476,69 @@ describe("Mobile App Check exchange & egm_ ephemeral tokens", () => {
     );
   });
 
-  it("rejects expired or tampered egm_ tokens and enforces D1 kill switch & per-IP rate limits", async () => {
+  it("fails closed when mobile key row is missing or allowlist is empty", async () => {
+    const { env } = createTestEnv({}, { seedMobileKey: false });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ keys: [keyA.publicJwk] }), {
+            status: 200,
+          }),
+      ),
+    );
+
+    const jwt = await signAppCheckJwt(keyA, validClaims(ANDROID_APP_ID));
+    const exchangeRes = await handleV1ApiProxy(
+      new Request("https://api.egdata.app/v1/auth/mobile-token", {
+        method: "POST",
+        headers: { "X-Firebase-AppCheck": jwt },
+      }),
+      env,
+      ctx,
+      "/v1/auth/mobile-token",
+    );
+    expect(exchangeRes.status).toBe(401);
+    expect(((await exchangeRes.json()) as { code: string }).code).toBe(
+      "INVALID_API_KEY",
+    );
+
+    const token = await signMobileEphemeralToken(
+      { exp: Date.now() + 60_000, appId: ANDROID_APP_ID },
+      TEST_SECRET,
+    );
+    const apiRes = await handleV1ApiProxy(
+      new Request("https://api.egdata.app/v1/free-games", {
+        headers: { Authorization: `Bearer ${token}` },
+      }),
+      env,
+      ctx,
+      "/v1/free-games",
+    );
+    expect(apiRes.status).toBe(401);
+    expect(((await apiRes.json()) as { code: string }).code).toBe(
+      "INVALID_API_KEY",
+    );
+
+    // Empty MOBILE_ALLOWED_APP_IDS must deny already-minted egm_ tokens
+    const emptyAllowlistEnv = {
+      ...env,
+      MOBILE_ALLOWED_APP_IDS: "",
+    } as DashboardEnv;
+    const check = await verifyMobileEphemeralToken(token, emptyAllowlistEnv);
+    expect(check.ok).toBe(false);
+    if (!check.ok) {
+      expect(check.status).toBe(403);
+      expect(check.code).toBe("FORBIDDEN_APP_ID");
+    }
+  });
+
+  it("rejects expired or tampered egm_ tokens, enforces per-IP rate limits, and propagates revocation within warm-cache bounds", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-02T12:00:00Z"));
+
     const rateLimiter = { limit: vi.fn(async () => ({ success: false })) };
-    const { env, sqlite } = createTestEnv({
+    const { env: rlEnv } = createTestEnv({
       RATE_LIMITER_PRO: rateLimiter as unknown as RateLimit,
     });
 
@@ -335,19 +546,19 @@ describe("Mobile App Check exchange & egm_ ephemeral tokens", () => {
       { exp: Date.now() - 5000, appId: ANDROID_APP_ID },
       TEST_SECRET,
     );
-    const expiredCheck = await verifyMobileEphemeralToken(expiredToken, env);
+    const expiredCheck = await verifyMobileEphemeralToken(expiredToken, rlEnv);
     expect(expiredCheck.ok).toBe(false);
     if (!expiredCheck.ok) {
       expect(expiredCheck.code).toBe("EXPIRED_MOBILE_TOKEN");
     }
 
     const validToken = await signMobileEphemeralToken(
-      { exp: Date.now() + 60_000, appId: ANDROID_APP_ID },
+      { exp: Date.now() + 120_000, appId: ANDROID_APP_ID },
       TEST_SECRET,
     );
     const tamperedCheck = await verifyMobileEphemeralToken(
       `${validToken}x`,
-      env,
+      rlEnv,
     );
     expect(tamperedCheck.ok).toBe(false);
     if (!tamperedCheck.ok) {
@@ -362,7 +573,7 @@ describe("Mobile App Check exchange & egm_ ephemeral tokens", () => {
           "cf-connecting-ip": "198.51.100.5",
         },
       }),
-      env,
+      rlEnv,
       ctx,
       "/v1/free-games",
     );
@@ -371,18 +582,32 @@ describe("Mobile App Check exchange & egm_ ephemeral tokens", () => {
       key: "mobile:198.51.100.5",
     });
 
-    // Kill switch in D1 (revoked key_egdata_mobile_app) -> 401 INVALID_API_KEY
-    sqlite.exec(`
-      INSERT INTO users (epic_account_id, display_name, project_limit, last_project_created_at, created_at, updated_at)
-      VALUES ('egdata_mobile_owner', 'egdata.app Mobile', 100, 0, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
-      INSERT INTO projects (id, owner_epic_id, name, slug, description, website_url, tier, created_at, updated_at)
-      VALUES ('prj_egdata_mobile', 'egdata_mobile_owner', 'egdata.app Mobile', 'egdata-mobile', 'Mobile', 'https://egdata.app', 'enterprise', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
-      INSERT INTO api_keys (id, project_id, owner_epic_id, name, key_prefix, key_hash, tier, active, revoked_at, scopes_json, allowed_ips_json, allowed_origins_json, allowed_paths_json, allowed_methods_json, created_at, updated_at)
-      VALUES ('key_egdata_mobile_app', 'prj_egdata_mobile', 'egdata_mobile_owner', 'Mobile', 'egm_mobile_', 'system_ephemeral_mobile_key_hash', 'enterprise', 0, '2026-12-01T00:00:00Z', '["catalog:read"]', '[]', '[]', '[]', '["GET"]', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
-    `);
+    // Warm-cache revocation without manual cache clear:
     clearMobileAuthCaches();
+    const { env, sqlite } = createTestEnv();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url =
+          typeof input === "string"
+            ? input
+            : input instanceof URL
+              ? input.toString()
+              : input.url;
+        if (url === FIREBASE_APP_CHECK_JWKS_URL) {
+          return new Response(JSON.stringify({ keys: [keyA.publicJwk] }), {
+            status: 200,
+          });
+        }
+        return new Response(JSON.stringify({ data: [], meta: {} }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }),
+    );
 
-    const revokedRes = await handleV1ApiProxy(
+    // Prime warm isolate cache with a successful data call
+    const okDataRes = await handleV1ApiProxy(
       new Request("https://api.egdata.app/v1/free-games", {
         headers: { Authorization: `Bearer ${validToken}` },
       }),
@@ -390,8 +615,41 @@ describe("Mobile App Check exchange & egm_ ephemeral tokens", () => {
       ctx,
       "/v1/free-games",
     );
-    expect(revokedRes.status).toBe(401);
-    expect(((await revokedRes.json()) as { code: string }).code).toBe(
+    expect(okDataRes.status).toBe(200);
+
+    // Revoke key in D1 WITHOUT clearing module cache
+    sqlite.exec(
+      "UPDATE api_keys SET active = 0, revoked_at = '2026-12-02T12:00:01Z' WHERE id = 'key_egdata_mobile_app'",
+    );
+
+    // Token exchange bypasses cache and rejects immediately
+    const jwt = await signAppCheckJwt(keyA, validClaims(ANDROID_APP_ID));
+    const exchangeAfterRevoke = await handleV1ApiProxy(
+      new Request("https://api.egdata.app/v1/auth/mobile-token", {
+        method: "POST",
+        headers: { "X-Firebase-AppCheck": jwt },
+      }),
+      env,
+      ctx,
+      "/v1/auth/mobile-token",
+    );
+    expect(exchangeAfterRevoke.status).toBe(401);
+    expect(((await exchangeAfterRevoke.json()) as { code: string }).code).toBe(
+      "INVALID_API_KEY",
+    );
+
+    // Advance past the 30s isolate cache TTL (no manual cache clear) -> data path rejects
+    vi.advanceTimersByTime(31_000);
+    const dataAfterTtl = await handleV1ApiProxy(
+      new Request("https://api.egdata.app/v1/free-games", {
+        headers: { Authorization: `Bearer ${validToken}` },
+      }),
+      env,
+      ctx,
+      "/v1/free-games",
+    );
+    expect(dataAfterTtl.status).toBe(401);
+    expect(((await dataAfterTtl.json()) as { code: string }).code).toBe(
       "INVALID_API_KEY",
     );
   });
@@ -408,15 +666,9 @@ describe("Mobile App Check exchange & egm_ ephemeral tokens", () => {
       ),
     );
 
-    sqlite.exec(`
-      INSERT INTO users (epic_account_id, display_name, project_limit, last_project_created_at, created_at, updated_at)
-      VALUES ('egdata_mobile_owner', 'egdata.app Mobile', 100, 0, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
-      INSERT INTO projects (id, owner_epic_id, name, slug, description, website_url, tier, created_at, updated_at)
-      VALUES ('prj_egdata_mobile', 'egdata_mobile_owner', 'egdata.app Mobile', 'egdata-mobile', 'Mobile', 'https://egdata.app', 'enterprise', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
-      INSERT INTO api_keys (id, project_id, owner_epic_id, name, key_prefix, key_hash, tier, active, expires_at, scopes_json, allowed_ips_json, allowed_origins_json, allowed_paths_json, allowed_methods_json, created_at, updated_at)
-      VALUES ('key_egdata_mobile_app', 'prj_egdata_mobile', 'egdata_mobile_owner', 'Mobile', 'egm_mobile_', 'system_ephemeral_mobile_key_hash', 'enterprise', 1, '2025-01-01T00:00:00Z', '["catalog:read"]', '[]', '[]', '[]', '["GET"]', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
-    `);
-    clearMobileAuthCaches();
+    sqlite.exec(
+      "UPDATE api_keys SET expires_at = '2025-01-01T00:00:00Z' WHERE id = 'key_egdata_mobile_app'",
+    );
 
     const jwt = await signAppCheckJwt(keyA, validClaims(ANDROID_APP_ID));
     const exchangeRes = await handleV1ApiProxy(

@@ -1,6 +1,6 @@
 {
   "baseCommit": "170b3fc67ef506eeb66eec96837524502f8c63e1",
-  "diffHash": "eac4eea9670901d4c291684985f46d86c055ae2bc3a1966e71fc23d038cc08e7",
+  "diffHash": "b1197e9f2c8e87fc7b4593825d5c04efe6f3ca85562624e7d059b5f5d3eb2b91",
   "operations": [
     {
       "endpoint": "v1:autocomplete",
@@ -964,6 +964,11 @@
     }
   ],
   "unknownFiles": [
+    {
+      "file": "dashboard/worker/dev-routes.ts",
+      "reason": "Seeds first-party mobile identity (prj_egdata_mobile and key_egdata_mobile_app) in local dev bootstrap routes alongside prj_egdata_web; no public API operation changes.",
+      "endpoints": []
+    },
     {
       "file": "dashboard/wrangler.jsonc",
       "reason": "Adds non-secret Cloudflare Worker vars (FIREBASE_PROJECT_NUMBER, MOBILE_ALLOWED_APP_IDS, MOBILE_PROJECT_ID, MOBILE_KEY_ID) used only by the new first-party mobile App Check token exchange and egm_ verification path; no existing public API operation changes.",

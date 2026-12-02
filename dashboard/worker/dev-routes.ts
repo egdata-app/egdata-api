@@ -435,6 +435,32 @@ devRoutes.post("/seed", async (c) => {
          ('key_egdata_web_browser', 'prj_egdata_web', ?, 'egdata.app Browser (Ephemeral)', 'egw_browser_', 'system_ephemeral_browser_key_hash', 'enterprise', 1, '["catalog:read","offers:read","items:read","search:read","stats:read","builds:read"]', '["https://egdata.app"]', '["GET","HEAD","POST"]', ?),
          ('key_egdata_web_ssr', 'prj_egdata_web', ?, 'egdata.app SSR (Internal)', 'egw_ssr_', 'system_internal_ssr_key_hash', 'enterprise', 1, '["catalog:read","offers:read","items:read","search:read","stats:read","builds:read"]', '[]', '["GET","HEAD","POST"]', ?)`,
     ).bind(user.epicAccountId, nowIso, user.epicAccountId, nowIso),
+    c.env.DB.prepare(
+      `INSERT OR IGNORE INTO users (epic_account_id, display_name, project_limit, last_project_created_at)
+       VALUES ('egdata_mobile_owner', 'egdata.app Mobile', 100, 0)`,
+    ),
+    c.env.DB.prepare(
+      `INSERT OR IGNORE INTO projects (id, owner_epic_id, name, slug, description, website_url, tier, custom_rpm)
+       SELECT 'prj_egdata_mobile', 'egdata_mobile_owner', 'egdata.app Mobile', 'egdata-mobile', 'Official egdata.app mobile apps (Android & iOS)', 'https://egdata.app', 'enterprise', 6000
+       WHERE NOT EXISTS (SELECT 1 FROM projects WHERE id = 'prj_egdata_mobile')`,
+    ),
+    c.env.DB.prepare(
+      `INSERT OR IGNORE INTO entitlement_grants (
+         id, project_id, owner_epic_id, source, plan_id, plan_version_id, tier,
+         rpm_limit, period_allowance, expensive_limits_json, effective_from, effective_until,
+         revision, subscription_id, granted_by, reason
+       ) VALUES (
+         'egr_egdata_mobile_enterprise', 'prj_egdata_mobile', 'egdata_mobile_owner', 'manual', 'enterprise', 'manual-custom', 'enterprise',
+         6000, NULL, '{}', 0, NULL, 1, NULL, 'system', 'Official egdata.app mobile apps'
+       )`,
+    ),
+    c.env.DB.prepare(
+      `INSERT OR IGNORE INTO api_keys (
+         id, project_id, owner_epic_id, name, key_prefix, key_hash, tier, active,
+         scopes_json, allowed_origins_json, allowed_methods_json, last_used_at
+       ) VALUES
+         ('key_egdata_mobile_app', 'prj_egdata_mobile', 'egdata_mobile_owner', 'egdata.app Mobile (Ephemeral)', 'egm_mobile_', 'system_ephemeral_mobile_key_hash', 'enterprise', 1, '["catalog:read","offers:read","items:read","search:read","stats:read","builds:read"]', '[]', '["GET","HEAD","POST"]', ?)`,
+    ).bind(nowIso),
   ]);
 
   const alreadySeeded = await c.env.DB.prepare(

@@ -1,6 +1,8 @@
 -- Mobile first-party identity for egdata.app (Android & iOS App Check ephemeral tokens)
 -- Mirrors 0013_web_project_identity.sql so mobile traffic has independent telemetry,
--- enterprise entitlement, and an instant kill switch via key_egdata_mobile_app.
+-- enterprise entitlement, and a kill switch via key_egdata_mobile_app (effective
+-- immediately on token exchange and within up to 30s on warm isolate data requests).
+-- For fresh local dev databases without prior users, dev-routes.ts seeds this identity.
 
 INSERT OR IGNORE INTO users (
   epic_account_id, display_name, project_limit, last_project_created_at, created_at, updated_at

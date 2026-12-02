@@ -724,7 +724,9 @@ export async function handleV1ApiProxy(
 
     let keyState: MobileAppKeyState;
     try {
-      keyState = await resolveMobileAppKeyState(env, mobileKeyId);
+      keyState = await resolveMobileAppKeyState(env, mobileKeyId, {
+        bypassCache: true,
+      });
     } catch {
       return v1Problem(request, {
         requestId,
