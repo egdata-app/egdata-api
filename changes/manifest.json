@@ -2105,6 +2105,17 @@
     },
     {
       "apiVersion": "v1",
+      "operationId": "getHardware",
+      "method": "GET",
+      "path": "/v1/hardware/{id}",
+      "sources": [
+        "src/v1/router.ts",
+        "rust/crates/egdata-routes-v1/src/hardware.rs"
+      ],
+      "status": "active"
+    },
+    {
+      "apiVersion": "v1",
       "operationId": "getHealth",
       "method": "GET",
       "path": "/v1/health",
@@ -3207,6 +3218,39 @@
     },
     {
       "apiVersion": "v1",
+      "operationId": "listHardware",
+      "method": "GET",
+      "path": "/v1/hardware",
+      "sources": [
+        "src/v1/router.ts",
+        "rust/crates/egdata-routes-v1/src/hardware.rs"
+      ],
+      "status": "active"
+    },
+    {
+      "apiVersion": "v1",
+      "operationId": "listHardwareItems",
+      "method": "GET",
+      "path": "/v1/hardware/{id}/items",
+      "sources": [
+        "src/v1/router.ts",
+        "rust/crates/egdata-routes-v1/src/hardware.rs"
+      ],
+      "status": "active"
+    },
+    {
+      "apiVersion": "v1",
+      "operationId": "listHardwareOffers",
+      "method": "GET",
+      "path": "/v1/hardware/{id}/offers",
+      "sources": [
+        "src/v1/router.ts",
+        "rust/crates/egdata-routes-v1/src/hardware.rs"
+      ],
+      "status": "active"
+    },
+    {
+      "apiVersion": "v1",
       "operationId": "listItems",
       "method": "GET",
       "path": "/v1/items",
@@ -3769,6 +3813,73 @@
     }
   ],
   "records": [
+    {
+      "record": {
+        "id": "hardware-catalog-v1-endpoints",
+        "recordedDate": "2026-12-04",
+        "title": "Add v1 hardware catalog, offers, and items endpoints",
+        "endpoints": [
+          {
+            "apiVersion": "v1",
+            "operationId": "listHardware",
+            "method": "GET",
+            "path": "/v1/hardware",
+            "type": "added",
+            "compatibility": "compatible",
+            "before": "No /v1 endpoint existed to list normalized CPU and GPU entries from the hardware_catalog collection.",
+            "after": "GET /v1/hardware returns a cursor-paginated list of public hardware catalog entries filtered by kind, manufacturer, verificationStatus, or search query q.",
+            "clientAction": "None"
+          },
+          {
+            "apiVersion": "v1",
+            "operationId": "getHardware",
+            "method": "GET",
+            "path": "/v1/hardware/{id}",
+            "type": "added",
+            "compatibility": "compatible",
+            "before": "No /v1 endpoint existed to look up a single normalized hardware catalog entry.",
+            "after": "GET /v1/hardware/{id} returns a single public hardware catalog entry by its canonical hardware identifier, omitting internal AI prompt and merge-proposal metadata.",
+            "clientAction": "None"
+          },
+          {
+            "apiVersion": "v1",
+            "operationId": "listHardwareOffers",
+            "method": "GET",
+            "path": "/v1/hardware/{id}/offers",
+            "type": "added",
+            "compatibility": "compatible",
+            "before": "No /v1 endpoint existed to list offers whose normalized system requirements reference a hardware_catalog entry.",
+            "after": "GET /v1/hardware/{id}/offers queries active offer_requirements by hardwareId and returns a cursor-paginated, localized, priced Offer list supporting platform, tier, offerType, and title filters.",
+            "clientAction": "None"
+          },
+          {
+            "apiVersion": "v1",
+            "operationId": "listHardwareItems",
+            "method": "GET",
+            "path": "/v1/hardware/{id}/items",
+            "type": "added",
+            "compatibility": "compatible",
+            "before": "No /v1 endpoint existed to list catalog items linked to offers whose system requirements reference a hardware_catalog entry.",
+            "after": "GET /v1/hardware/{id}/items resolves active offer_requirements by hardwareId through offers, offersubitems, and items.linkedOffers and returns a cursor-paginated Item list supporting platform, tier, entitlementType, status, platforms, and title filters.",
+            "clientAction": "None"
+          }
+        ],
+        "verification": [
+          "cd rust && cargo fmt --all -- --check",
+          "cd rust && cargo clippy --workspace --all-targets -- -D warnings",
+          "cd rust && cargo test --workspace",
+          "cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers",
+          "node rust/scripts/check-http-oracles.mjs",
+          "pnpm openapi:check",
+          "pnpm docs:check",
+          "pnpm docs:build",
+          "pnpm test",
+          "pnpm release:check --base origin/main"
+        ]
+      },
+      "contentHash": "a1d6bd950fdee2da2c9ea408ed99141efcb8716426f8b6d9e379e0a4167d7908",
+      "source": "changes/records/hardware-catalog-v1-endpoints.json"
+    },
     {
       "record": {
         "id": "egypt-nigeria-regions-and-iarc-v10-ratings",

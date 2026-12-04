@@ -9,6 +9,7 @@ pub mod collation;
 pub mod collections;
 pub mod counts;
 pub mod free_games;
+pub mod hardware;
 mod item_serialization;
 pub mod offer_details;
 pub mod offer_insights;
@@ -120,6 +121,7 @@ pub fn routes() -> RouteGroup {
         .merge(catalog_discovery::route_group("/v1"))
         .merge(collections::route_group("/v1"))
         .merge(free_games::route_group("/v1"))
+        .merge(hardware::route_group("/v1"))
         .merge(promotions::route_group("/v1"))
         .merge(profiles::route_group("/v1"))
         .merge(offers::route_group("/v1"))
@@ -321,7 +323,7 @@ mod tests {
             "{:?}",
             coverage.undocumented_handlers
         );
-        assert_eq!(coverage.documented, 160);
+        assert_eq!(coverage.documented, 164);
         assert_eq!(coverage.implemented, coverage.documented);
         assert!(coverage.missing_handlers.is_empty());
     }

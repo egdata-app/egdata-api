@@ -1334,5 +1334,37 @@ export const generatedV1Routes: GeneratedV1Route[] = [
       "GET"
     ],
     "scope": "catalog:read"
+  },
+  {
+    "operationId": "listHardware",
+    "path": "/v1/hardware",
+    "methods": [
+      "GET"
+    ],
+    "scope": "catalog:read"
+  },
+  {
+    "operationId": "getHardware",
+    "path": "/v1/hardware/{id}",
+    "methods": [
+      "GET"
+    ],
+    "scope": "catalog:read"
+  },
+  {
+    "operationId": "listHardwareOffers",
+    "path": "/v1/hardware/{id}/offers",
+    "methods": [
+      "GET"
+    ],
+    "scope": "offers:read"
+  },
+  {
+    "operationId": "listHardwareItems",
+    "path": "/v1/hardware/{id}/items",
+    "methods": [
+      "GET"
+    ],
+    "scope": "items:read"
   }
 ] as GeneratedV1Route[];

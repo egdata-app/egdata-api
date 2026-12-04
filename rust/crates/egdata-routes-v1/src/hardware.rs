@@ -1,0 +1,1900 @@
+//! Hardware catalog, offer, and item resolution endpoints (`hardware_catalog` & `offer_requirements`).
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use axum::{
+    extract::{Path, Request, State},
+    http::Uri,
+    response::Response,
+};
+use bson::{Bson, Document, doc};
+use egdata_core::{
+    ports::MongoFindOptions,
+    v1::{
+        CursorBinding, MongoSortField, NullsOrder, ProblemError, ProblemIssue, SortDirection,
+        bad_request, bson_to_serialized_json, localization_meta, mongo_keyset_filter,
+        mongo_sort_spec, not_found, page_meta, parse_csv, parse_pagination_map, regional_params,
+        require_id_param,
+        serialization::{bson_date_value, stored_identifier},
+        serialize_offer, trim_page,
+    },
+};
+use serde_json::{Map, Value, json};
+
+use super::{
+    RouteGroup,
+    catalog_list::{
+        ITEM_SORT, PageRead, binding, counted_page, decode_for, encode_for, filter_after,
+    },
+    helpers::{
+        V1RequestContext, json_success, parse_validated_query, problem_response, v1_cache_get,
+        v1_cache_key, v1_cache_set,
+    },
+    item_serialization::stored_item,
+    offer_price_history::stored_date,
+    offers::ordered,
+    system::{cursor_scalar_bson, fetch_prices_by_offer_id, internal_error, localize_offers},
+};
+use crate::state::AppState;
+
+const HARDWARE_EXISTS_TTL: u64 = 300;
+const HARDWARE_MISSING_TTL: u64 = 60;
+const HARDWARE_LIST_TTL: u64 = 300;
+const HARDWARE_RELATIONS_TTL: u64 = 60;
+
+/// Mounts the `/v1/hardware` endpoints under `prefix` (`/v1`).
+pub fn route_group(prefix: &str) -> RouteGroup {
+    RouteGroup::new(prefix)
+        .get("/hardware", list)
+        .get("/hardware/{id}", detail)
+        .get(
+            "/hardware/{id}/offers",
+            |State(state), Path(id): Path<String>, request: Request| async move {
+                offers(state, id, request).await
+            },
+        )
+        .get(
+            "/hardware/{id}/items",
+            |State(state), Path(id): Path<String>, request: Request| async move {
+                items(state, id, request).await
+            },
+        )
+}
+
+fn req_id(request: &Request) -> String {
+    request
+        .extensions()
+        .get::<V1RequestContext>()
+        .map(|ctx| ctx.request_id.clone())
+        .unwrap_or_default()
+}
+
+fn finish(request: &Request, result: Result<(Value, Option<Value>), ProblemError>) -> Response {
+    let rid = req_id(request);
+    match result {
+        Ok((data, meta)) => json_success(request.method(), request.uri().path(), &rid, data, meta),
+        Err(error) => problem_response(&error, request.uri().path(), Some(&rid)),
+    }
+}
+
+fn query_issue(parameter: &str, code: &str, message: impl Into<String>) -> ProblemIssue {
+    ProblemIssue {
+        parameter: Some(parameter.into()),
+        pointer: Some(format!("/{parameter}")),
+        code: code.into(),
+        message: message.into(),
+    }
+}
+
+fn invalid_query(parameter: &str, code: &str, message: impl Into<String>) -> ProblemError {
+    let msg = message.into();
+    bad_request(
+        "INVALID_QUERY",
+        msg.clone(),
+        Some(vec![query_issue(parameter, code, msg)]),
+    )
+}
+
+fn optional_bounded_param(
+    query: &BTreeMap<String, String>,
+    name: &str,
+    max_utf16: usize,
+) -> Result<Option<String>, ProblemError> {
+    let Some(raw) = query.get(name) else {
+        return Ok(None);
+    };
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err(invalid_query(
+            name,
+            "TOO_SMALL",
+            format!("The `{name}` parameter must be a non-empty string."),
+        ));
+    }
+    if trimmed.encode_utf16().count() > max_utf16 {
+        return Err(invalid_query(
+            name,
+            "TOO_BIG",
+            format!("Too big: expected string to have <={max_utf16} characters"),
+        ));
+    }
+    Ok(Some(trimmed.to_string()))
+}
+
+fn optional_enum_param(
+    query: &BTreeMap<String, String>,
+    name: &str,
+    allowed: &[&str],
+) -> Result<Option<String>, ProblemError> {
+    let Some(raw) = query.get(name) else {
+        return Ok(None);
+    };
+    let normalized = raw.trim().to_ascii_lowercase();
+    if allowed.contains(&normalized.as_str()) {
+        Ok(Some(normalized))
+    } else {
+        let joined = allowed
+            .iter()
+            .map(|value| format!("'{value}'"))
+            .collect::<Vec<_>>()
+            .join(" or ");
+        Err(invalid_query(
+            name,
+            "INVALID_ENUM",
+            format!("The `{name}` parameter must be {joined}."),
+        ))
+    }
+}
+
+fn parse_bounded_query(
+    uri: &Uri,
+    allowed_keys: &[&str],
+    bounds: &[(&str, usize)],
+) -> Result<BTreeMap<String, String>, ProblemError> {
+    parse_validated_query(uri, allowed_keys, |params| {
+        bounds
+            .iter()
+            .filter(|(key, max)| {
+                params
+                    .get(*key)
+                    .is_some_and(|value| value.encode_utf16().count() > *max)
+            })
+            .map(|(key, max)| {
+                query_issue(
+                    key,
+                    "TOO_BIG",
+                    format!("Too big: expected string to have <={max} characters"),
+                )
+            })
+            .collect()
+    })
+}
+
+fn serialize_hardware_entry(doc: &Document) -> Value {
+    let field = |name: &str| doc.get(name).map_or(Value::Null, bson_to_serialized_json);
+    let aliases = match doc.get("aliases") {
+        Some(Bson::Array(entries)) => entries
+            .iter()
+            .filter_map(|entry| match entry {
+                Bson::String(text) | Bson::Symbol(text) => Some(Value::String(text.clone())),
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    let specs = match doc.get("verifiedSpecs") {
+        Some(verified @ Bson::Document(_)) => bson_to_serialized_json(verified),
+        _ => match doc.get("aiProposedSpecs") {
+            Some(Bson::Document(ai)) => match ai.get("specs") {
+                Some(proposed @ Bson::Document(_)) => bson_to_serialized_json(proposed),
+                _ => Value::Null,
+            },
+            _ => Value::Null,
+        },
+    };
+    json!({
+        "id": doc.get("_id").and_then(stored_identifier).map_or(Value::Null, Value::String),
+        "kind": field("kind"),
+        "name": field("name"),
+        "normalizedName": field("normalizedName"),
+        "aliases": aliases,
+        "manufacturer": field("manufacturer"),
+        "model": field("model"),
+        "variant": field("variant"),
+        "verificationStatus": field("verificationStatus"),
+        "specs": specs,
+        "createdAt": doc.get("createdAt").map_or(Value::Null, bson_date_value),
+        "updatedAt": doc.get("updatedAt").map_or(Value::Null, bson_date_value),
+    })
+}
+
+fn combine_filters(a: Document, b: Document) -> Document {
+    if a.is_empty() {
+        b
+    } else if b.is_empty() {
+        a
+    } else {
+        doc! { "$and": [a, b] }
+    }
+}
+
+fn non_empty_trimmed(value: Option<&str>) -> Option<&str> {
+    value.map(str::trim).filter(|s| !s.is_empty())
+}
+
+fn push_string_id(set: &mut BTreeSet<String>, value: Option<&Bson>) {
+    if let Some(id) = value.and_then(|v| match v {
+        Bson::String(text) | Bson::Symbol(text) => Some(text.as_str()),
+        _ => None,
+    }) && !id.is_empty()
+    {
+        set.insert(id.to_owned());
+    }
+}
+
+async fn cached_json<F, Fut>(
+    state: &AppState,
+    operation: &str,
+    parts: BTreeMap<&str, Value>,
+    ttl: u64,
+    loader: F,
+) -> Result<Value, ProblemError>
+where
+    F: FnOnce() -> Fut,
+    Fut: std::future::Future<Output = Result<Value, ProblemError>>,
+{
+    let key = v1_cache_key(operation, &parts);
+    if let Some(hit) = v1_cache_get(state.cache.as_ref(), &key).await {
+        return Ok(hit);
+    }
+    let value = loader().await?;
+    v1_cache_set(state.cache.as_ref(), &key, &value, ttl).await;
+    Ok(value)
+}
+
+async fn list(State(state): State<AppState>, request: Request) -> Response {
+    let result = list_impl(&state, request.uri()).await;
+    finish(&request, result)
+}
+
+async fn list_impl(state: &AppState, uri: &Uri) -> Result<(Value, Option<Value>), ProblemError> {
+    let query = parse_bounded_query(
+        uri,
+        &[
+            "kind",
+            "manufacturer",
+            "verificationStatus",
+            "q",
+            "limit",
+            "cursor",
+        ],
+        &[],
+    )?;
+    let kind = optional_enum_param(&query, "kind", &["cpu", "gpu"])?;
+    let manufacturer = optional_bounded_param(&query, "manufacturer", 64)?;
+    let verification_status = optional_bounded_param(&query, "verificationStatus", 32)?;
+    let search = optional_bounded_param(&query, "q", 100)?;
+    let page = parse_pagination_map(&query, 100)?;
+
+    let mut base = Document::new();
+    if let Some(ref kind) = kind {
+        base.insert("kind", doc! { "$eq": kind });
+    }
+    if let Some(ref manufacturer) = manufacturer {
+        base.insert(
+            "manufacturer",
+            doc! { "$regex": format!("^{}$", regex::escape(manufacturer)), "$options": "i" },
+        );
+    }
+    if let Some(ref verification_status) = verification_status {
+        base.insert("verificationStatus", doc! { "$eq": verification_status });
+    }
+    if let Some(ref search) = search {
+        let rx = doc! { "$regex": regex::escape(search), "$options": "i" };
+        base.insert(
+            "$or",
+            vec![
+                doc! { "name": rx.clone() },
+                doc! { "normalizedName": rx.clone() },
+                doc! { "model": rx.clone() },
+                doc! { "aliases": rx },
+            ],
+        );
+    }
+
+    let filters = BTreeMap::from([
+        ("kind".into(), json!(kind)),
+        ("manufacturer".into(), json!(manufacturer)),
+        ("verificationStatus".into(), json!(verification_status)),
+        ("q".into(), json!(search)),
+    ]);
+    let bind = binding(
+        "hardware.list",
+        Some(filters),
+        "normalizedName:asc,_id:asc",
+        "",
+        "",
+        page.limit,
+    );
+
+    let sort = [
+        MongoSortField::new("normalizedName", SortDirection::Asc, NullsOrder::Last),
+        MongoSortField::new("_id", SortDirection::Asc, NullsOrder::Last),
+    ];
+
+    let cache_parts = BTreeMap::from([
+        ("kind", json!(kind)),
+        ("manufacturer", json!(manufacturer)),
+        ("verificationStatus", json!(verification_status)),
+        ("q", json!(search)),
+        ("limit", json!(page.limit)),
+        ("cursor", json!(page.cursor)),
+    ]);
+    let count_parts = [
+        ("kind", json!(kind)),
+        ("manufacturer", json!(manufacturer)),
+        ("verificationStatus", json!(verification_status)),
+        ("q", json!(search)),
+    ];
+
+    let cached = cached_json(
+        state,
+        "hardware.list",
+        cache_parts,
+        HARDWARE_LIST_TTL,
+        || async {
+            let after = page
+                .cursor
+                .as_deref()
+                .map(|token| {
+                    let tuple = decode_for(state, token, &bind)?;
+                    let bson_values: Vec<Bson> = tuple.iter().map(cursor_scalar_bson).collect();
+                    mongo_keyset_filter(&sort, &bson_values)
+                })
+                .transpose()?;
+            let filter = match after {
+                Some(after) => combine_filters(base.clone(), after),
+                None => base.clone(),
+            };
+            let (rows, total) = counted_page(
+                state,
+                "hardware.list",
+                &count_parts,
+                HARDWARE_LIST_TTL,
+                "hardware_catalog",
+                Some(base),
+                PageRead::Find(
+                    filter,
+                    MongoFindOptions {
+                        sort: Some(mongo_sort_spec(&sort)),
+                        limit: Some(i64::from(page.limit) + 1),
+                        ..Default::default()
+                    },
+                ),
+            )
+            .await?;
+            let trimmed = trim_page(rows, page.limit as usize);
+            let next = if let Some(last) = trimmed.items.last().filter(|_| trimmed.has_more) {
+                let tuple = vec![
+                    last.get("normalizedName")
+                        .and_then(stored_identifier)
+                        .into(),
+                    last.get("_id").and_then(stored_identifier).into(),
+                ];
+                Some(encode_for(state, &bind, &tuple)?)
+            } else {
+                None
+            };
+            let data: Vec<Value> = trimmed.items.iter().map(serialize_hardware_entry).collect();
+            Ok(json!({
+                "data": data,
+                "pagination": page_meta(page.limit, trimmed.has_more, next).with_total(total),
+            }))
+        },
+    )
+    .await?;
+
+    let count = cached["data"].as_array().map_or(0, Vec::len);
+    Ok((
+        cached["data"].clone(),
+        Some(json!({
+            "count": count,
+            "pagination": cached["pagination"],
+        })),
+    ))
+}
+
+async fn detail(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    request: Request,
+) -> Response {
+    let result = detail_impl(&state, &id, request.uri()).await;
+    finish(&request, result)
+}
+
+async fn detail_impl(
+    state: &AppState,
+    raw_id: &str,
+    uri: &Uri,
+) -> Result<(Value, Option<Value>), ProblemError> {
+    parse_bounded_query(uri, &[], &[])?;
+    let id = require_id_param(Some(raw_id), "id")?;
+    let cache_key = v1_cache_key("hardware.get", &BTreeMap::from([("id", json!(id))]));
+    let entry = if let Some(hit) = v1_cache_get(state.cache.as_ref(), &cache_key).await {
+        hit
+    } else {
+        let found = state
+            .mongo
+            .find_one("hardware_catalog", doc! { "_id": { "$eq": &id } }, None)
+            .await
+            .map_err(|_| internal_error())?;
+        let (value, ttl) = match found {
+            Some(doc) => (serialize_hardware_entry(&doc), HARDWARE_EXISTS_TTL),
+            None => (Value::Null, HARDWARE_MISSING_TTL),
+        };
+        v1_cache_set(state.cache.as_ref(), &cache_key, &value, ttl).await;
+        value
+    };
+    if entry.is_null() {
+        return Err(not_found(
+            "HARDWARE_NOT_FOUND",
+            format!("No hardware catalog entry matches '{id}'."),
+        ));
+    }
+    Ok((entry, None))
+}
+
+async fn require_hardware(state: &AppState, id: &str) -> Result<Option<String>, ProblemError> {
+    let cache_key = v1_cache_key("hardware.exists", &BTreeMap::from([("id", json!(id))]));
+    let status = if let Some(hit) = v1_cache_get(state.cache.as_ref(), &cache_key).await {
+        hit
+    } else {
+        let found = state
+            .mongo
+            .find_one(
+                "hardware_catalog",
+                doc! { "_id": { "$eq": id } },
+                Some(doc! { "_id": 1, "kind": 1 }),
+            )
+            .await
+            .map_err(|_| internal_error())?;
+        let (value, ttl) = match found {
+            Some(doc) => (
+                json!({
+                    "found": true,
+                    "kind": doc.get_str("kind").ok().map(str::to_ascii_lowercase),
+                }),
+                HARDWARE_EXISTS_TTL,
+            ),
+            None => (json!({ "found": false }), HARDWARE_MISSING_TTL),
+        };
+        v1_cache_set(state.cache.as_ref(), &cache_key, &value, ttl).await;
+        value
+    };
+    if status["found"].as_bool() != Some(true) {
+        return Err(not_found(
+            "HARDWARE_NOT_FOUND",
+            format!("No hardware catalog entry matches '{id}'."),
+        ));
+    }
+    Ok(status["kind"].as_str().map(str::to_owned))
+}
+
+async fn resolve_offer_ids(
+    state: &AppState,
+    hardware_id: &str,
+    kind: Option<&str>,
+    platform: Option<&str>,
+    tier: Option<&str>,
+) -> Result<Vec<String>, ProblemError> {
+    let tiers: &[&str] = match tier {
+        Some("minimum") => &["minimum"],
+        Some("recommended") => &["recommended"],
+        _ => &["minimum", "recommended"],
+    };
+    let kinds: &[&str] = match kind {
+        Some("cpu") => &["cpu"],
+        Some("gpu") => &["gpu"],
+        _ => &["cpu", "gpu"],
+    };
+    let mut hw_clauses = Vec::with_capacity(tiers.len() * kinds.len());
+    for t in tiers {
+        for k in kinds {
+            hw_clauses.push(doc! {
+                format!("requirements.{t}.{k}.alternatives.hardwareId"): hardware_id
+            });
+        }
+    }
+    let mut filter = doc! {
+        "processing.state": { "$nin": ["stale", "failed"] },
+    };
+    if let Some(platform) = platform {
+        filter.insert("platform", platform);
+    }
+    if let [clause] = hw_clauses.as_slice() {
+        filter.extend(clause.clone());
+    } else {
+        filter.insert("$or", hw_clauses);
+    }
+    let rows = state
+        .mongo
+        .find_many(
+            "offer_requirements",
+            filter,
+            MongoFindOptions {
+                projection: Some(doc! { "offerId": 1, "_id": 0 }),
+                ..Default::default()
+            },
+        )
+        .await
+        .map_err(|_| internal_error())?;
+    let mut offer_ids = BTreeSet::new();
+    for row in rows {
+        push_string_id(&mut offer_ids, row.get("offerId"));
+    }
+    Ok(offer_ids.into_iter().collect())
+}
+
+fn decode_item_cursor(
+    state: &AppState,
+    cursor: Option<&str>,
+    bind: &CursorBinding,
+) -> Result<Option<Document>, ProblemError> {
+    cursor
+        .map(|token| {
+            let tuple = decode_for(state, token, bind)?;
+            filter_after(&*ITEM_SORT, &tuple)
+        })
+        .transpose()
+}
+
+fn next_item_cursor(
+    state: &AppState,
+    bind: &CursorBinding,
+    rows: &[Document],
+    has_more: bool,
+) -> Result<Option<String>, ProblemError> {
+    let Some(last) = rows.last().filter(|_| has_more) else {
+        return Ok(None);
+    };
+    let tuple = vec![
+        last.get("lastModifiedDate").and_then(stored_date).into(),
+        last.get("id")
+            .and_then(stored_identifier)
+            .filter(|s| !s.is_empty())
+            .into(),
+    ];
+    encode_for(state, bind, &tuple).map(Some)
+}
+
+async fn offers(state: AppState, raw_id: String, request: Request) -> Response {
+    let result = offers_impl(&state, &raw_id, request.uri()).await;
+    finish(&request, result)
+}
+
+async fn offers_impl(
+    state: &AppState,
+    raw_id: &str,
+    uri: &Uri,
+) -> Result<(Value, Option<Value>), ProblemError> {
+    let id = require_id_param(Some(raw_id), "id")?;
+    let query = parse_bounded_query(
+        uri,
+        &[
+            "platform",
+            "tier",
+            "offerType",
+            "title",
+            "country",
+            "locale",
+            "limit",
+            "cursor",
+        ],
+        &[("offerType", 500), ("title", 200)],
+    )?;
+    let platform = optional_enum_param(&query, "platform", &["windows", "macos"])?;
+    let tier = optional_enum_param(&query, "tier", &["minimum", "recommended"])?;
+    let offer_types = parse_csv(query.get("offerType").map(String::as_str));
+    let title = non_empty_trimmed(query.get("title").map(String::as_str)).map(str::to_owned);
+    let region = regional_params(
+        query.get("country").map(String::as_str),
+        query.get("locale").map(String::as_str),
+    )?;
+    let page = parse_pagination_map(&query, 100)?;
+
+    let filters = BTreeMap::from([
+        ("hardwareId".into(), json!(id)),
+        ("platform".into(), json!(platform)),
+        ("tier".into(), json!(tier)),
+        ("offerType".into(), json!(offer_types)),
+        ("title".into(), json!(title)),
+    ]);
+    let bind = binding(
+        "hardware.offers",
+        Some(filters),
+        "lastModifiedDate:desc,id:asc",
+        &region.country,
+        &region.locale,
+        page.limit,
+    );
+
+    let kind = require_hardware(state, &id).await?;
+    let cache_parts = BTreeMap::from([
+        ("hardwareId", json!(id)),
+        ("platform", json!(platform)),
+        ("tier", json!(tier)),
+        ("offerType", json!(offer_types)),
+        ("title", json!(title)),
+        ("region", json!(region.region)),
+        ("locale", json!(region.locale)),
+        ("limit", json!(page.limit)),
+        ("cursor", json!(page.cursor)),
+    ]);
+    let count_parts = [
+        ("hardwareId", json!(id)),
+        ("platform", json!(platform)),
+        ("tier", json!(tier)),
+        ("offerType", json!(offer_types)),
+        ("title", json!(title)),
+    ];
+
+    let cached = cached_json(
+        state,
+        "hardware.offers",
+        cache_parts,
+        HARDWARE_RELATIONS_TTL,
+        || async {
+            let after = decode_item_cursor(state, page.cursor.as_deref(), &bind)?;
+            let offer_ids = resolve_offer_ids(
+                state,
+                &id,
+                kind.as_deref(),
+                platform.as_deref(),
+                tier.as_deref(),
+            )
+            .await?;
+            if offer_ids.is_empty() {
+                return Ok(json!({
+                    "offers": [],
+                    "pagination": page_meta(page.limit, false, None).with_total(json!(0)),
+                    "localization": {},
+                }));
+            }
+            let mut base = doc! { "id": { "$in": offer_ids } };
+            if let Some(ref types) = offer_types {
+                base.insert("offerType", doc! { "$in": types });
+            }
+            if let Some(ref title) = title {
+                base.insert(
+                    "title",
+                    doc! { "$regex": regex::escape(title), "$options": "i" },
+                );
+            }
+            let filter = match after {
+                Some(after) => combine_filters(base.clone(), after),
+                None => base.clone(),
+            };
+            let (rows, total) = counted_page(
+                state,
+                "hardware.offers",
+                &count_parts,
+                HARDWARE_RELATIONS_TTL,
+                "offers",
+                Some(base),
+                PageRead::Find(
+                    filter,
+                    MongoFindOptions {
+                        sort: Some(mongo_sort_spec(&*ITEM_SORT)),
+                        limit: Some(i64::from(page.limit) + 1),
+                        ..Default::default()
+                    },
+                ),
+            )
+            .await?;
+            let trimmed = trim_page(rows, page.limit as usize);
+            let next = next_item_cursor(state, &bind, &trimmed.items, trimmed.has_more)?;
+            let json_rows: Vec<Value> = trimmed
+                .items
+                .into_iter()
+                .map(|doc| bson_to_serialized_json(&Bson::Document(doc)))
+                .collect();
+            let page_ids: Vec<String> = json_rows
+                .iter()
+                .filter_map(|row| {
+                    row["id"]
+                        .as_str()
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_owned)
+                })
+                .collect();
+            let prices = fetch_prices_by_offer_id(state, &page_ids, &region.region).await?;
+            let raw: Vec<Value> = json_rows
+                .iter()
+                .map(|row| {
+                    let mut out = ordered(row);
+                    out["price"] = prices
+                        .get(row["id"].as_str().unwrap_or(""))
+                        .cloned()
+                        .unwrap_or(Value::Null);
+                    out
+                })
+                .collect();
+            let localized = localize_offers(state, &raw, &region.locale).await?;
+            let offers: Vec<Value> = localized
+                .iter()
+                .map(|offer| serialize_offer(offer, offer.get("price"), true))
+                .collect();
+            Ok(json!({
+                "offers": offers,
+                "pagination": page_meta(page.limit, trimmed.has_more, next).with_total(total),
+                "localization": localization_meta(localized.first()),
+            }))
+        },
+    )
+    .await?;
+
+    let data = cached["offers"].clone();
+    let mut meta = Map::new();
+    meta.insert("count".into(), json!(data.as_array().map_or(0, Vec::len)));
+    meta.insert("country".into(), json!(region.country));
+    meta.insert("region".into(), json!(region.region));
+    meta.insert("locale".into(), json!(region.locale));
+    if let Some(loc) = cached["localization"].as_object() {
+        for (k, v) in loc {
+            meta.insert(k.clone(), v.clone());
+        }
+    }
+    meta.insert("pagination".into(), cached["pagination"].clone());
+    Ok((data, Some(Value::Object(meta))))
+}
+
+async fn items(state: AppState, raw_id: String, request: Request) -> Response {
+    let result = items_impl(&state, &raw_id, request.uri()).await;
+    finish(&request, result)
+}
+
+async fn items_impl(
+    state: &AppState,
+    raw_id: &str,
+    uri: &Uri,
+) -> Result<(Value, Option<Value>), ProblemError> {
+    let id = require_id_param(Some(raw_id), "id")?;
+    let query = parse_bounded_query(
+        uri,
+        &[
+            "platform",
+            "tier",
+            "entitlementType",
+            "status",
+            "platforms",
+            "title",
+            "limit",
+            "cursor",
+        ],
+        &[
+            ("entitlementType", 500),
+            ("status", 500),
+            ("platforms", 500),
+            ("title", 200),
+        ],
+    )?;
+    let platform = optional_enum_param(&query, "platform", &["windows", "macos"])?;
+    let tier = optional_enum_param(&query, "tier", &["minimum", "recommended"])?;
+    let entitlement_types = parse_csv(query.get("entitlementType").map(String::as_str));
+    let statuses = parse_csv(query.get("status").map(String::as_str));
+    let platforms = parse_csv(query.get("platforms").map(String::as_str));
+    let title = non_empty_trimmed(query.get("title").map(String::as_str)).map(str::to_owned);
+    let page = parse_pagination_map(&query, 100)?;
+
+    let filters = BTreeMap::from([
+        ("hardwareId".into(), json!(id)),
+        ("platform".into(), json!(platform)),
+        ("tier".into(), json!(tier)),
+        ("entitlementType".into(), json!(entitlement_types)),
+        ("status".into(), json!(statuses)),
+        ("platforms".into(), json!(platforms)),
+        ("title".into(), json!(title)),
+    ]);
+    let bind = binding(
+        "hardware.items",
+        Some(filters),
+        "lastModifiedDate:desc,id:asc",
+        "",
+        "",
+        page.limit,
+    );
+
+    let kind = require_hardware(state, &id).await?;
+    let cache_parts = BTreeMap::from([
+        ("hardwareId", json!(id)),
+        ("platform", json!(platform)),
+        ("tier", json!(tier)),
+        ("entitlementType", json!(entitlement_types)),
+        ("status", json!(statuses)),
+        ("platforms", json!(platforms)),
+        ("title", json!(title)),
+        ("limit", json!(page.limit)),
+        ("cursor", json!(page.cursor)),
+    ]);
+    let count_parts = [
+        ("hardwareId", json!(id)),
+        ("platform", json!(platform)),
+        ("tier", json!(tier)),
+        ("entitlementType", json!(entitlement_types)),
+        ("status", json!(statuses)),
+        ("platforms", json!(platforms)),
+        ("title", json!(title)),
+    ];
+
+    let cached = cached_json(
+        state,
+        "hardware.items",
+        cache_parts,
+        HARDWARE_RELATIONS_TTL,
+        || async {
+            let after = decode_item_cursor(state, page.cursor.as_deref(), &bind)?;
+            let offer_ids = resolve_offer_ids(
+                state,
+                &id,
+                kind.as_deref(),
+                platform.as_deref(),
+                tier.as_deref(),
+            )
+            .await?;
+            if offer_ids.is_empty() {
+                return Ok(json!({
+                    "data": [],
+                    "pagination": page_meta(page.limit, false, None).with_total(json!(0)),
+                }));
+            }
+
+            let (offer_docs, subitem_docs) = tokio::try_join!(
+                async {
+                    state
+                        .mongo
+                        .find_many(
+                            "offers",
+                            doc! { "id": { "$in": &offer_ids } },
+                            MongoFindOptions {
+                                projection: Some(doc! { "items.id": 1, "_id": 0 }),
+                                ..Default::default()
+                            },
+                        )
+                        .await
+                        .map_err(|_| internal_error())
+                },
+                async {
+                    state
+                        .mongo
+                        .find_many(
+                            "offersubitems",
+                            doc! { "_id": { "$in": &offer_ids } },
+                            MongoFindOptions {
+                                projection: Some(doc! { "subItems.id": 1, "_id": 0 }),
+                                ..Default::default()
+                            },
+                        )
+                        .await
+                        .map_err(|_| internal_error())
+                }
+            )?;
+
+            let mut item_ids = BTreeSet::new();
+            for offer_doc in offer_docs {
+                if let Ok(entries) = offer_doc.get_array("items") {
+                    for entry in entries {
+                        if let Some(subdoc) = entry.as_document() {
+                            push_string_id(&mut item_ids, subdoc.get("id"));
+                        }
+                    }
+                }
+            }
+            for sub_doc in subitem_docs {
+                if let Ok(entries) = sub_doc.get_array("subItems") {
+                    for entry in entries {
+                        if let Some(subdoc) = entry.as_document() {
+                            push_string_id(&mut item_ids, subdoc.get("id"));
+                        }
+                    }
+                }
+            }
+
+            let membership = if item_ids.is_empty() {
+                doc! { "linkedOffers": { "$in": &offer_ids } }
+            } else {
+                let ids: Vec<String> = item_ids.into_iter().collect();
+                doc! {
+                    "$or": [
+                        { "id": { "$in": ids } },
+                        { "linkedOffers": { "$in": &offer_ids } },
+                    ]
+                }
+            };
+
+            let mut extra = Document::new();
+            if let Some(ref types) = entitlement_types {
+                extra.insert("entitlementType", doc! { "$in": types });
+            }
+            if let Some(ref statuses) = statuses {
+                extra.insert("status", doc! { "$in": statuses });
+            }
+            if let Some(ref platforms) = platforms {
+                extra.insert(
+                    "releaseInfo",
+                    doc! { "$elemMatch": { "platform": { "$in": platforms } } },
+                );
+            }
+            if let Some(ref title) = title {
+                extra.insert(
+                    "title",
+                    doc! { "$regex": regex::escape(title), "$options": "i" },
+                );
+            }
+
+            let base = combine_filters(membership, extra);
+            let filter = match after {
+                Some(after) => combine_filters(base.clone(), after),
+                None => base.clone(),
+            };
+
+            let (rows, total) = counted_page(
+                state,
+                "hardware.items",
+                &count_parts,
+                HARDWARE_RELATIONS_TTL,
+                "items",
+                Some(base),
+                PageRead::Find(
+                    filter,
+                    MongoFindOptions {
+                        sort: Some(mongo_sort_spec(&*ITEM_SORT)),
+                        limit: Some(i64::from(page.limit) + 1),
+                        ..Default::default()
+                    },
+                ),
+            )
+            .await?;
+            let trimmed = trim_page(rows, page.limit as usize);
+            let next = next_item_cursor(state, &bind, &trimmed.items, trimmed.has_more)?;
+            let data: Vec<Value> = trimmed.items.iter().map(stored_item).collect();
+            Ok(json!({
+                "data": data,
+                "pagination": page_meta(page.limit, trimmed.has_more, next).with_total(total),
+            }))
+        },
+    )
+    .await?;
+
+    let data = cached["data"].clone();
+    let count = data.as_array().map_or(0, Vec::len);
+    Ok((
+        data,
+        Some(json!({
+            "count": count,
+            "pagination": cached["pagination"],
+        })),
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{state::ApiConfig, test_support::test_app_state};
+    use async_trait::async_trait;
+    use axum::{Router, body::Body, http::StatusCode};
+    use egdata_core::{
+        error::CoreError,
+        ports::{MongoFindOptions, MongoStorePort, ResponseCachePort},
+    };
+    use http_body_util::BodyExt;
+    use std::collections::HashMap;
+    use std::sync::{Arc, Mutex};
+    use tower::ServiceExt;
+
+    #[derive(Default)]
+    struct MockCache {
+        store: Mutex<HashMap<String, String>>,
+    }
+
+    #[async_trait]
+    impl ResponseCachePort for MockCache {
+        async fn get(&self, key: &str) -> Result<Option<String>, CoreError> {
+            Ok(self.store.lock().unwrap().get(key).cloned())
+        }
+        async fn set(&self, key: &str, value: &str, _ttl: u64) -> Result<(), CoreError> {
+            self.store
+                .lock()
+                .unwrap()
+                .insert(key.to_string(), value.to_string());
+            Ok(())
+        }
+        async fn del(&self, key: &str) -> Result<(), CoreError> {
+            self.store.lock().unwrap().remove(key);
+            Ok(())
+        }
+        async fn ping(&self) -> Result<bool, CoreError> {
+            Ok(true)
+        }
+    }
+
+    #[derive(Clone, Default)]
+    struct MockMongo {
+        hardware: Vec<Document>,
+        offer_requirements: Vec<Document>,
+        offers: Vec<Document>,
+        offersubitems: Vec<Document>,
+        items: Vec<Document>,
+        prices: Vec<Document>,
+        fail_collection: Option<String>,
+        recorded_filters: Arc<Mutex<Vec<(String, Document)>>>,
+    }
+
+    impl MockMongo {
+        fn docs_for(&self, collection: &str) -> &[Document] {
+            match collection {
+                "hardware_catalog" => &self.hardware,
+                "offer_requirements" => &self.offer_requirements,
+                "offers" => &self.offers,
+                "offersubitems" => &self.offersubitems,
+                "items" => &self.items,
+                "pricev2" => &self.prices,
+                _ => &[],
+            }
+        }
+    }
+
+    fn matches_filter(doc: &Document, filter: &Document) -> bool {
+        for (key, cond) in filter {
+            match key.as_str() {
+                "$and" => {
+                    let Some(arr) = cond.as_array() else {
+                        return false;
+                    };
+                    if !arr
+                        .iter()
+                        .all(|sub| sub.as_document().is_some_and(|d| matches_filter(doc, d)))
+                    {
+                        return false;
+                    }
+                }
+                "$or" => {
+                    let Some(arr) = cond.as_array() else {
+                        return false;
+                    };
+                    if !arr
+                        .iter()
+                        .any(|sub| sub.as_document().is_some_and(|d| matches_filter(doc, d)))
+                    {
+                        return false;
+                    }
+                }
+                _ => {
+                    if !matches_field(doc, key, cond) {
+                        return false;
+                    }
+                }
+            }
+        }
+        true
+    }
+
+    fn extract_path<'a>(doc: &'a Document, path: &str) -> Vec<&'a Bson> {
+        fn walk<'a>(val: &'a Bson, parts: &[&str], out: &mut Vec<&'a Bson>) {
+            if parts.is_empty() {
+                out.push(val);
+                return;
+            }
+            match val {
+                Bson::Document(d) => {
+                    if let Some(next) = d.get(parts[0]) {
+                        walk(next, &parts[1..], out);
+                    }
+                }
+                Bson::Array(arr) => {
+                    for item in arr {
+                        walk(item, parts, out);
+                    }
+                }
+                _ => {}
+            }
+        }
+        let parts: Vec<&str> = path.split('.').collect();
+        let mut out = Vec::new();
+        if let Some(first) = doc.get(parts[0]) {
+            walk(first, &parts[1..], &mut out);
+        }
+        out
+    }
+
+    fn bson_contains(haystack: &Bson, needle: &Bson) -> bool {
+        if haystack == needle {
+            return true;
+        }
+        if let Bson::Array(arr) = haystack {
+            return arr.iter().any(|el| el == needle);
+        }
+        false
+    }
+
+    fn matches_field(doc: &Document, path: &str, cond: &Bson) -> bool {
+        let values = extract_path(doc, path);
+        let Some(op_doc) = cond.as_document() else {
+            return values.iter().any(|v| bson_contains(v, cond));
+        };
+        for (op, expected) in op_doc {
+            let ok = match op.as_str() {
+                "$eq" => values.iter().any(|v| bson_contains(v, expected)),
+                "$in" => expected.as_array().is_some_and(|arr| {
+                    values
+                        .iter()
+                        .any(|v| arr.iter().any(|item| bson_contains(v, item)))
+                }),
+                "$nin" => expected.as_array().is_some_and(|arr| {
+                    !values
+                        .iter()
+                        .any(|v| arr.iter().any(|item| bson_contains(v, item)))
+                }),
+                "$gt" => values
+                    .iter()
+                    .any(|v| cmp_bson(v, expected) == Some(std::cmp::Ordering::Greater)),
+                "$lt" => values
+                    .iter()
+                    .any(|v| cmp_bson(v, expected) == Some(std::cmp::Ordering::Less)),
+                "$regex" => {
+                    let pattern = expected.as_str().unwrap_or("");
+                    let case_insensitive = op_doc
+                        .get_str("$options")
+                        .is_ok_and(|opts| opts.contains('i'));
+                    let rx = regex::RegexBuilder::new(pattern)
+                        .case_insensitive(case_insensitive)
+                        .build()
+                        .unwrap();
+                    values.iter().any(|v| match v {
+                        Bson::String(s) => rx.is_match(s),
+                        Bson::Array(arr) => arr
+                            .iter()
+                            .any(|el| el.as_str().is_some_and(|s| rx.is_match(s))),
+                        _ => false,
+                    })
+                }
+                "$options" => true,
+                "$elemMatch" => expected.as_document().is_some_and(|sub| {
+                    values.iter().any(|v| match v {
+                        Bson::Array(arr) => arr
+                            .iter()
+                            .any(|el| el.as_document().is_some_and(|d| matches_filter(d, sub))),
+                        Bson::Document(d) => matches_filter(d, sub),
+                        _ => false,
+                    })
+                }),
+                "$exists" => {
+                    let want = expected.as_bool().unwrap_or(true);
+                    want != values.is_empty()
+                }
+                _ => true,
+            };
+            if !ok {
+                return false;
+            }
+        }
+        true
+    }
+
+    fn cmp_bson(a: &Bson, b: &Bson) -> Option<std::cmp::Ordering> {
+        match (a, b) {
+            (Bson::String(x), Bson::String(y)) => Some(x.cmp(y)),
+            (Bson::DateTime(x), Bson::DateTime(y)) => Some(x.cmp(y)),
+            (Bson::Int32(x), Bson::Int32(y)) => Some(x.cmp(y)),
+            (Bson::Int64(x), Bson::Int64(y)) => Some(x.cmp(y)),
+            _ => None,
+        }
+    }
+
+    #[async_trait]
+    impl MongoStorePort for MockMongo {
+        async fn find_one(
+            &self,
+            collection: &str,
+            filter: Document,
+            _projection: Option<Document>,
+        ) -> Result<Option<Document>, CoreError> {
+            if self.fail_collection.as_deref() == Some(collection) {
+                return Err(CoreError::Internal("db failure".into()));
+            }
+            self.recorded_filters
+                .lock()
+                .unwrap()
+                .push((collection.to_string(), filter.clone()));
+            Ok(self
+                .docs_for(collection)
+                .iter()
+                .find(|doc| matches_filter(doc, &filter))
+                .cloned())
+        }
+
+        async fn find_many(
+            &self,
+            collection: &str,
+            filter: Document,
+            options: MongoFindOptions,
+        ) -> Result<Vec<Document>, CoreError> {
+            if self.fail_collection.as_deref() == Some(collection) {
+                return Err(CoreError::Internal("db failure".into()));
+            }
+            self.recorded_filters
+                .lock()
+                .unwrap()
+                .push((collection.to_string(), filter.clone()));
+            let mut rows: Vec<Document> = self
+                .docs_for(collection)
+                .iter()
+                .filter(|doc| matches_filter(doc, &filter))
+                .cloned()
+                .collect();
+            if let Some(sort) = options.sort {
+                rows.sort_by(|a, b| {
+                    for (field, dir_val) in &sort {
+                        let dir = dir_val.as_i32().unwrap_or(1);
+                        let va = a.get(field);
+                        let vb = b.get(field);
+                        let ord = match (va, vb) {
+                            (Some(x), Some(y)) => {
+                                cmp_bson(x, y).unwrap_or(std::cmp::Ordering::Equal)
+                            }
+                            (None, Some(_)) => std::cmp::Ordering::Less,
+                            (Some(_), None) => std::cmp::Ordering::Greater,
+                            (None, None) => std::cmp::Ordering::Equal,
+                        };
+                        let directed = if dir < 0 { ord.reverse() } else { ord };
+                        if directed != std::cmp::Ordering::Equal {
+                            return directed;
+                        }
+                    }
+                    std::cmp::Ordering::Equal
+                });
+            }
+            if let Some(limit) = options.limit {
+                rows.truncate(limit.max(0) as usize);
+            }
+            Ok(rows)
+        }
+
+        async fn aggregate(&self, _c: &str, _p: Vec<Document>) -> Result<Vec<Document>, CoreError> {
+            Ok(vec![])
+        }
+
+        async fn count_documents(
+            &self,
+            collection: &str,
+            filter: Document,
+        ) -> Result<u64, CoreError> {
+            if self.fail_collection.as_deref() == Some(collection) {
+                return Err(CoreError::Internal("db failure".into()));
+            }
+            Ok(self
+                .docs_for(collection)
+                .iter()
+                .filter(|doc| matches_filter(doc, &filter))
+                .count() as u64)
+        }
+
+        async fn distinct(&self, _c: &str, _f: &str, _d: Document) -> Result<Vec<Bson>, CoreError> {
+            Ok(vec![])
+        }
+        async fn insert_one(&self, _c: &str, _d: Document) -> Result<(), CoreError> {
+            Ok(())
+        }
+        async fn update_one(
+            &self,
+            _c: &str,
+            _f: Document,
+            _u: Document,
+            _up: bool,
+        ) -> Result<u64, CoreError> {
+            Ok(0)
+        }
+        async fn delete_one(&self, _c: &str, _f: Document) -> Result<u64, CoreError> {
+            Ok(0)
+        }
+        async fn ping(&self) -> Result<bool, CoreError> {
+            Ok(true)
+        }
+    }
+
+    fn make_app(mongo: MockMongo, cache: Arc<MockCache>) -> Router {
+        let mut state = test_app_state(ApiConfig::default());
+        state.mongo = Arc::new(mongo);
+        state.cache = cache;
+        crate::router(&state).with_state(state)
+    }
+
+    fn req(uri: &str) -> axum::http::Request<Body> {
+        Request::builder()
+            .uri(uri)
+            .header("x-egdata-key-id", "key_test1234")
+            .header("x-egdata-key-tier", "free")
+            .header("x-request-id", "req_hardware_test")
+            .body(Body::empty())
+            .unwrap()
+    }
+
+    async fn read_json(resp: Response) -> Value {
+        let bytes = resp.into_body().collect().await.unwrap().to_bytes();
+        serde_json::from_slice(&bytes).unwrap()
+    }
+
+    fn sample_hardware() -> Vec<Document> {
+        let ts = bson::DateTime::from_millis(1_790_000_000_000);
+        vec![
+            doc! {
+                "_id": "hw_cpu_core-i5-2400s",
+                "kind": "cpu",
+                "name": "Core i5-2400S",
+                "normalizedName": "core i5-2400s",
+                "aliases": ["core i5-2400s", "intel core i5-2400s", 42],
+                "manufacturer": "Intel",
+                "model": "Core i5-2400S",
+                "variant": { "formFactor": "desktop", "vramBytes": null },
+                "originatingRequirements": [{ "offerId": "stale-offer" }],
+                "aiProposedSpecs": {
+                    "model": "gpt-6-luna",
+                    "promptVersion": "2026-10-02-v2",
+                    "specs": { "cores": 4, "threads": 4 }
+                },
+                "verificationStatus": "unverified",
+                "verifiedSpecs": null,
+                "proposedMerges": [],
+                "createdAt": ts,
+                "updatedAt": ts,
+                "__v": 1,
+            },
+            doc! {
+                "_id": "hw_gpu_geforce-gtx-680",
+                "kind": "gpu",
+                "name": "GeForce GTX 680",
+                "normalizedName": "geforce gtx 680",
+                "aliases": ["geforce gtx 680", "gtx 680"],
+                "manufacturer": "NVIDIA",
+                "model": "GeForce GTX 680",
+                "variant": { "formFactor": "desktop", "vramBytes": 2_147_483_648_i64 },
+                "aiProposedSpecs": { "specs": { "architecture": "Kepler" } },
+                "verificationStatus": "verified",
+                "verifiedSpecs": { "architecture": "Kepler", "vramGb": 2 },
+                "createdAt": ts,
+                "updatedAt": ts,
+            },
+            doc! {
+                "_id": "hw_other_mystery",
+                "kind": "npu",
+                "name": "Mystery Unit",
+                "normalizedName": "mystery unit",
+                "verificationStatus": "unverified",
+                "createdAt": ts,
+                "updatedAt": ts,
+            },
+        ]
+    }
+
+    #[test]
+    fn serialize_hardware_entry_prefers_verified_specs_and_hides_internal_fields() {
+        let docs = sample_hardware();
+        let cpu = serialize_hardware_entry(&docs[0]);
+        assert_eq!(cpu["id"], "hw_cpu_core-i5-2400s");
+        assert_eq!(cpu["specs"], json!({ "cores": 4, "threads": 4 }));
+        assert_eq!(
+            cpu["aliases"],
+            json!(["core i5-2400s", "intel core i5-2400s"])
+        );
+        assert!(cpu.get("_id").is_none());
+        assert!(cpu.get("aiProposedSpecs").is_none());
+        assert!(cpu.get("originatingRequirements").is_none());
+        assert!(cpu.get("proposedMerges").is_none());
+        assert!(cpu.get("__v").is_none());
+
+        let gpu = serialize_hardware_entry(&docs[1]);
+        assert_eq!(
+            gpu["specs"],
+            json!({ "architecture": "Kepler", "vramGb": 2 })
+        );
+
+        let minimal = serialize_hardware_entry(&docs[2]);
+        assert_eq!(minimal["aliases"], json!([]));
+        assert_eq!(minimal["specs"], Value::Null);
+        assert_eq!(minimal["manufacturer"], Value::Null);
+    }
+
+    #[tokio::test]
+    async fn hardware_list_filters_pagination_cache_and_validation() {
+        let app = make_app(
+            MockMongo {
+                hardware: sample_hardware(),
+                ..Default::default()
+            },
+            Arc::new(MockCache::default()),
+        );
+
+        let page1 = app
+            .clone()
+            .oneshot(req("/v1/hardware?limit=1"))
+            .await
+            .unwrap();
+        assert_eq!(page1.status(), StatusCode::OK);
+        let body1 = read_json(page1).await;
+        assert_eq!(body1["meta"]["count"], 1);
+        assert_eq!(body1["meta"]["pagination"]["total"], 3);
+        assert_eq!(body1["meta"]["pagination"]["hasMore"], true);
+        assert_eq!(body1["data"][0]["id"], "hw_cpu_core-i5-2400s");
+        let cursor = body1["meta"]["pagination"]["nextCursor"]
+            .as_str()
+            .unwrap()
+            .to_string();
+
+        // Cache hit on identical page1 request
+        let cached_page1 = app
+            .clone()
+            .oneshot(req("/v1/hardware?limit=1"))
+            .await
+            .unwrap();
+        assert_eq!(cached_page1.status(), StatusCode::OK);
+
+        // Second page via cursor
+        let page2 = app
+            .clone()
+            .oneshot(req(&format!("/v1/hardware?limit=1&cursor={cursor}")))
+            .await
+            .unwrap();
+        assert_eq!(page2.status(), StatusCode::OK);
+        let body2 = read_json(page2).await;
+        assert_eq!(body2["data"][0]["id"], "hw_gpu_geforce-gtx-680");
+
+        // Filtered query: kind + manufacturer + verificationStatus + q
+        let filtered = app
+            .clone()
+            .oneshot(req(
+                "/v1/hardware?kind=gpu&manufacturer=nvidia&verificationStatus=verified&q=gtx%20680",
+            ))
+            .await
+            .unwrap();
+        assert_eq!(filtered.status(), StatusCode::OK);
+        let fbody = read_json(filtered).await;
+        assert_eq!(fbody["meta"]["count"], 1);
+        assert_eq!(fbody["data"][0]["id"], "hw_gpu_geforce-gtx-680");
+
+        // Validation errors
+        for bad_uri in [
+            "/v1/hardware?kind=tpu",
+            "/v1/hardware?manufacturer=",
+            &format!("/v1/hardware?manufacturer={}", "a".repeat(65)),
+            "/v1/hardware?q=",
+            "/v1/hardware?unknown=1",
+            "/v1/hardware?cursor=not-a-valid-cursor",
+        ] {
+            let resp = app.clone().oneshot(req(bad_uri)).await.unwrap();
+            assert_eq!(resp.status(), StatusCode::BAD_REQUEST, "{bad_uri}");
+        }
+
+        // Mongo failure -> 500
+        let fail_app = make_app(
+            MockMongo {
+                fail_collection: Some("hardware_catalog".into()),
+                ..Default::default()
+            },
+            Arc::new(MockCache::default()),
+        );
+        let err = fail_app.oneshot(req("/v1/hardware")).await.unwrap();
+        assert_eq!(err.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    }
+
+    #[tokio::test]
+    async fn hardware_detail_handles_hit_cache_404_validation_and_error() {
+        let app = make_app(
+            MockMongo {
+                hardware: sample_hardware(),
+                ..Default::default()
+            },
+            Arc::new(MockCache::default()),
+        );
+
+        let ok = app
+            .clone()
+            .oneshot(req("/v1/hardware/hw_gpu_geforce-gtx-680"))
+            .await
+            .unwrap();
+        assert_eq!(ok.status(), StatusCode::OK);
+        let ok_body = read_json(ok).await;
+        assert_eq!(ok_body["data"]["id"], "hw_gpu_geforce-gtx-680");
+
+        // Cache hit
+        let hit = app
+            .clone()
+            .oneshot(req("/v1/hardware/hw_gpu_geforce-gtx-680"))
+            .await
+            .unwrap();
+        assert_eq!(hit.status(), StatusCode::OK);
+
+        // 404 + cached 404
+        for _ in 0..2 {
+            let missing = app
+                .clone()
+                .oneshot(req("/v1/hardware/hw_gpu_missing"))
+                .await
+                .unwrap();
+            assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+            assert_eq!(read_json(missing).await["code"], "HARDWARE_NOT_FOUND");
+        }
+
+        // Unknown query parameter -> 400
+        let bad = app
+            .clone()
+            .oneshot(req("/v1/hardware/hw_gpu_geforce-gtx-680?foo=bar"))
+            .await
+            .unwrap();
+        assert_eq!(bad.status(), StatusCode::BAD_REQUEST);
+
+        // Mongo failure -> 500
+        let fail_app = make_app(
+            MockMongo {
+                fail_collection: Some("hardware_catalog".into()),
+                ..Default::default()
+            },
+            Arc::new(MockCache::default()),
+        );
+        let err = fail_app
+            .oneshot(req("/v1/hardware/hw_gpu_geforce-gtx-680"))
+            .await
+            .unwrap();
+        assert_eq!(err.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    }
+
+    fn relation_mock() -> MockMongo {
+        let t1 = bson::DateTime::from_millis(1_790_000_000_000);
+        let t2 = bson::DateTime::from_millis(1_780_000_000_000);
+        MockMongo {
+            hardware: sample_hardware(),
+            offer_requirements: vec![
+                doc! {
+                    "namespace": "ns1",
+                    "offerId": "offer-1",
+                    "platform": "windows",
+                    "processing": { "state": "normalized" },
+                    "requirements": {
+                        "minimum": {
+                            "cpu": { "alternatives": [{ "hardwareId": "hw_cpu_core-i5-2400s" }] },
+                            "gpu": { "alternatives": [{ "hardwareId": "hw_gpu_geforce-gtx-680" }] },
+                        },
+                        "recommended": {
+                            "cpu": { "alternatives": [] },
+                            "gpu": { "alternatives": [{ "hardwareId": "hw_other_mystery" }] },
+                        }
+                    }
+                },
+                doc! {
+                    "namespace": "ns2",
+                    "offerId": "offer-2",
+                    "platform": "macos",
+                    "processing": { "state": "normalized" },
+                    "requirements": {
+                        "minimum": { "gpu": { "alternatives": [] } },
+                        "recommended": {
+                            "gpu": { "alternatives": [{ "hardwareId": "hw_gpu_geforce-gtx-680" }] },
+                        }
+                    }
+                },
+                doc! {
+                    "namespace": "ns3",
+                    "offerId": "offer-stale",
+                    "platform": "windows",
+                    "processing": { "state": "stale" },
+                    "requirements": {
+                        "minimum": {
+                            "gpu": { "alternatives": [{ "hardwareId": "hw_gpu_geforce-gtx-680" }] },
+                        }
+                    }
+                },
+            ],
+            offers: vec![
+                doc! {
+                    "_id": "1",
+                    "id": "offer-1",
+                    "namespace": "ns1",
+                    "title": "Alpha Game",
+                    "offerType": "BASE_GAME",
+                    "lastModifiedDate": t1,
+                    "items": [{ "id": "item-1", "namespace": "ns1" }],
+                },
+                doc! {
+                    "_id": "2",
+                    "id": "offer-2",
+                    "namespace": "ns2",
+                    "title": "Beta DLC",
+                    "offerType": "DLC",
+                    "lastModifiedDate": t2,
+                    "items": [],
+                },
+            ],
+            offersubitems: vec![doc! {
+                "_id": "offer-2",
+                "subItems": [{ "id": "item-sub-2", "namespace": "ns2" }],
+            }],
+            items: vec![
+                doc! {
+                    "_id": "i1",
+                    "id": "item-1",
+                    "namespace": "ns1",
+                    "title": "Alpha Base Item",
+                    "entitlementType": "EXECUTABLE",
+                    "status": "ACTIVE",
+                    "releaseInfo": [{ "appId": "app1", "platform": ["Windows"] }],
+                    "lastModifiedDate": t1,
+                },
+                doc! {
+                    "_id": "i2",
+                    "id": "item-sub-2",
+                    "namespace": "ns2",
+                    "title": "Beta Sub Item",
+                    "entitlementType": "AUDIENCE",
+                    "status": "ACTIVE",
+                    "releaseInfo": [{ "appId": "app2", "platform": ["Mac"] }],
+                    "lastModifiedDate": t2,
+                },
+                doc! {
+                    "_id": "i3",
+                    "id": "item-linked-2",
+                    "namespace": "ns2",
+                    "title": "Beta Linked Item",
+                    "entitlementType": "EXECUTABLE",
+                    "status": "SUNSET",
+                    "linkedOffers": ["offer-2"],
+                    "releaseInfo": [{ "appId": "app3", "platform": ["Windows", "Mac"] }],
+                    "lastModifiedDate": t2,
+                },
+            ],
+            prices: vec![doc! {
+                "offerId": "offer-1",
+                "region": "US",
+                "price": { "discountPrice": 1999, "originalPrice": 1999 }
+            }],
+            ..Default::default()
+        }
+    }
+
+    #[tokio::test]
+    async fn hardware_offers_resolves_filters_paginates_and_handles_empty_and_errors() {
+        let app = make_app(relation_mock(), Arc::new(MockCache::default()));
+
+        // Paginated GPU offers (excludes stale offer-stale)
+        let page1 = app
+            .clone()
+            .oneshot(req(
+                "/v1/hardware/hw_gpu_geforce-gtx-680/offers?limit=1&country=US&locale=en-US",
+            ))
+            .await
+            .unwrap();
+        assert_eq!(page1.status(), StatusCode::OK);
+        let b1 = read_json(page1).await;
+        assert_eq!(b1["meta"]["count"], 1);
+        assert_eq!(b1["meta"]["pagination"]["total"], 2);
+        assert_eq!(b1["data"][0]["id"], "offer-1");
+
+        // Cache hit on offers
+        let cached_page1 = app
+            .clone()
+            .oneshot(req(
+                "/v1/hardware/hw_gpu_geforce-gtx-680/offers?limit=1&country=US&locale=en-US",
+            ))
+            .await
+            .unwrap();
+        assert_eq!(cached_page1.status(), StatusCode::OK);
+        let cursor = b1["meta"]["pagination"]["nextCursor"]
+            .as_str()
+            .unwrap()
+            .to_string();
+
+        let page2 = app
+            .clone()
+            .oneshot(req(&format!(
+                "/v1/hardware/hw_gpu_geforce-gtx-680/offers?limit=1&country=US&locale=en-US&cursor={cursor}"
+            )))
+            .await
+            .unwrap();
+        assert_eq!(page2.status(), StatusCode::OK);
+        let b2 = read_json(page2).await;
+        assert_eq!(b2["data"][0]["id"], "offer-2");
+
+        // Filter by platform, tier, offerType, title
+        let filtered = app
+            .clone()
+            .oneshot(req(
+                "/v1/hardware/hw_gpu_geforce-gtx-680/offers?platform=macos&tier=recommended&offerType=DLC&title=beta",
+            ))
+            .await
+            .unwrap();
+        assert_eq!(filtered.status(), StatusCode::OK);
+        let fb = read_json(filtered).await;
+        assert_eq!(fb["meta"]["count"], 1);
+        assert_eq!(fb["data"][0]["id"], "offer-2");
+
+        // Non-cpu/gpu kind falls back to querying both cpu & gpu paths
+        let other = app
+            .clone()
+            .oneshot(req("/v1/hardware/hw_other_mystery/offers"))
+            .await
+            .unwrap();
+        assert_eq!(other.status(), StatusCode::OK);
+        assert_eq!(read_json(other).await["data"][0]["id"], "offer-1");
+
+        // Empty match returns empty page with totalCount 0
+        let empty = app
+            .clone()
+            .oneshot(req(
+                "/v1/hardware/hw_cpu_core-i5-2400s/offers?platform=macos",
+            ))
+            .await
+            .unwrap();
+        assert_eq!(empty.status(), StatusCode::OK);
+        let eb = read_json(empty).await;
+        assert_eq!(eb["data"], json!([]));
+        assert_eq!(eb["meta"]["pagination"]["total"], 0);
+
+        // Invalid cursor even when empty -> 400
+        let bad_cur = app
+            .clone()
+            .oneshot(req(
+                "/v1/hardware/hw_cpu_core-i5-2400s/offers?platform=macos&cursor=bad",
+            ))
+            .await
+            .unwrap();
+        assert_eq!(bad_cur.status(), StatusCode::BAD_REQUEST);
+
+        // Invalid enum / bounds -> 400
+        for bad_uri in [
+            "/v1/hardware/hw_gpu_geforce-gtx-680/offers?platform=linux",
+            "/v1/hardware/hw_gpu_geforce-gtx-680/offers?tier=ultra",
+            &format!(
+                "/v1/hardware/hw_gpu_geforce-gtx-680/offers?title={}",
+                "x".repeat(201)
+            ),
+        ] {
+            let resp = app.clone().oneshot(req(bad_uri)).await.unwrap();
+            assert_eq!(resp.status(), StatusCode::BAD_REQUEST, "{bad_uri}");
+        }
+
+        // Missing hardware -> 404
+        let missing = app
+            .clone()
+            .oneshot(req("/v1/hardware/hw_missing/offers"))
+            .await
+            .unwrap();
+        assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+
+        // Mongo failure on offer_requirements -> 500
+        let mut fail_mongo = relation_mock();
+        fail_mongo.fail_collection = Some("offer_requirements".into());
+        let fail_app = make_app(fail_mongo, Arc::new(MockCache::default()));
+        let err = fail_app
+            .oneshot(req("/v1/hardware/hw_gpu_geforce-gtx-680/offers"))
+            .await
+            .unwrap();
+        assert_eq!(err.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    }
+
+    #[tokio::test]
+    async fn hardware_items_resolves_direct_sub_and_linked_items_with_filters() {
+        let app = make_app(relation_mock(), Arc::new(MockCache::default()));
+
+        // All items linked to offers referencing gtx-680 (item-1, item-sub-2, item-linked-2)
+        let page1 = app
+            .clone()
+            .oneshot(req("/v1/hardware/hw_gpu_geforce-gtx-680/items?limit=2"))
+            .await
+            .unwrap();
+        assert_eq!(page1.status(), StatusCode::OK);
+        let b1 = read_json(page1).await;
+        assert_eq!(b1["meta"]["count"], 2);
+        assert_eq!(b1["meta"]["pagination"]["total"], 3);
+
+        // Cache hit on items
+        let cached_page1 = app
+            .clone()
+            .oneshot(req("/v1/hardware/hw_gpu_geforce-gtx-680/items?limit=2"))
+            .await
+            .unwrap();
+        assert_eq!(cached_page1.status(), StatusCode::OK);
+        let cursor = b1["meta"]["pagination"]["nextCursor"]
+            .as_str()
+            .unwrap()
+            .to_string();
+
+        let page2 = app
+            .clone()
+            .oneshot(req(&format!(
+                "/v1/hardware/hw_gpu_geforce-gtx-680/items?limit=2&cursor={cursor}"
+            )))
+            .await
+            .unwrap();
+        assert_eq!(page2.status(), StatusCode::OK);
+        let b2 = read_json(page2).await;
+        assert_eq!(b2["meta"]["count"], 1);
+
+        // Filter by platform, tier, entitlementType, status, platforms, title
+        let filtered = app
+            .clone()
+            .oneshot(req(
+                "/v1/hardware/hw_gpu_geforce-gtx-680/items?platform=macos&tier=recommended&entitlementType=EXECUTABLE&status=SUNSET&platforms=Windows&title=Linked",
+            ))
+            .await
+            .unwrap();
+        assert_eq!(filtered.status(), StatusCode::OK);
+        let fb = read_json(filtered).await;
+        assert_eq!(fb["meta"]["count"], 1);
+        assert_eq!(fb["data"][0]["id"], "item-linked-2");
+
+        // Empty offer_requirements match
+        let empty = app
+            .clone()
+            .oneshot(req(
+                "/v1/hardware/hw_cpu_core-i5-2400s/items?tier=recommended",
+            ))
+            .await
+            .unwrap();
+        assert_eq!(empty.status(), StatusCode::OK);
+        let eb = read_json(empty).await;
+        assert_eq!(eb["data"], json!([]));
+        assert_eq!(eb["meta"]["pagination"]["total"], 0);
+
+        // Invalid cursor even when empty -> 400
+        let bad_cur = app
+            .clone()
+            .oneshot(req(
+                "/v1/hardware/hw_cpu_core-i5-2400s/items?tier=recommended&cursor=bad",
+            ))
+            .await
+            .unwrap();
+        assert_eq!(bad_cur.status(), StatusCode::BAD_REQUEST);
+
+        // Invalid enum / bounds -> 400
+        for bad_uri in [
+            "/v1/hardware/hw_gpu_geforce-gtx-680/items?platform=linux",
+            "/v1/hardware/hw_gpu_geforce-gtx-680/items?tier=ultra",
+            &format!(
+                "/v1/hardware/hw_gpu_geforce-gtx-680/items?title={}",
+                "x".repeat(201)
+            ),
+        ] {
+            let resp = app.clone().oneshot(req(bad_uri)).await.unwrap();
+            assert_eq!(resp.status(), StatusCode::BAD_REQUEST, "{bad_uri}");
+        }
+
+        // Linked-offers-only path (no direct items and no subitems)
+        let mut linked_only = relation_mock();
+        linked_only.offers.clear();
+        linked_only.offersubitems.clear();
+        let linked_app = make_app(linked_only, Arc::new(MockCache::default()));
+        let linked_resp = linked_app
+            .oneshot(req("/v1/hardware/hw_gpu_geforce-gtx-680/items"))
+            .await
+            .unwrap();
+        assert_eq!(linked_resp.status(), StatusCode::OK);
+        let lb = read_json(linked_resp).await;
+        assert_eq!(lb["data"][0]["id"], "item-linked-2");
+
+        // Missing hardware -> 404
+        let missing = app
+            .clone()
+            .oneshot(req("/v1/hardware/hw_missing/items"))
+            .await
+            .unwrap();
+        assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+
+        // Mongo failure on offersubitems -> 500
+        let mut fail_mongo = relation_mock();
+        fail_mongo.fail_collection = Some("offersubitems".into());
+        let fail_app = make_app(fail_mongo, Arc::new(MockCache::default()));
+        let err = fail_app
+            .oneshot(req("/v1/hardware/hw_gpu_geforce-gtx-680/items"))
+            .await
+            .unwrap();
+        assert_eq!(err.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    }
+}

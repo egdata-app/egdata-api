@@ -282,7 +282,7 @@ mod tests {
         let expected = serde_json::from_str(CANONICAL_V1).unwrap();
         let differences = contract_differences(&expected, &build_v1_document());
         assert!(differences.is_empty(), "{}", differences.join("\n"));
-        assert_eq!(v1_operations().len(), 160);
+        assert_eq!(v1_operations().len(), 164);
         let expected_bytes = serde_json::to_vec(&expected).unwrap();
         let actual_bytes = serde_json::to_vec(&build_v1_document()).unwrap();
         assert!(

@@ -9,6 +9,10 @@ const RUST_ONLY_V1_PATHS = [
   "/v1/builds/{id}/inspect",
   "/v1/offers/{id}/tech-audit",
   "/v1/radar",
+  "/v1/hardware",
+  "/v1/hardware/{id}",
+  "/v1/hardware/{id}/offers",
+  "/v1/hardware/{id}/items",
 ];
 
 describe("the public Rust-generated documents preserve the Node origin contracts", () => {
