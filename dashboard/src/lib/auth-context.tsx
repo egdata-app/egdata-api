@@ -32,6 +32,7 @@ interface DashboardAuthContextValue {
   setSelectedProjectId: (id: string) => void;
   oauthConfigured: boolean;
   devAuthAvailable: boolean;
+  supportDiscordConfigured: boolean;
   features: FeatureFlagsState;
   paidPlansEnabled: boolean;
   commercialLimitsEnabled: boolean;
@@ -59,6 +60,7 @@ export function DashboardAuthProvider({
     projects: [],
     oauthConfigured: false,
     devAuthAvailable: false,
+    supportDiscordConfigured: false,
   });
   const [selectedProjectId, setSelectedProjectId] = useState<string>("");
   const [analyticsScope, setAnalyticsScope] = useState<"project" | "all">(
@@ -89,6 +91,7 @@ export function DashboardAuthProvider({
         projects: [],
         oauthConfigured: false,
         devAuthAvailable: false,
+        supportDiscordConfigured: false,
       });
       setSessionError(true);
       window.dispatchEvent(new Event("egdata:clear-credentials"));
@@ -173,6 +176,7 @@ export function DashboardAuthProvider({
         },
         oauthConfigured: session.oauthConfigured,
         devAuthAvailable: session.devAuthAvailable,
+        supportDiscordConfigured: Boolean(session.supportDiscordConfigured),
         features,
         paidPlansEnabled: features.paidPlans,
         commercialLimitsEnabled: features.commercialLimits,

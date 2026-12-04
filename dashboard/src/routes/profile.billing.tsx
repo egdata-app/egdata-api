@@ -26,6 +26,7 @@ import {
   type ProjectBillingSummaryResponse,
 } from "../lib/api";
 import { useDashboardAuth } from "../lib/auth-context";
+import { DISCORD_SUPPORT_PATH } from "../lib/support";
 
 export const Route = createFileRoute("/profile/billing")({
   component: ProfileBillingPage,
@@ -74,8 +75,13 @@ function downloadReceiptJson(receipt: BillingPurchaseReceipt) {
 }
 
 function ProfileBillingPage() {
-  const { projects, account, paidPlansEnabled, refreshSession } =
-    useDashboardAuth();
+  const {
+    projects,
+    account,
+    paidPlansEnabled,
+    refreshSession,
+    supportDiscordConfigured,
+  } = useDashboardAuth();
   const [plansData, setPlansData] = useState<BillingPlansResponse | null>(null);
   const [summaries, setSummaries] = useState<ProjectBillingSummaryResponse[]>(
     [],
@@ -612,8 +618,22 @@ function ProfileBillingPage() {
                     This project has an active{" "}
                     <strong>{ent.grantSource}</strong> capacity grant (
                     {ent.rpmLimit.toLocaleString()} req/min
-                    {ent.reason ? ` · ${ent.reason}` : ""}). Contact support to
-                    modify custom grants.
+                    {ent.reason ? ` · ${ent.reason}` : ""}).{" "}
+                    {supportDiscordConfigured ? (
+                      <>
+                        <a
+                          href={DISCORD_SUPPORT_PATH}
+                          target="_blank"
+                          rel="noreferrer nofollow"
+                          className="underline text-epic-accent font-medium"
+                        >
+                          Contact support on Discord
+                        </a>{" "}
+                        to modify custom grants.
+                      </>
+                    ) : (
+                      "Contact support to modify custom grants."
+                    )}
                   </div>
                 )}
 

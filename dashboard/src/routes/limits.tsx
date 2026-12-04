@@ -10,8 +10,9 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { DiscordIcon } from "../components/icons/BrandIcons";
 import { LimitRequestReviews } from "../components/LimitRequestReviews";
-import { Button } from "../components/ui/Button";
+import { Button, buttonStyles } from "../components/ui/Button";
 import { Tag } from "../components/ui/Controls";
 import { Select, SelectItem } from "../components/ui/Select";
 import {
@@ -32,6 +33,7 @@ import {
   type ProjectBillingSummaryResponse,
 } from "../lib/api";
 import { useDashboardAuth } from "../lib/auth-context";
+import { DISCORD_SUPPORT_PATH } from "../lib/support";
 
 export const Route = createFileRoute("/limits")({
   component: RateLimitsPage,
@@ -45,8 +47,13 @@ const TIER_OPTIONS = [
 ];
 
 function RateLimitsPage() {
-  const { selectedProject, isAdmin, paidPlansEnabled, refreshSession } =
-    useDashboardAuth();
+  const {
+    selectedProject,
+    isAdmin,
+    paidPlansEnabled,
+    refreshSession,
+    supportDiscordConfigured,
+  } = useDashboardAuth();
   const [contactEmail, setContactEmail] = useState("");
   const [requestedTier, setRequestedTier] = useState<
     "pro" | "scale" | "enterprise" | "custom"
@@ -322,17 +329,34 @@ function RateLimitsPage() {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-white">
-          {paidPlansEnabled
-            ? "Plans, Rate Limits & Billing"
-            : "Rate Limits & Quota Requests"}
-        </h1>
-        <p className="text-sm text-epic-text-muted mt-1">
-          {paidPlansEnabled
-            ? "Self-service monthly plans use fixed EUR consumer pricing (VAT included), hard caps, and explicit allowances. Minute ceilings use fixed UTC-aligned 60-second windows per project. Billing portal and invoices remain available even when quota is exhausted."
-            : "Monitor your free monthly account quota and request an operator review if your integration needs higher rate limits or additional projects."}
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-white">
+            {paidPlansEnabled
+              ? "Plans, Rate Limits & Billing"
+              : "Rate Limits & Quota Requests"}
+          </h1>
+          <p className="text-sm text-epic-text-muted mt-1">
+            {paidPlansEnabled
+              ? "Self-service monthly plans use fixed EUR consumer pricing (VAT included), hard caps, and explicit allowances. Minute ceilings use fixed UTC-aligned 60-second windows per project. Billing portal and invoices remain available even when quota is exhausted."
+              : "Monitor your free monthly account quota and request an operator review if your integration needs higher rate limits or additional projects."}
+          </p>
+        </div>
+        {supportDiscordConfigured && (
+          <a
+            href={DISCORD_SUPPORT_PATH}
+            target="_blank"
+            rel="noreferrer nofollow"
+            className={buttonStyles({
+              variant: "secondary",
+              size: "sm",
+              className: "shrink-0",
+            })}
+          >
+            <DiscordIcon className="w-4 h-4" />
+            Discord Support
+          </a>
+        )}
       </div>
 
       {paidPlansEnabled && checkoutBanner === "success" && (

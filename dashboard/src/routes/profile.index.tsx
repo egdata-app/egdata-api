@@ -10,16 +10,19 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { DeleteAccount, EmailProfile } from "../components/DeveloperAccount";
+import { DiscordIcon } from "../components/icons/BrandIcons";
 import { Button, buttonStyles } from "../components/ui/Button";
 import { Dialog, Heading, Modal } from "../components/ui/Modal";
 import { notify } from "../components/ui/Toast";
 import { dashboardClient } from "../lib/api";
 import { useDashboardAuth } from "../lib/auth-context";
+import { DISCORD_SUPPORT_PATH } from "../lib/support";
 
 export const Route = createFileRoute("/profile/")({ component: ProfilePage });
 
 function ProfilePage() {
-  const { user, account, projects } = useDashboardAuth();
+  const { user, account, projects, supportDiscordConfigured } =
+    useDashboardAuth();
   const [deleting, setDeleting] = useState(false);
   const [openingPortal, setOpeningPortal] = useState(false);
 
@@ -73,6 +76,26 @@ function ProfilePage() {
               {user?.epicAccountId}
             </dd>
           </dl>
+          {supportDiscordConfigured && (
+            <div className="border-t border-epic-border pt-4 space-y-2">
+              <p className="text-xs uppercase tracking-wider text-epic-text-muted">
+                Developer support
+              </p>
+              <a
+                href={DISCORD_SUPPORT_PATH}
+                target="_blank"
+                rel="noreferrer nofollow"
+                className={buttonStyles({
+                  variant: "secondary",
+                  size: "sm",
+                  className: "w-full justify-center",
+                })}
+              >
+                <DiscordIcon className="h-4 w-4" aria-hidden="true" />
+                Join Discord Support
+              </a>
+            </div>
+          )}
         </section>
         <div className="min-w-0 space-y-6">
           <section

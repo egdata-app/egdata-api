@@ -293,8 +293,9 @@ through the bounded metadata cache. Credentials are never stored in that cache.
    npx wrangler secret put CF_ANALYTICS_API_TOKEN
    npx wrangler secret put ANTI_ABUSE_EDGE_SECRET
    npx wrangler secret put ORIGIN_AUTH_TOKEN
+   npx wrangler secret put SUPPORT_DISCORD_URL
    ```
-   *(Ensure `https://devs.egdata.app/_dashboard/api/auth/epic/callback` is added to your Epic Games Developer Portal redirect URIs.)*
+   *(Ensure `https://devs.egdata.app/_dashboard/api/auth/epic/callback` is added to your Epic Games Developer Portal redirect URIs. `SUPPORT_DISCORD_URL` stores the Discord invite link outside the repository as a Worker secret and is exposed only through the authenticated `GET /_dashboard/api/support/discord` redirect.)*
 
 4. Build & deploy:
    ```sh

@@ -11,6 +11,7 @@ import {
   Layers,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useDashboardAuth } from "../lib/auth-context";
 import { findDoc, loadDocSource } from "../lib/docs/catalog";
 import {
   parseFrontmatter,
@@ -18,7 +19,9 @@ import {
   renderMarkdown,
 } from "../lib/docs/markdown";
 import { type DocEntry, problemType } from "../lib/docs/types";
+import { getDiscordSupportHref } from "../lib/support";
 import { DocsSidebar } from "./DocsSidebar";
+import { DiscordIcon } from "./icons/BrandIcons";
 import { Button, buttonStyles } from "./ui/Button";
 import { Tag } from "./ui/Controls";
 import { notify } from "./ui/Toast";
@@ -37,6 +40,7 @@ function statusTone(status?: number) {
 
 function DocsArticleView({ entry }: { entry: DocEntry }) {
   const navigate = useNavigate();
+  const { authenticated, supportDiscordConfigured } = useDashboardAuth();
   const articleRef = useRef<HTMLDivElement>(null);
   const [rendered, setRendered] = useState<RenderedMarkdown | null>(null);
   const [loading, setLoading] = useState(true);
@@ -355,16 +359,29 @@ function DocsArticleView({ entry }: { entry: DocEntry }) {
             Found a documentation problem? Include the request ID and problem
             code when contacting support.
           </span>
-          <Button
-            variant="quiet"
-            size="sm"
-            onPress={() => {
-              void navigate({ to: "/docs" });
-            }}
-          >
-            <BookOpen className="h-3.5 w-3.5" />
-            API reference
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {supportDiscordConfigured && (
+              <a
+                href={getDiscordSupportHref(authenticated)}
+                target={authenticated ? "_blank" : undefined}
+                rel={authenticated ? "noreferrer nofollow" : "nofollow"}
+                className={buttonStyles({ variant: "quiet", size: "sm" })}
+              >
+                <DiscordIcon className="h-3.5 w-3.5" />
+                Discord Support
+              </a>
+            )}
+            <Button
+              variant="quiet"
+              size="sm"
+              onPress={() => {
+                void navigate({ to: "/docs" });
+              }}
+            >
+              <BookOpen className="h-3.5 w-3.5" />
+              API reference
+            </Button>
+          </div>
         </div>
       </article>
     </div>

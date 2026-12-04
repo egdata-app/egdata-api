@@ -182,4 +182,5 @@ export interface DashboardEnv
   STRIPE_PRICE_ID_SCALE?: string;
   STRIPE_PORTAL_CONFIGURATION_ID?: string;
   STRIPE_MODE?: string;
+  SUPPORT_DISCORD_URL?: string;
 }

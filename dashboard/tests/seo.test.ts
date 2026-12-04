@@ -186,6 +186,7 @@ describe("dashboard robots.txt", () => {
       "/legal/history",
       "/_dashboard/api/auth/session/extra",
       "/_dashboard/api/auth/epic/login",
+      "/_dashboard/api/support/discord",
       "/_dashboard/api/projects",
       "/_dashboard/api/keys",
       "/proxy/v1/offers",

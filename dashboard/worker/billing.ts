@@ -313,7 +313,10 @@ export function getPublicBillingPlans() {
       initialDailyLimit: plan.initialDailyLimit,
       expensiveMinuteLimits: plan.expensiveMinuteLimits,
       expensivePeriodBudgets: plan.expensivePeriodBudgets,
-      supportLevel: plan.supportLevel,
+      supportLevel:
+        plan.planId === "free"
+          ? "Discord community, best effort"
+          : "Discord & email, best effort",
       exhaustionBehavior: plan.exhaustionBehavior,
       selfServePurchasable: plan.selfServePurchasable,
     })),

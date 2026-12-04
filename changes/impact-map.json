@@ -39,6 +39,7 @@
   "dashboard/worker/alert-routes.ts": [],
   "dashboard/worker/analytics-reporting.ts": [],
   "dashboard/worker/analytics-routes.ts": [],
+  "dashboard/worker/billing.ts": [],
   "dashboard/worker/change-validation.ts": [],
   "dashboard/worker/developer-account.ts": [],
   "dashboard/worker/developer-mail.ts": [],
@@ -52,5 +53,6 @@
   "dashboard/worker/privacy-requests.ts": [],
   "dashboard/worker/privacy-retention.ts": [],
   "dashboard/worker/project-retention.ts": [],
+  "dashboard/worker/support.ts": [],
   "dashboard/worker/usage-outbox.ts": []
 }

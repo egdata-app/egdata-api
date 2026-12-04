@@ -216,6 +216,7 @@ export interface SessionResponse {
   projects: DashboardProject[];
   oauthConfigured: boolean;
   devAuthAvailable: boolean;
+  supportDiscordConfigured?: boolean;
   account?: DeveloperStatus;
   features?: FeatureFlagsState;
 }
