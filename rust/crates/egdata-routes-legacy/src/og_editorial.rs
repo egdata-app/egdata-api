@@ -6,12 +6,7 @@ use super::{
     offer_relations::prices_by_id,
     system::{missing_country, query as uri_query, selected_country, selected_region},
 };
-#[cfg(test)]
-use egdata_http_core::shared::og::latest_og_download;
-use crate::{state::AppState};
-use egdata_http_core::shared::og::{
-        asset_detail, format_og_date, format_thousands_en_us, offer_card_download, offer_card_price,
-    };
+use crate::state::AppState;
 use axum::{
     body::Body,
     extract::{Path, State},
@@ -22,11 +17,16 @@ use bson::{Bson, doc};
 use chrono::{DateTime, Datelike, Duration, NaiveDate, Utc};
 use egdata_core::{
     attributes::{KeyImage, get_image},
-    countries::REGIONS,
+    countries::active_region_currency,
     localization::{get_localized_cache_ttl_seconds, locale_cache_segment},
     ports::{MongoFindOptions, OgImageFormat},
     pricing::{PriceAvailability, is_price_country_eligible},
     v1::serialization::{iso_or_null, js_iso_datetime},
+};
+#[cfg(test)]
+use egdata_http_core::shared::og::latest_og_download;
+use egdata_http_core::shared::og::{
+    asset_detail, format_og_date, format_thousands_en_us, offer_card_download, offer_card_price,
 };
 use egdata_infra::bson_json::bson_doc_to_js_json;
 use egdata_infra::og_renderer::format_og_size;
@@ -360,7 +360,7 @@ async fn render_offer_og(
                 .mongo
                 .find_one_with_options(
                     "pricev2",
-                    doc! { "offerId": id, "region": region_code },
+                    doc! { "offerId": id, "region": &region_code },
                     MongoFindOptions {
                         sort: Some(doc! { "updatedAt": -1 }),
                         ..Default::default()
@@ -385,17 +385,14 @@ async fn render_offer_og(
     let (download_bytes, download_platform) =
         offer_card_download(state, id, &offer_doc, &subitems).await?;
 
-    let region_currency = REGIONS
-        .iter()
-        .find(|(code, _)| *code == region_code)
-        .map_or("USD", |(_, info)| info.currency_code);
+    let region_currency = active_region_currency(&region_code);
     let currency = price
         .as_ref()
         .and_then(|p| p.get("price"))
         .and_then(|p| p.get("currencyCode"))
         .filter(|value| !value.is_null())
         .map_or_else(
-            || region_currency.to_string(),
+            || region_currency,
             egdata_core::v1::serialization::js_string,
         );
     let amount = price
@@ -1498,7 +1495,7 @@ async fn game_awards_og(State(state): State<AppState>, uri: Uri) -> Result<Respo
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{test_support::test_app_state, state::ApiConfig};
+    use crate::{state::ApiConfig, test_support::test_app_state};
     use async_trait::async_trait;
     use axum::http::Request;
     use bson::Document;

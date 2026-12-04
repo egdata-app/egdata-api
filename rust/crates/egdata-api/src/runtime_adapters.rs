@@ -145,6 +145,7 @@ pub(crate) async fn build_state_for_listener(
     .map_err(|_| anyhow::anyhow!("Timed out connecting to MongoDB"))?
     .map_err(|_| anyhow::anyhow!("Failed to connect to MongoDB"))?;
     let mongo = MongoStoreAdapter::configured(db.clone(), retry_reads);
+    let _ = egdata_infra::regions_mongo::sync_active_regions_from_mongo(mongo.as_ref()).await;
 
     let cache_fail_open = cache_cfg.dedicated.is_some();
     let cache_backend: Arc<dyn egdata_infra::redis_store::RedisBackend> =

@@ -353,7 +353,7 @@ async fn sales(State(state): State<AppState>, uri: Uri, headers: HeaderMap) -> R
     let pipeline = vec![
         doc! {
             "$match": {
-                "region": region,
+                "region": &region,
                 "price.discount": {"$gt": 0},
                 "appliedRules.endDate": {"$ne": Bson::Null}
             }
@@ -477,11 +477,11 @@ async fn active_sales(
         )
         .await?;
 
-    let shared = std::sync::Arc::new((state.clone(), locale));
+    let shared = std::sync::Arc::new((state.clone(), locale, region));
     let tag_futures = tags.into_iter().map(|t| {
         let shared = shared.clone();
         async move {
-            let (state, locale) = shared.as_ref();
+            let (state, locale, region) = shared.as_ref();
             let offers = state.mongo.find_many(
                 "offers",
                 doc! {"tags": {"$elemMatch": {"id": t.get("id").cloned().unwrap_or(Bson::Null)}}},

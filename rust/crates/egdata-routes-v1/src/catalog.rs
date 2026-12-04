@@ -6,12 +6,8 @@ use super::{
     helpers::{json_success, parse_strict_query_uri},
 };
 use axum::{extract::Request, response::Response};
-use egdata_core::{
-    countries::{COUNTRIES, REGIONS},
-    v1::regional_params,
-};
+use egdata_core::{countries::active_regions, v1::regional_params};
 use serde_json::json;
-use std::collections::BTreeMap;
 
 pub fn route_group(prefix: &str) -> RouteGroup {
     RouteGroup::new(prefix)
@@ -25,12 +21,14 @@ async fn countries(request: Request) -> Response {
     if let Err(error) = parse_strict_query_uri(request.uri(), &[]) {
         return error_response(&request, &error);
     }
+    let snapshot = active_regions();
+    let countries = snapshot.countries();
     json_success(
         request.method(),
         request.uri().path(),
         &context(&request).request_id,
-        json!(COUNTRIES),
-        Some(json!({"count": COUNTRIES.len()})),
+        json!(countries),
+        Some(json!({"count": countries.len()})),
     )
 }
 
@@ -38,7 +36,7 @@ async fn regions(request: Request) -> Response {
     if let Err(error) = parse_strict_query_uri(request.uri(), &[]) {
         return error_response(&request, &error);
     }
-    let regions: BTreeMap<_, _> = REGIONS.iter().copied().collect();
+    let regions = active_regions().as_map();
     json_success(
         request.method(),
         request.uri().path(),
@@ -57,10 +55,10 @@ async fn region(request: Request) -> Response {
         Ok(params) => params,
         Err(error) => return error_response(&request, &error),
     };
-    let (_, info) = REGIONS
-        .iter()
-        .find(|(code, _)| *code == params.region)
-        .expect("known region");
+    let snapshot = active_regions();
+    let Some(info) = snapshot.get(&params.region) else {
+        return error_response(&request, &super::system::internal_error());
+    };
     let region = json!({
         "code": params.region,
         "currencyCode": info.currency_code,
@@ -89,6 +87,7 @@ mod tests {
     use egdata_infra::catalog_mongo::catalog_hydration_root_key;
     use http_body_util::BodyExt;
     use serde_json::Value;
+    use std::collections::BTreeMap;
     use std::sync::{Arc, Mutex};
     use tower::ServiceExt;
 

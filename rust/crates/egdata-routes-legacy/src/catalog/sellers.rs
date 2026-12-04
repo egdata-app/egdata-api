@@ -45,7 +45,7 @@ pub(super) async fn offers(
         },
     )
     .await?;
-    let result = Value::Array(priced_offers(&s, &rows, region, &locale, false).await?);
+    let result = Value::Array(priced_offers(&s, &rows, &region, &locale, false).await?);
     store(
         &s,
         &key,
@@ -107,7 +107,7 @@ pub(super) async fn cover(
     } else {
         rows.truncate(5);
     }
-    let result = Value::Array(priced_offers(&s, &rows, region, &locale, false).await?);
+    let result = Value::Array(priced_offers(&s, &rows, &region, &locale, false).await?);
     store(
         &s,
         &key,

@@ -6,8 +6,6 @@ use super::super::{
     system::selected_region,
 };
 use crate::state::AppState;
-use egdata_http_core::shared::search::{offer_filters, text_matches};
-use egdata_http_core::shared::system::localize_offers;
 use axum::{
     extract::State,
     http::{HeaderMap, Uri},
@@ -15,6 +13,8 @@ use axum::{
 };
 use bson::doc;
 use egdata_core::v1::serialization::js_iso_datetime;
+use egdata_http_core::shared::search::{offer_filters, text_matches};
+use egdata_http_core::shared::system::localize_offers;
 use serde_json::{Value, json};
 
 #[cfg(test)]
@@ -90,7 +90,7 @@ async fn offers(State(state): State<AppState>, uri: Uri, headers: HeaderMap) -> 
     let locale = locale(&q)?;
     let region = selected_region(&uri, &headers)
         .map(|(code, _)| code)
-        .unwrap_or("US");
+        .unwrap_or_else(|| "US".to_owned());
     let raw = q.get("query").map(String::as_str).unwrap_or_default();
     let slug = raw
         .contains("store.epicgames.com")
@@ -123,7 +123,7 @@ async fn offers(State(state): State<AppState>, uri: Uri, headers: HeaderMap) -> 
     for key in ["isCodeRedemptionOnly", "excludeBlockchain", "pastGiveaways"] {
         values[key] = json!(q.get(key).is_some_and(|v| v == "true"));
     }
-    let mut filters = offer_filters(&values, region, true, false);
+    let mut filters = offer_filters(&values, &region, true, false);
     let mut range = json!({});
     for (key, bound) in [("priceMin", "gte"), ("priceMax", "lte")] {
         if let Some(v) = q.get(key).filter(|v| !v.is_empty()) {
@@ -214,11 +214,12 @@ async fn items(State(state): State<AppState>, uri: Uri) -> Result<Response> {
     let os=state.opensearch.search("egdata.items",&json!({"query":{"bool":{"must":must,"filter":filters}},"sort":[{"lastModifiedDate":{"order":"desc"}}]})).await?;
     let mut hits = raw_hits(&os)?;
     for row in &mut hits {
-        row["customAttributes"] = if egdata_http_core::shared::system::js_truthy(&row["customAttributes"]) {
-            super::item_attributes(&row["customAttributes"])?
-        } else {
-            json!({})
-        };
+        row["customAttributes"] =
+            if egdata_http_core::shared::system::js_truthy(&row["customAttributes"]) {
+                super::item_attributes(&row["customAttributes"])?
+            } else {
+                json!({})
+            };
     }
     Ok(response(hits, total(&os), &os, text))
 }

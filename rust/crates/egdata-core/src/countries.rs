@@ -1,6 +1,15 @@
 //! Country codes, Epic pricing regions, country-to-region resolution, and age-rating mappings.
 
 use serde::Serialize;
+use std::{
+    collections::{BTreeMap, HashSet},
+    sync::{Arc, LazyLock, RwLock},
+};
+
+/// Minimum number of active pricing regions required to accept a dynamic DB snapshot.
+pub const MIN_ACTIVE_REGIONS: usize = 40;
+
+const REQUIRED_ACTIVE_REGIONS: [&str; 2] = ["US", "EURO"];
 
 /// Metadata for an Epic Games Store pricing region.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -9,6 +18,211 @@ pub struct RegionInfo {
     pub currency_code: &'static str,
     pub description: &'static str,
     pub countries: &'static [&'static str],
+}
+
+/// Owned metadata for a runtime-loaded Epic Games Store pricing region.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DynamicRegion {
+    #[serde(skip_serializing)]
+    pub code: String,
+    pub currency_code: String,
+    pub description: String,
+    pub countries: Vec<String>,
+}
+
+/// Immutable snapshot of active pricing regions and their covered country codes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RegionsSnapshot {
+    regions: Vec<DynamicRegion>,
+    countries: Vec<String>,
+}
+
+impl RegionsSnapshot {
+    /// Build a snapshot from the compiled static fallback definitions.
+    pub fn from_static() -> Self {
+        let regions = REGIONS
+            .iter()
+            .map(|&(code, info)| DynamicRegion {
+                code: code.to_owned(),
+                currency_code: info.currency_code.to_owned(),
+                description: info.description.to_owned(),
+                countries: info.countries.iter().map(|&c| c.to_owned()).collect(),
+            })
+            .collect();
+        let countries = COUNTRIES.iter().map(|&c| c.to_owned()).collect();
+        Self { regions, countries }
+    }
+
+    /// Validate and normalize a set of regions loaded from MongoDB.
+    ///
+    /// Returns `None` if the snapshot is incomplete, missing required regions (`US`/`EURO`),
+    /// or assigns the same country to multiple active regions.
+    pub fn from_dynamic(raw_regions: Vec<DynamicRegion>) -> Option<Self> {
+        let mut seen_codes = HashSet::new();
+        let mut seen_countries = HashSet::new();
+        let mut normalized = Vec::with_capacity(raw_regions.len());
+
+        for region in raw_regions {
+            let code = region.code.trim().to_owned();
+            let currency_code = region.currency_code.trim().to_ascii_uppercase();
+            if code.is_empty() || currency_code.is_empty() || !seen_codes.insert(code.clone()) {
+                return None;
+            }
+
+            let mut countries = Vec::with_capacity(region.countries.len());
+            let mut seen_in_region = HashSet::new();
+            for raw_country in region.countries {
+                let country = raw_country.trim().to_ascii_uppercase();
+                if country.is_empty() || !seen_in_region.insert(country.clone()) {
+                    continue;
+                }
+                if !seen_countries.insert(country.clone()) {
+                    return None;
+                }
+                countries.push(country);
+            }
+            if countries.is_empty() {
+                continue;
+            }
+
+            let description = region.description.trim();
+            normalized.push(DynamicRegion {
+                description: if description.is_empty() {
+                    code.clone()
+                } else {
+                    description.to_owned()
+                },
+                code,
+                currency_code,
+                countries,
+            });
+        }
+
+        if normalized.len() < MIN_ACTIVE_REGIONS {
+            return None;
+        }
+        for required in REQUIRED_ACTIVE_REGIONS {
+            if !normalized.iter().any(|r| r.code == required) {
+                return None;
+            }
+        }
+
+        normalized.sort_by(|a, b| a.code.cmp(&b.code));
+        let mut countries: Vec<String> = seen_countries.into_iter().collect();
+        countries.sort();
+        Some(Self {
+            regions: normalized,
+            countries,
+        })
+    }
+
+    pub fn regions(&self) -> &[DynamicRegion] {
+        &self.regions
+    }
+
+    pub fn countries(&self) -> &[String] {
+        &self.countries
+    }
+
+    pub fn contains_country(&self, country: &str) -> bool {
+        self.countries
+            .binary_search_by(|c| c.as_str().cmp(country))
+            .is_ok()
+    }
+
+    pub fn get(&self, code: &str) -> Option<&DynamicRegion> {
+        self.regions.iter().find(|r| r.code == code)
+    }
+
+    pub fn by_country(&self, country: &str) -> Option<&DynamicRegion> {
+        self.regions
+            .iter()
+            .find(|r| r.countries.iter().any(|c| c == country))
+    }
+
+    pub fn region_for_country(&self, country: &str) -> Option<&str> {
+        self.by_country(country).map(|r| r.code.as_str())
+    }
+
+    pub fn codes(&self) -> Vec<String> {
+        self.regions.iter().map(|r| r.code.clone()).collect()
+    }
+
+    pub fn as_map(&self) -> BTreeMap<String, DynamicRegion> {
+        self.regions
+            .iter()
+            .map(|r| (r.code.clone(), r.clone()))
+            .collect()
+    }
+}
+
+static ACTIVE_REGIONS: LazyLock<RwLock<Arc<RegionsSnapshot>>> =
+    LazyLock::new(|| RwLock::new(Arc::new(RegionsSnapshot::from_static())));
+
+/// Return the currently active pricing regions snapshot (DB-backed when synced, else static fallback).
+pub fn active_regions() -> Arc<RegionsSnapshot> {
+    ACTIVE_REGIONS
+        .read()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .clone()
+}
+
+/// Validate and atomically swap the active pricing regions snapshot.
+/// Returns `true` if applied, or `false` if rejected (leaving the previous snapshot intact).
+pub fn replace_active_regions(regions: Vec<DynamicRegion>) -> bool {
+    let Some(snapshot) = RegionsSnapshot::from_dynamic(regions) else {
+        return false;
+    };
+    let mut guard = ACTIVE_REGIONS
+        .write()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    *guard = Arc::new(snapshot);
+    true
+}
+
+/// Reset the active pricing regions snapshot back to the compiled static fallback.
+pub fn reset_active_regions() {
+    let mut guard = ACTIVE_REGIONS
+        .write()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    *guard = Arc::new(RegionsSnapshot::from_static());
+}
+
+/// Look up an active pricing region by its code (e.g. `"EURO"`, `"US"`).
+pub fn active_region(code: &str) -> Option<DynamicRegion> {
+    active_regions().get(code).cloned()
+}
+
+/// Resolve an Epic country code to its active pricing region code, falling back to `fallback`.
+pub fn active_country_to_region(country: Option<&str>, fallback: &str) -> String {
+    let Some(code) = country.filter(|value| !value.is_empty()) else {
+        return fallback.to_owned();
+    };
+    active_regions()
+        .region_for_country(code)
+        .unwrap_or(fallback)
+        .to_owned()
+}
+
+/// Look up an active pricing region by a member ISO alpha-2 country code.
+pub fn active_region_by_country(country: &str) -> Option<DynamicRegion> {
+    active_regions().by_country(country).cloned()
+}
+
+/// Resolve an ISO alpha-2 country code to its active pricing region code.
+pub fn active_region_for_country(country: &str) -> Option<String> {
+    active_regions()
+        .region_for_country(country)
+        .map(str::to_owned)
+}
+
+/// Return the currency code for an active pricing region, defaulting to `"USD"`.
+pub fn active_region_currency(code: &str) -> String {
+    active_regions()
+        .get(code)
+        .map_or("USD", |region| region.currency_code.as_str())
+        .to_owned()
 }
 
 /// All 251 ISO-3166-1 alpha-2 country codes recognized by the Epic Games Store API.
@@ -695,5 +909,95 @@ mod tests {
             select_age_rating("TW", |k| legacy_tw.get(k).copied()),
             Some(("CSRR", "PG15"))
         );
+    }
+
+    #[test]
+    fn dynamic_regions_snapshot_validates_normalizes_and_swaps() {
+        let mut raw = RegionsSnapshot::from_static().regions().to_vec();
+        // Simulate live Epic state: BG retired (0 countries) and moved to EURO, BY moved to CIS.
+        for r in &mut raw {
+            match r.code.as_str() {
+                "BG" => r.countries.clear(),
+                "EURO" => r.countries.push("bg".into()),
+                "RU" => r.countries.retain(|c| c != "BY"),
+                "CIS" => r.countries.push(" by ".into()),
+                "AE" => {
+                    r.description = "   ".into();
+                    r.countries.push("AE".into());
+                    r.countries.push("".into());
+                }
+                _ => {}
+            }
+        }
+
+        let snap = RegionsSnapshot::from_dynamic(raw.clone()).expect("valid dynamic snapshot");
+        assert!(snap.get("BG").is_none());
+        assert_eq!(snap.region_for_country("BG"), Some("EURO"));
+        assert_eq!(snap.region_for_country("BY"), Some("CIS"));
+        assert!(snap.contains_country("BG"));
+        assert!(!snap.contains_country("ZZ"));
+        assert_eq!(snap.get("AE").expect("AE").description, "AE");
+        assert_eq!(snap.get("AE").expect("AE").countries, vec!["AE"]);
+        assert_eq!(snap.codes().len(), snap.regions().len());
+        assert_eq!(snap.as_map().len(), snap.regions().len());
+
+        // Reject invalid snapshots: duplicate country, duplicate code, empty code, too few, missing required.
+        let mut dup_country = raw.clone();
+        dup_country.push(DynamicRegion {
+            code: "DUP".into(),
+            currency_code: "USD".into(),
+            description: "Dup".into(),
+            countries: vec!["US".into()],
+        });
+        assert!(RegionsSnapshot::from_dynamic(dup_country).is_none());
+
+        let mut dup_code = raw.clone();
+        dup_code.push(DynamicRegion {
+            code: "US".into(),
+            currency_code: "USD".into(),
+            description: "US".into(),
+            countries: vec!["ZZ".into()],
+        });
+        assert!(RegionsSnapshot::from_dynamic(dup_code).is_none());
+
+        assert!(
+            RegionsSnapshot::from_dynamic(vec![DynamicRegion {
+                code: "".into(),
+                currency_code: "USD".into(),
+                description: "Bad".into(),
+                countries: vec!["US".into()],
+            }])
+            .is_none()
+        );
+
+        assert!(
+            RegionsSnapshot::from_dynamic(vec![DynamicRegion {
+                code: "US".into(),
+                currency_code: "USD".into(),
+                description: "US".into(),
+                countries: vec!["US".into()],
+            }])
+            .is_none()
+        );
+
+        let no_euro: Vec<DynamicRegion> =
+            raw.iter().filter(|r| r.code != "EURO").cloned().collect();
+        assert!(RegionsSnapshot::from_dynamic(no_euro).is_none());
+
+        // Active helper functions work on static fallback and reject invalid replacement.
+        assert!(!replace_active_regions(vec![]));
+        assert_eq!(active_country_to_region(Some("US"), "US"), "US");
+        assert_eq!(active_country_to_region(None, "EURO"), "EURO");
+        assert_eq!(active_region_for_country("DE").as_deref(), Some("EURO"));
+        assert_eq!(active_region_by_country("DE").expect("EURO").code, "EURO");
+        assert_eq!(active_region("US").expect("US").currency_code, "USD");
+        assert_eq!(active_region_currency("EURO"), "EUR");
+        assert_eq!(active_region_currency("UNKNOWN"), "USD");
+
+        // Replace with static-compatible copy and reset cleanly (safe for parallel tests).
+        let static_copy = RegionsSnapshot::from_static().regions().to_vec();
+        assert!(replace_active_regions(static_copy));
+        reset_active_regions();
+        assert_eq!(active_regions().regions().len(), REGIONS.len());
     }
 }

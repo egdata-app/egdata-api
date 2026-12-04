@@ -7,8 +7,6 @@ use super::{
     input::{SearchParams, get_params, parsed, post_params},
 };
 use crate::state::AppState;
-use egdata_http_core::shared::search::{offer_filters, text_matches};
-use egdata_http_core::shared::system::localize_offers;
 use axum::{
     body::{Body, Bytes},
     extract::State,
@@ -16,10 +14,12 @@ use axum::{
     response::Response,
 };
 use egdata_core::{
-    countries::REGIONS,
+    countries::active_region_for_country,
     localization::{get_localized_cache_ttl_seconds, locale_cache_segment, parse_locale},
     v1::{query::SearchV2Input, serialization::node_json, trim_js_whitespace},
 };
+use egdata_http_core::shared::search::{offer_filters, text_matches};
+use egdata_http_core::shared::system::localize_offers;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
@@ -125,11 +125,9 @@ async fn handle(
     let locale = parse_locale(query(&uri, "locale").as_deref())
         .map_err(|e| Error::Json(StatusCode::BAD_REQUEST, json!({"message":e.to_string()})))?;
     let country = selected_country(&uri, headers.as_ref().unwrap_or(&HeaderMap::new()));
-    let (country, region) = REGIONS
-        .iter()
-        .find(|(_, r)| r.countries.contains(&country.as_str()))
-        .map(|(code, _)| (country.as_str(), *code))
-        .unwrap_or(("US", "US"));
+    let (country, region) = active_region_for_country(&country)
+        .map(|code| (country.as_str(), code))
+        .unwrap_or_else(|| ("US", "US".to_owned()));
     let q = parsed(raw)?;
     let expand = query(&uri, "expand").is_some_and(|v| {
         matches!(
@@ -159,9 +157,9 @@ async fn handle(
     }
     let facets = q.facets.as_str();
     let must = text_matches(q.title.as_deref().filter(|s| !s.is_empty()));
-    let mut filter = offer_filters(&json!(q), region, false, true);
-    let sort = order(&q, region, &mut filter);
-    let aggs = aggregations(facets, region);
+    let mut filter = offer_filters(&json!(q), &region, false, true);
+    let sort = order(&q, &region, &mut filter);
+    let aggs = aggregations(facets, &region);
     let (page, limit) = (q.page, q.limit);
     let signature = json!({"region":region,"facets":facets,"expand":expand,"must":must,"filter":filter,"sort":sort,"aggregations":aggs,"page":page,"limit":limit});
     let key = format!(
@@ -196,7 +194,7 @@ async fn handle(
             .get("_source")
             .filter(|v| v.is_object())
             .ok_or(Error::Internal)?;
-        prices.insert(doc["id"].clone(), doc["prices"][region].clone());
+        prices.insert(doc["id"].clone(), doc["prices"][&region].clone());
         offers.push(Value::Object(ordered_offer(doc)));
     }
     for offer in &mut offers {

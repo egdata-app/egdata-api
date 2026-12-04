@@ -3,8 +3,7 @@ pub use egdata_http_core::shared::offer_prices::*;
 
 use super::catalog_list::{PageRead, counted_page};
 use super::{
-    helpers::parse_strict_query_uri, offer_prices::require,
-    offers, system::internal_error,
+    helpers::parse_strict_query_uri, offer_prices::require, offers, system::internal_error,
 };
 use crate::state::AppState;
 use axum::http::Uri;
@@ -34,7 +33,6 @@ fn stored_id(value: Option<&Bson>) -> CursorSortValue {
         None => CursorSortValue::Null,
     }
 }
-
 
 fn filter_id(value: &CursorSortValue) -> Bson {
     match value {
@@ -179,7 +177,7 @@ pub(super) async fn history(state: &AppState, uri: &Uri, id: &str) -> Result<Val
         let key = BTreeMap::from([("id", json!(id)), ("since", json!(since_iso))]);
         let load = || async {
             require(state, id, Some(doc! {"id":1})).await?;
-            let regions: Vec<_> = REGIONS.iter().map(|r| r.code).collect();
+            let regions = egdata_core::countries::active_regions().codes();
             let filter = history_filter(id, Bson::Document(doc! {"$in":regions}), since);
             let rows = state
                 .mongo
@@ -247,7 +245,7 @@ pub(super) async fn history(state: &AppState, uri: &Uri, id: &str) -> Result<Val
     }
     let region = if let Some(raw) = requested {
         let code = raw.to_uppercase();
-        if !REGIONS.iter().any(|r| r.code == code) {
+        if egdata_core::countries::active_region(&code).is_none() {
             return Err(bad_request(
                 "INVALID_REGION",
                 format!(
@@ -395,10 +393,9 @@ async fn offer_price_history_matches_persisted_node_http() {
             .header("x-egdata-worker-token", "oracle-worker")
             .body(Body::empty())
             .unwrap();
-        let actual = egdata_api_test_support::capture_response(
-            app.clone().oneshot(request).await.unwrap(),
-        )
-        .await;
+        let actual =
+            egdata_api_test_support::capture_response(app.clone().oneshot(request).await.unwrap())
+                .await;
         if actual != case["response"] {
             differences.push(json!({"path":path,"actual":actual,"expected":case["response"]}));
         }

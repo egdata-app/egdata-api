@@ -162,7 +162,28 @@ async fn run_server<F: Future<Output = ()> + Send + 'static>(
         .context("Cannot determine the local API address")?;
     let inventory = crate::v1::operation_coverage();
     tracing::info!(%address, implemented = inventory.implemented, documented = inventory.documented, "Rust API listening");
-    serve(listener, state, shutdown(address)).await
+    let regions_refresh =
+        spawn_regions_refresh(state.mongo.clone(), std::time::Duration::from_secs(15 * 60));
+    let result = serve(listener, state, shutdown(address)).await;
+    regions_refresh.abort();
+    result
+}
+
+fn spawn_regions_refresh(
+    mongo: std::sync::Arc<dyn egdata_core::ports::MongoStorePort>,
+    period: std::time::Duration,
+) -> tokio::task::JoinHandle<()> {
+    tokio::spawn(async move {
+        let mut ticker = tokio::time::interval(period);
+        ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        // Startup already synced; wait one period before the first background refresh.
+        ticker.tick().await;
+        loop {
+            ticker.tick().await;
+            let _ =
+                egdata_infra::regions_mongo::sync_active_regions_from_mongo(mongo.as_ref()).await;
+        }
+    })
 }
 
 async fn shutdown_signal() {
@@ -511,8 +532,7 @@ mod tests {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
         let (tx, rx) = tokio::sync::oneshot::channel();
-        let state =
-            egdata_api_test_support::test_app_state(crate::state::ApiConfig::default());
+        let state = egdata_api_test_support::test_app_state(crate::state::ApiConfig::default());
         let task = tokio::spawn(serve(listener, state, async {
             let _ = rx.await;
         }));
@@ -536,5 +556,15 @@ mod tests {
             .unwrap()
             .unwrap()
             .unwrap();
+    }
+
+    #[tokio::test]
+    async fn background_regions_refresh_ticks_and_aborts_cleanly() {
+        let state = egdata_api_test_support::test_app_state(crate::state::ApiConfig::default());
+        let handle =
+            spawn_regions_refresh(state.mongo.clone(), std::time::Duration::from_millis(5));
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        handle.abort();
+        let _ = handle.await;
     }
 }

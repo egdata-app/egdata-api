@@ -5,13 +5,7 @@ use super::{
     common::{ONE_MINUTE, Result, cache_header, cached, many, not_found, ok, one, store},
     system::{query, selected_country},
 };
-use egdata_http_core::shared::system::js_truthy;
 use crate::state::AppState;
-use egdata_http_core::shared::offer_insights::resolve_requirements;
-use egdata_http_core::shared::offer_prices::cursor_date;
-use egdata_http_core::shared::offer_regional_price::{
-    PriceFormat, availability, price_summary, stored_number, usd_cents,
-};
 use axum::{
     extract::{Path, State},
     http::{HeaderMap, Uri},
@@ -20,10 +14,16 @@ use axum::{
 use bson::{Bson, Document, doc};
 use egdata_core::v1::serialization::stored_identifier;
 use egdata_core::{
-    countries::REGIONS,
+    countries::{active_region_for_country, active_regions},
     ports::MongoFindOptions,
     pricing::{is_price_country_eligible, is_price_region_eligible, price_availability_key},
 };
+use egdata_http_core::shared::offer_insights::resolve_requirements;
+use egdata_http_core::shared::offer_prices::cursor_date;
+use egdata_http_core::shared::offer_regional_price::{
+    PriceFormat, availability, price_summary, stored_number, usd_cents,
+};
+use egdata_http_core::shared::system::js_truthy;
 use egdata_infra::bson_json::{bson_doc_to_js_json, bson_to_js_json};
 use serde_json::{Value, json};
 
@@ -47,11 +47,8 @@ async fn legacy_offer_prices_http_node_oracle() {
     .await;
 }
 
-fn region(country: &str) -> Option<&'static str> {
-    REGIONS
-        .iter()
-        .find(|(_, r)| r.countries.contains(&country))
-        .map(|(code, _)| *code)
+fn region(country: &str) -> Option<String> {
+    active_region_for_country(country)
 }
 
 fn minute(value: &Value) -> Response {
@@ -98,7 +95,7 @@ async fn price(
     if let Some(hit) = cached(&state, &key).await? {
         return Ok(minute(&hit));
     }
-    let value = one(&state, "pricev2", price_filter(&id, region))
+    let value = one(&state, "pricev2", price_filter(&id, &region))
         .await?
         .ok_or_else(|| not_found("Price not found"))?;
     save(&state, &key, &normalize(value)?).await
@@ -176,12 +173,9 @@ async fn history(
     Path(id): Path<String>,
     uri: Uri,
 ) -> Result<Response> {
-    let requested = query(&uri, "region").filter(|v| !v.is_empty()).or_else(|| {
-        query(&uri, "country")
-            .as_deref()
-            .and_then(region)
-            .map(str::to_owned)
-    });
+    let requested = query(&uri, "region")
+        .filter(|v| !v.is_empty())
+        .or_else(|| query(&uri, "country").as_deref().and_then(region));
     let since = query(&uri, "since");
     let key = format!(
         "price-history:{id}:{}:{}:v0.1",
@@ -201,10 +195,7 @@ async fn history(
             filter.insert("region", code);
         }
         None => {
-            filter.insert(
-                "region",
-                doc! {"$in": REGIONS.iter().map(|(k,_)|*k).collect::<Vec<_>>()},
-            );
+            filter.insert("region", doc! {"$in": active_regions().codes()});
         }
     }
     if let Some(since) = since.filter(|v| !v.is_empty()) {
@@ -304,13 +295,13 @@ async fn regional(
         .transpose()?;
     let key = format!(
         "regional-price:{id}:{}:{}:v0.5",
-        region.unwrap_or("all"),
+        region.as_deref().unwrap_or("all"),
         price_availability_key(&available)
     );
     if let Some(hit) = cached(&state, &key).await? {
         return Ok(minute(&hit));
     }
-    let result = if let Some(code) = region {
+    let result = if let Some(code) = region.as_deref() {
         let live = state
             .mongo
             .find_one("pricev2", price_filter(&id, code), None)
@@ -333,7 +324,9 @@ async fn regional(
             .await?;
         let historical = regional_history(&state, &offer, &id, None).await?;
         let mut out = serde_json::Map::new();
-        for &(code, _) in REGIONS {
+        let snapshot = active_regions();
+        for region_info in snapshot.regions() {
+            let code = region_info.code.as_str();
             if !is_price_region_eligible(&available, code) {
                 continue;
             }
@@ -373,7 +366,7 @@ async fn stats(
     let offer = one(&state, "offers", doc! {"id":{"$eq":&id}})
         .await?
         .ok_or_else(|| not_found("Offer not found"))?;
-    let filter = price_filter(&id, region);
+    let filter = price_filter(&id, &region);
     let mut discounted = filter.clone();
     discounted.insert("price.discount", doc! {"$gt":0});
     let (current, lowest, last) = tokio::join!(biased;

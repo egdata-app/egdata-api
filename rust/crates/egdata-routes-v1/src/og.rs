@@ -15,13 +15,13 @@ use egdata_core::{
     ports::{MongoFindOptions, OgImageFormat},
     pricing::{PriceAvailability, is_price_country_eligible},
     v1::serialization::stored_identifier,
-    v1::{ProblemError, REGIONS, country_and_region, not_found},
+    v1::{ProblemError, country_and_region, not_found},
 };
 use egdata_infra::og_renderer::format_og_size;
 
 use crate::{
-    state::AppState,
     helpers::{V1RequestContext, primitive_id, problem_response},
+    state::AppState,
 };
 
 const OG_IMAGE_PRIORITY: &[&str] = &[
@@ -294,14 +294,6 @@ fn render_database_og_html(card: &DatabaseOgCard, cover_url: Option<&str>) -> St
     )
 }
 
-
-
-
-
-
-
-
-
 fn stored_date(doc: &Document, fields: &[&str]) -> String {
     let value = fields.iter().find_map(|key| present(doc.get(*key)));
     let date = match value {
@@ -382,11 +374,6 @@ fn card_title(value: Option<&Bson>, fallback: &str) -> Result<String, ProblemErr
         })
         .map(str::to_owned)
 }
-
-
-
-
-
 
 // The two reductions in Node use JS addition. A stored string length switches
 // the containing reductions to concatenation, including their initial zeros.
@@ -487,8 +474,6 @@ async fn sorted_one(
         .map_err(|_| super::system::internal_error())
 }
 
-
-
 async fn render_offer_og(
     state: &AppState,
     method: &Method,
@@ -551,14 +536,11 @@ async fn render_offer_og(
             .await
             .map_err(|_| super::system::internal_error())?;
 
-    let region_currency = REGIONS
-        .iter()
-        .find(|r| r.code == cr.region)
-        .map_or("USD", |r| r.currency_code);
+    let region_currency = egdata_core::countries::active_region_currency(&cr.region);
     let currency = price
         .and_then(|p| p.get("currencyCode"))
         .and_then(stored_identifier)
-        .unwrap_or_else(|| region_currency.to_owned());
+        .unwrap_or(region_currency);
     let amount = price
         .and_then(|p| p.get("discountPrice"))
         .and_then(og_number);
@@ -1041,7 +1023,8 @@ mod tests {
     #[test]
     fn og_prices_and_downloads_match_node_fixtures() {
         let fixtures: Value =
-            serde_json::from_str(include_str!("../../egdata-api/tests/fixtures/og-node.json")).unwrap();
+            serde_json::from_str(include_str!("../../egdata-api/tests/fixtures/og-node.json"))
+                .unwrap();
         for case in fixtures["prices"].as_array().unwrap() {
             assert_eq!(
                 format_currency_en_us(
@@ -1549,8 +1532,10 @@ mod tests {
                 })
             }
         }
-        let fixture: Vec<Value> =
-            serde_json::from_str(include_str!("../../egdata-api/tests/fixtures/og-http-node.json")).unwrap();
+        let fixture: Vec<Value> = serde_json::from_str(include_str!(
+            "../../egdata-api/tests/fixtures/og-http-node.json"
+        ))
+        .unwrap();
         let renderer = Arc::new(RecordingRenderer::default());
         let mut rendered_index = 0;
         for expected in &fixture {
@@ -1709,9 +1694,10 @@ mod tests {
 
     #[tokio::test]
     async fn og_http_cache_matches_node() {
-        let cases: Vec<Value> =
-            serde_json::from_str(include_str!("../../egdata-api/tests/fixtures/og-http-cache-node.json"))
-                .unwrap();
+        let cases: Vec<Value> = serde_json::from_str(include_str!(
+            "../../egdata-api/tests/fixtures/og-http-cache-node.json"
+        ))
+        .unwrap();
         let mut differences = Vec::new();
         for case in cases {
             let document = |row: &Value| {
@@ -1862,7 +1848,8 @@ mod tests {
             axum::routing::get(|| async {
                 (
                     [(axum::http::header::CONTENT_TYPE, "image/png")],
-                    include_bytes!("../../egdata-api/tests/fixtures/og-parity-cover.png").as_slice(),
+                    include_bytes!("../../egdata-api/tests/fixtures/og-parity-cover.png")
+                        .as_slice(),
                 )
             }),
         );
@@ -1972,8 +1959,8 @@ mod tests {
                 },
             ),
         ];
-        let output_dir =
-            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../egdata-api/tests/fixtures");
+        let output_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../egdata-api/tests/fixtures");
         if std::env::var("OG_RENDER_WRITE").as_deref() == Ok("1") {
             std::fs::create_dir_all(&output_dir).unwrap();
         }

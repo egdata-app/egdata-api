@@ -6,12 +6,10 @@ use axum::http::Uri;
 use bson::{Bson, Document, doc};
 use egdata_core::v1::serialization::stored_identifier;
 use egdata_core::{
+    countries::active_regions,
     ports::MongoFindOptions,
-    pricing::{
-        is_price_country_eligible,
-        is_price_region_eligible, price_availability_key,
-    },
-    v1::{ProblemError, REGIONS, country_and_region, not_found},
+    pricing::{is_price_country_eligible, is_price_region_eligible, price_availability_key},
+    v1::{ProblemError, country_and_region, not_found},
 };
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
@@ -62,7 +60,6 @@ async fn offer(state: &AppState, id: &str) -> Result<Value, ProblemError> {
     }
 }
 
-
 fn eligible_country(offer: &Value, country: &str) -> bool {
     is_price_country_eligible(&availability(offer), country)
 }
@@ -70,8 +67,6 @@ fn eligible_country(offer: &Value, country: &str) -> bool {
 fn eligible_region(offer: &Value, region: &str) -> bool {
     is_price_region_eligible(&availability(offer), region)
 }
-
-
 
 fn release_filter(
     offer: &Value,
@@ -145,10 +140,6 @@ async fn live_price(
         .await
         .map_err(|_| internal_error())
 }
-
-
-
-
 
 // Math.min/Math.max include every Number, including overflow and NaN, before
 // JSON.stringify turns non-finite outputs into null.
@@ -246,17 +237,19 @@ pub(super) async fn regional(
             historical = history(state, doc! {"offerId":id}).await?;
         }
         let mut result = Map::new();
-        for region in REGIONS {
-            if !eligible_region(&offer, region.code) {
+        let snapshot = active_regions();
+        for region in snapshot.regions() {
+            let region_code = region.code.as_str();
+            if !eligible_region(&offer, region_code) {
                 continue;
             }
             let mut region_history: Vec<_> = historical
                 .iter()
-                .filter(|row| row.get_str("region").ok() == Some(region.code))
+                .filter(|row| row.get_str("region").ok() == Some(region_code))
                 .collect();
             let current_live = live
                 .iter()
-                .find(|row| row.get_str("region").ok() == Some(region.code));
+                .find(|row| row.get_str("region").ok() == Some(region_code));
             if current_live.is_none() {
                 // Invalid Date subtraction produces NaN, which JS sort treats as equality.
                 region_history.sort_by(|a, b| match (updated_millis(a), updated_millis(b)) {

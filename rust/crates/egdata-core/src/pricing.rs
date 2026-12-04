@@ -1,6 +1,6 @@
 //! Pricing conversion, country/region eligibility checks, and currency precision rules.
 
-use crate::countries::get_region;
+use crate::countries::active_region;
 use serde::{Deserialize, Serialize};
 
 /// Selects whether to read the discounted or original price field in [`to_usd_cents`].
@@ -74,7 +74,7 @@ pub fn is_price_country_eligible(offer: &PriceAvailability, country: &str) -> bo
 
 /// Determine whether at least one country in `region` is eligible for `offer` prices.
 pub fn is_price_region_eligible(offer: &PriceAvailability, region: &str) -> bool {
-    let Some(region_info) = get_region(region) else {
+    let Some(region_info) = active_region(region) else {
         return false;
     };
 

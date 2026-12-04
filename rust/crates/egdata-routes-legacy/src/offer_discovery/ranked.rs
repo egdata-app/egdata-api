@@ -186,7 +186,7 @@ pub(super) async fn achievements(
             many(
                 &state,
                 "pricev2",
-                doc! {"offerId":{"$in":field(&offers,"id")},"region":region},
+                doc! {"offerId":{"$in":field(&offers,"id")},"region":&region},
                 Default::default()
             )
         );

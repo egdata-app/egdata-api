@@ -6,8 +6,7 @@ use super::{
     og_editorial::{iso_week_range_utc, weekly_position},
     system::{missing_country, query, selected_region},
 };
-use crate::{state::AppState};
-use egdata_http_core::shared::collation::for_locale;
+use crate::state::AppState;
 use axum::{
     body::{Body, Bytes},
     extract::{Path, State},
@@ -22,6 +21,7 @@ use egdata_core::{
     ports::{JobApiJobType, MongoFindOptions, UpstreamHttpMultipartFile, UpstreamHttpRequest},
     v1::{currency_precision, serialization::node_json},
 };
+use egdata_http_core::shared::collation::for_locale;
 use futures::future::join_all;
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
@@ -915,6 +915,7 @@ async fn free_games_og(
 
     let cards = join_all(free_games.iter().map(|game| {
         let state = &state;
+        let region_code = region_code.as_str();
         async move {
             let game_id = game.get("id").cloned().unwrap_or(Bson::Null);
             let (offer_res, _price_res, _historical_res) = tokio::join!(
@@ -1141,7 +1142,7 @@ async fn collection_week_og(
         .collect();
     let (offers, prices) = tokio::join!(biased;
         state.mongo.find_many("offers",doc! {"id":{"$in":&ids}},Default::default()),
-        state.mongo.find_many("pricev2",doc! {"offerId":{"$in":ids},"region":region_code},Default::default()),
+        state.mongo.find_many("pricev2",doc! {"offerId":{"$in":ids},"region":&region_code},Default::default()),
     );
     let (offers, prices) = (offers?, prices?);
     // Array.find takes the first matching primitive ID, including undefined.
@@ -1254,7 +1255,7 @@ async fn collection_week_og(
     }
     let html = render_collection_og_html(
         &week,
-        region_code,
+        &region_code,
         &offers_with_metadata,
         start,
         end_exclusive,
@@ -1296,7 +1297,7 @@ async fn collection_week_og(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{test_support::test_app_state, state::ApiConfig};
+    use crate::{state::ApiConfig, test_support::test_app_state};
     use async_trait::async_trait;
     use axum::http::Request;
     use bson::Document;
@@ -1961,14 +1962,14 @@ mod tests {
             .collect::<Vec<_>>();
         let (start, end) = iso_week_range_utc("2025W31").ok().unwrap();
         let collection = render_collection_og_html("2025W31", "US", &entries, start, end);
-        let awards = crate::og_editorial::game_awards_og_html(
-            "2026-11-17T00:00:00Z".parse().unwrap(),
-        )
-        .replace(
-            "https://cdn.egdata.app/logo_simple_white_clean.png",
-            &cover_url,
-        );
-        let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../egdata-api/tests/fixtures");
+        let awards =
+            crate::og_editorial::game_awards_og_html("2026-11-17T00:00:00Z".parse().unwrap())
+                .replace(
+                    "https://cdn.egdata.app/logo_simple_white_clean.png",
+                    &cover_url,
+                );
+        let directory =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../egdata-api/tests/fixtures");
         for (name, template, html) in [
             ("free-games", EditorialOgTemplate::FreeGames, free_games),
             ("collection", EditorialOgTemplate::Collection, collection),

@@ -6,7 +6,7 @@ pub(super) async fn resolve(
     services: &GraphqlServices,
 ) -> Result<Option<Value>> {
     let db = services.mongo.as_ref();
-    let region = country_to_region(args["country"].as_str(), "US");
+    let region = active_country_to_region(args["country"].as_str(), "US");
     let limit = clamp(
         args.get("limit"),
         if field == "upcoming" {
@@ -197,7 +197,7 @@ pub(super) async fn resolve(
         "latestAchievements" => {
             let locale = resolve_locale(args, &Value::Null)?;
             let now = bson::DateTime::from_chrono((services.now)());
-            return Ok(Some(latest_achievements(db, now, region, &locale).await?));
+            return Ok(Some(latest_achievements(db, now, &region, &locale).await?));
         }
         _ => return Ok(None),
     };

@@ -57,7 +57,7 @@ pub(super) fn locale(q: &HashMap<String, String>) -> Result<String> {
     parse_locale(q.get("locale").map(String::as_str))
         .map_err(|e| Error::Json(StatusCode::BAD_REQUEST, json!({"message":e.to_string()})))
 }
-pub(super) fn region(uri: &Uri, headers: &HeaderMap) -> Result<&'static str> {
+pub(super) fn region(uri: &Uri, headers: &HeaderMap) -> Result<String> {
     selected_region(uri, headers)
         .map(|(code, _)| code)
         .ok_or_else(|| not_found("Country not found"))
@@ -118,7 +118,10 @@ pub(super) fn checked_ordered_offer(offer: &Value) -> Result<Value> {
             if key != "customAttributes" {
                 row.insert(key.into(), value.clone());
             } else if egdata_http_core::shared::system::js_truthy(value) {
-                row.insert(key.into(), egdata_http_core::shared::offers::checked_attributes(value)?);
+                row.insert(
+                    key.into(),
+                    egdata_http_core::shared::offers::checked_attributes(value)?,
+                );
             }
         }
     }
@@ -243,7 +246,8 @@ pub(super) async fn localize_legacy_offers(
     use egdata_core::localization::{
         LOCALIZED_OFFER_FIELDS, apply_offer_localization, get_offer_localization_entity_id,
     };
-    let docs = egdata_http_core::shared::system::offer_localization_documents(s, offers, locale).await?;
+    let docs =
+        egdata_http_core::shared::system::offer_localization_documents(s, offers, locale).await?;
     let docs: HashMap<_, _> = docs
         .iter()
         .filter_map(|doc| {
