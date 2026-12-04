@@ -24,7 +24,11 @@ import { ProfileNavigation } from "../components/AccountPage";
 import { AffiliationDisclaimerModal } from "../components/AffiliationDisclaimerModal";
 import { DevControlsTrigger } from "../components/DevControlsModal";
 import { AccountMenu } from "../components/DeveloperAccount";
-import { EgdataLogo, EpicGamesIcon } from "../components/icons/BrandIcons";
+import {
+  DiscordIcon,
+  EgdataLogo,
+  EpicGamesIcon,
+} from "../components/icons/BrandIcons";
 import { Button } from "../components/ui/Button";
 import { Tag } from "../components/ui/Controls";
 import { Dialog, Heading, Modal } from "../components/ui/Modal";
@@ -36,6 +40,7 @@ import { dashboardClient } from "../lib/api";
 import { DashboardAuthProvider, useDashboardAuth } from "../lib/auth-context";
 import { readVerificationToken } from "../lib/email-verification";
 import { getDashboardSocialMetaTags, resolveDashboardSeo } from "../lib/seo";
+import { DISCORD_SUPPORT_PATH, getDiscordSupportHref } from "../lib/support";
 
 export const Route = createRootRoute({
   component: RootLayout,
@@ -90,6 +95,7 @@ function DashboardShell() {
     selectedProject,
     setSelectedProjectId,
     devAuthAvailable,
+    supportDiscordConfigured,
     paidPlansEnabled,
     commercialLimitsEnabled,
     refreshSession,
@@ -184,6 +190,7 @@ function DashboardShell() {
     return (
       <UnauthenticatedLanding
         devAuthAvailable={devAuthAvailable}
+        supportDiscordConfigured={supportDiscordConfigured}
         paidPlansEnabled={paidPlansEnabled}
         commercialLimitsEnabled={commercialLimitsEnabled}
       />
@@ -319,6 +326,18 @@ function DashboardShell() {
               </Tag>
             )}
 
+            {supportDiscordConfigured && (
+              <a
+                href={DISCORD_SUPPORT_PATH}
+                target="_blank"
+                rel="noreferrer nofollow"
+                className="hidden sm:inline-flex items-center gap-1.5 text-xs text-epic-text-muted hover:text-epic-text transition-colors px-2 py-1"
+              >
+                <DiscordIcon className="w-3.5 h-3.5" />
+                Support
+              </a>
+            )}
+
             <a
               href="https://egdata.app"
               target="_blank"
@@ -425,6 +444,16 @@ function DashboardShell() {
             <Link to="/docs" className="hover:text-epic-text transition-colors">
               API Docs
             </Link>
+            {supportDiscordConfigured && (
+              <a
+                href={DISCORD_SUPPORT_PATH}
+                target="_blank"
+                rel="noreferrer nofollow"
+                className="hover:text-epic-text transition-colors"
+              >
+                Discord Support
+              </a>
+            )}
             <a
               href="https://github.com/egdata-app"
               target="_blank"
@@ -497,10 +526,12 @@ function DashboardShell() {
 
 function UnauthenticatedLanding({
   devAuthAvailable,
+  supportDiscordConfigured,
   paidPlansEnabled,
   commercialLimitsEnabled,
 }: {
   devAuthAvailable: boolean;
+  supportDiscordConfigured: boolean;
   paidPlansEnabled: boolean;
   commercialLimitsEnabled: boolean;
 }) {
@@ -675,6 +706,15 @@ function UnauthenticatedLanding({
           <a href="/privacy" rel="nofollow" className="underline">
             Privacy Notice
           </a>
+          {supportDiscordConfigured && (
+            <a
+              href={getDiscordSupportHref(false)}
+              rel="nofollow"
+              className="underline"
+            >
+              Discord Support
+            </a>
+          )}
         </div>
       </footer>
     </div>

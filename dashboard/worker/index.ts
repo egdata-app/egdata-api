@@ -70,6 +70,10 @@ import {
   resolveDashboardSeo,
 } from "./seo.js";
 import {
+  isSupportDiscordConfigured,
+  resolveSupportDiscordUrl,
+} from "./support.js";
+import {
   type AllowedHttpMethod,
   API_SCOPES,
   type ApiScope,
@@ -164,6 +168,7 @@ dashboardApi.get("/auth/session", async (c) => {
   const hasEpicCredentials = Boolean(
     c.env.EPIC_CLIENT_ID && c.env.EPIC_CLIENT_SECRET,
   );
+  const supportDiscordConfigured = isSupportDiscordConfigured(c.env);
 
   if (!user) {
     const features = await resolveFeatureFlags(c.env, {
@@ -176,6 +181,7 @@ dashboardApi.get("/auth/session", async (c) => {
       projects: [],
       oauthConfigured: hasEpicCredentials,
       devAuthAvailable,
+      supportDiscordConfigured,
       features,
     });
   }
@@ -200,8 +206,46 @@ dashboardApi.get("/auth/session", async (c) => {
     account,
     oauthConfigured: hasEpicCredentials,
     devAuthAvailable,
+    supportDiscordConfigured,
     features,
   });
+});
+
+// Intentionally uses readDashboardSession (not requireDashboardUser) so users
+// who are signed in with Epic Games but stuck during onboarding can still get help.
+dashboardApi.get("/support/discord", async (c) => {
+  c.header("Cache-Control", "no-store");
+  c.header("X-Robots-Tag", "noindex, nofollow");
+
+  const user = await readDashboardSession(c);
+  if (!user) {
+    return c.json(
+      {
+        error: {
+          code: "UNAUTHORIZED",
+          message:
+            "Sign in with your Epic Games account to access Discord support.",
+        },
+      },
+      401,
+    );
+  }
+
+  const inviteUrl = resolveSupportDiscordUrl(c.env);
+  if (!inviteUrl) {
+    return c.json(
+      {
+        error: {
+          code: "SUPPORT_UNAVAILABLE",
+          message: "Discord support is currently unavailable.",
+        },
+      },
+      503,
+    );
+  }
+
+  c.header("Referrer-Policy", "no-referrer");
+  return c.redirect(inviteUrl, 302);
 });
 
 // ---------------------------------------------------------

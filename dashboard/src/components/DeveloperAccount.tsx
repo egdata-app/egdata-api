@@ -15,7 +15,9 @@ import {
   clearVerificationToken,
   readVerificationToken,
 } from "../lib/email-verification";
+import { DISCORD_SUPPORT_PATH } from "../lib/support";
 import { DeveloperTerms } from "./DeveloperTerms";
+import { DiscordIcon } from "./icons/BrandIcons";
 import { Button, buttonStyles } from "./ui/Button";
 import { Checkbox } from "./ui/Controls";
 import { Dialog, DialogTrigger, Popover } from "./ui/Modal";
@@ -294,7 +296,7 @@ export function DeleteAccount() {
 }
 
 export function AccountMenu() {
-  const { user, logout } = useDashboardAuth();
+  const { user, logout, supportDiscordConfigured } = useDashboardAuth();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
   return (
@@ -317,6 +319,20 @@ export function AccountMenu() {
           >
             <UserRound className="w-4 h-4" aria-hidden="true" /> Profile
           </a>
+          {supportDiscordConfigured && (
+            <a
+              href={DISCORD_SUPPORT_PATH}
+              target="_blank"
+              rel="noreferrer nofollow"
+              className={buttonStyles({
+                variant: "quiet",
+                className: "w-full justify-start",
+              })}
+            >
+              <DiscordIcon className="w-4 h-4" aria-hidden="true" /> Discord
+              Support
+            </a>
+          )}
           <Button
             variant="quiet"
             className="w-full justify-start"
@@ -338,7 +354,8 @@ export function AccountMenu() {
 }
 
 export function DeveloperOnboarding() {
-  const { account, refreshSession } = useDashboardAuth();
+  const { account, refreshSession, supportDiscordConfigured } =
+    useDashboardAuth();
   const [accepted, setAccepted] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -635,13 +652,37 @@ export function DeveloperOnboarding() {
         </div>
       </div>
       <footer className="mt-10 border-t border-epic-border pt-6 text-xs leading-relaxed text-epic-text-muted">
-        Need help or want to exercise privacy rights?{" "}
-        <a
-          className="text-epic-accent underline"
-          href="mailto:contact@egdata.app"
-        >
-          contact@egdata.app
-        </a>
+        {supportDiscordConfigured ? (
+          <>
+            Need help? Join{" "}
+            <a
+              className="text-epic-accent underline"
+              href={DISCORD_SUPPORT_PATH}
+              target="_blank"
+              rel="noreferrer nofollow"
+            >
+              Discord Support
+            </a>
+            . For privacy rights or legal inquiries, email{" "}
+            <a
+              className="text-epic-accent underline"
+              href="mailto:contact@egdata.app"
+            >
+              contact@egdata.app
+            </a>
+            .
+          </>
+        ) : (
+          <>
+            Need help or want to exercise privacy rights?{" "}
+            <a
+              className="text-epic-accent underline"
+              href="mailto:contact@egdata.app"
+            >
+              contact@egdata.app
+            </a>
+          </>
+        )}
       </footer>
     </div>
   );
