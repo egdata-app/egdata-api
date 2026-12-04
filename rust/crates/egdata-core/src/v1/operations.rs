@@ -1,4 +1,4 @@
-//! Static metadata registry for all 160 `/v1` API operations.
+//! Static metadata registry for all 164 `/v1` API operations.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -1775,11 +1775,62 @@ fn assets_operations() -> Vec<V1OperationMetadata> {
     ]
 }
 
-/// Returns the complete static slice of all 160 `/v1` operations.
+fn hardware_operations() -> Vec<V1OperationMetadata> {
+    vec![
+        op("listHardware", V1HttpMethod::Get, "/v1/hardware", "List normalized hardware catalog entries", &["Hardware"], V1Scope::CatalogRead, V1AuthMode::Key)
+            .desc("Returns a cursor-paginated list of normalized CPU and GPU entries from the hardware catalog, optionally filtered by kind, manufacturer, verification status, or search query.")
+            .page()
+            .params(vec![
+                query_parameter("kind", "Filter by hardware kind (`cpu` or `gpu`).", json!({ "type": "string", "enum": ["cpu", "gpu"] }), Some(false)),
+                query_parameter("manufacturer", "Optional case-insensitive manufacturer filter (for example `Intel`, `AMD`, or `NVIDIA`).", json!({ "type": "string", "minLength": 1, "maxLength": 64 }), Some(false)),
+                query_parameter("verificationStatus", "Optional verification status filter (for example `unverified` or `verified`).", json!({ "type": "string", "minLength": 1, "maxLength": 32 }), Some(false)),
+                query_parameter("q", "Optional case-insensitive substring search across hardware name, normalized name, model, and aliases.", json!({ "type": "string", "minLength": 1, "maxLength": 100 }), Some(false)),
+                limit_parameter(100),
+                cursor_parameter(),
+            ])
+            .resp_desc("Cursor page of public hardware catalog entries."),
+        op("getHardware", V1HttpMethod::Get, "/v1/hardware/{id}", "Get a hardware catalog entry", &["Hardware"], V1Scope::CatalogRead, V1AuthMode::Key)
+            .desc("Returns a single normalized CPU or GPU entry from the hardware catalog by its canonical hardware identifier.")
+            .params(vec![path_parameter("id", "Canonical hardware catalog identifier (for example `hw_gpu_geforce-gtx-680`).")])
+            .resp_desc("Public hardware catalog entry."),
+        op("listHardwareOffers", V1HttpMethod::Get, "/v1/hardware/{id}/offers", "List offers referencing a hardware entry", &["Hardware", "Offers"], V1Scope::OffersRead, V1AuthMode::Key)
+            .desc("Returns a cursor-paginated list of localized, priced offers whose normalized system requirements reference this hardware entry.")
+            .page()
+            .params(vec![
+                path_parameter("id", "Canonical hardware catalog identifier."),
+                query_parameter("platform", "Optional requirements platform filter (`windows` or `macos`).", json!({ "type": "string", "enum": ["windows", "macos"] }), Some(false)),
+                query_parameter("tier", "Optional requirement tier filter (`minimum` or `recommended`).", json!({ "type": "string", "enum": ["minimum", "recommended"] }), Some(false)),
+                query_parameter("offerType", "Optional comma-separated offerType filter.", json!({ "type": "string", "maxLength": 500 }), Some(false)),
+                query_parameter("title", "Optional case-insensitive title substring filter.", json!({ "type": "string", "maxLength": 200 }), Some(false)),
+                country_parameter(),
+                locale_parameter(),
+                limit_parameter(100),
+                cursor_parameter(),
+            ])
+            .resp_desc("Cursor page of localized, priced offers referencing this hardware entry."),
+        op("listHardwareItems", V1HttpMethod::Get, "/v1/hardware/{id}/items", "List items linked to offers referencing a hardware entry", &["Hardware", "Items"], V1Scope::ItemsRead, V1AuthMode::Key)
+            .desc("Returns a cursor-paginated list of serialized catalog items linked to offers whose normalized system requirements reference this hardware entry.")
+            .page()
+            .params(vec![
+                path_parameter("id", "Canonical hardware catalog identifier."),
+                query_parameter("platform", "Optional requirements platform filter (`windows` or `macos`).", json!({ "type": "string", "enum": ["windows", "macos"] }), Some(false)),
+                query_parameter("tier", "Optional requirement tier filter (`minimum` or `recommended`).", json!({ "type": "string", "enum": ["minimum", "recommended"] }), Some(false)),
+                query_parameter("entitlementType", "Optional comma-separated entitlementType filter.", json!({ "type": "string", "maxLength": 500 }), Some(false)),
+                query_parameter("status", "Optional comma-separated item status filter.", json!({ "type": "string", "maxLength": 500 }), Some(false)),
+                query_parameter("platforms", "Optional comma-separated releaseInfo platform filter.", json!({ "type": "string", "maxLength": 500 }), Some(false)),
+                query_parameter("title", "Optional case-insensitive title substring filter.", json!({ "type": "string", "maxLength": 200 }), Some(false)),
+                limit_parameter(100),
+                cursor_parameter(),
+            ])
+            .resp_desc("Cursor page of serialized catalog items linked to offers referencing this hardware entry."),
+    ]
+}
+
+/// Returns the complete static slice of all 164 `/v1` operations.
 pub fn v1_operations() -> &'static [V1OperationMetadata] {
     static OPERATIONS: OnceLock<Vec<V1OperationMetadata>> = OnceLock::new();
     OPERATIONS.get_or_init(|| {
-        let mut ops = Vec::with_capacity(160);
+        let mut ops = Vec::with_capacity(164);
         ops.extend(system_operations());
         ops.extend(catalog_operations());
         ops.extend(offers_operations());
@@ -1800,6 +1851,7 @@ pub fn v1_operations() -> &'static [V1OperationMetadata] {
         ops.extend(franchises_operations());
         ops.extend(game_awards_operations());
         ops.extend(assets_operations());
+        ops.extend(hardware_operations());
 
         let mut ids = HashSet::new();
         let mut keys = HashSet::new();
@@ -1854,13 +1906,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_all_160_operations_registered_and_unique() {
+    fn test_all_164_operations_registered_and_unique() {
         let all = v1_operations();
-        assert_eq!(all.len(), 160);
+        assert_eq!(all.len(), 164);
 
         let public = v1_public_operations();
-        // 6 XML + 4 Image = 10 excluded -> 150 public operations
-        assert_eq!(public.len(), 150);
+        // 6 XML + 4 Image = 10 excluded -> 154 public operations
+        assert_eq!(public.len(), 154);
 
         let legacy_map = v1_operations_by_legacy_path();
         assert_eq!(

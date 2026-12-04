@@ -1723,6 +1723,10 @@ mod tests {
                     "/v1/builds/{id}/inspect",
                     "/v1/offers/{id}/tech-audit",
                     "/v1/radar",
+                    "/v1/hardware",
+                    "/v1/hardware/{id}",
+                    "/v1/hardware/{id}/offers",
+                    "/v1/hardware/{id}/items",
                 ] {
                     assert!(
                         paths.shift_remove(rust_only_path).is_some(),

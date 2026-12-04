@@ -3,6 +3,29 @@ title: Endpoint histories
 description: Dated API behavior changes, independent of deployment.
 ---
 
+## 2026-12-04 — Add v1 hardware catalog, offers, and items endpoints
+
+Record: [hardware-catalog-v1-endpoints](https://github.com/egdata-app/egdata-api/blob/main/changes/records/hardware-catalog-v1-endpoints.json).
+
+- **v1 GET /v1/hardware** (listHardware; added; compatible)
+  - Before: No /v1 endpoint existed to list normalized CPU and GPU entries from the hardware_catalog collection.
+  - After: GET /v1/hardware returns a cursor-paginated list of public hardware catalog entries filtered by kind, manufacturer, verificationStatus, or search query q.
+  - Client action: None
+- **v1 GET /v1/hardware/&#123;id&#125;** (getHardware; added; compatible)
+  - Before: No /v1 endpoint existed to look up a single normalized hardware catalog entry.
+  - After: GET /v1/hardware/&#123;id&#125; returns a single public hardware catalog entry by its canonical hardware identifier, omitting internal AI prompt and merge-proposal metadata.
+  - Client action: None
+- **v1 GET /v1/hardware/&#123;id&#125;/offers** (listHardwareOffers; added; compatible)
+  - Before: No /v1 endpoint existed to list offers whose normalized system requirements reference a hardware_catalog entry.
+  - After: GET /v1/hardware/&#123;id&#125;/offers queries active offer_requirements by hardwareId and returns a cursor-paginated, localized, priced Offer list supporting platform, tier, offerType, and title filters.
+  - Client action: None
+- **v1 GET /v1/hardware/&#123;id&#125;/items** (listHardwareItems; added; compatible)
+  - Before: No /v1 endpoint existed to list catalog items linked to offers whose system requirements reference a hardware_catalog entry.
+  - After: GET /v1/hardware/&#123;id&#125;/items resolves active offer_requirements by hardwareId through offers, offersubitems, and items.linkedOffers and returns a cursor-paginated Item list supporting platform, tier, entitlementType, status, platforms, and title filters.
+  - Client action: None
+
+Verification: cd rust && cargo fmt --all -- --check; cd rust && cargo clippy --workspace --all-targets -- -D warnings; cd rust && cargo test --workspace; cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers; node rust/scripts/check-http-oracles.mjs; pnpm openapi:check; pnpm docs:check; pnpm docs:build; pnpm test; pnpm release:check --base origin/main.
+
 ## 2026-12-01 — Add standalone EG and NG USD price regions and IARC v10 age ratings for SA and TW
 
 Record: [egypt-nigeria-regions-and-iarc-v10-ratings](https://github.com/egdata-app/egdata-api/blob/main/changes/records/egypt-nigeria-regions-and-iarc-v10-ratings.json).

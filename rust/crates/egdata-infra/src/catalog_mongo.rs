@@ -1213,6 +1213,48 @@ pub const V1_INDEX_PLAN: &[V1IndexPlanEntry] = &[
         keys: &[("namespace", 1), ("offerId", 1), ("platform", 1)],
         name: "v1_offer_requirements",
     },
+    V1IndexPlanEntry {
+        collection: "hardware_catalog",
+        keys: &[("normalizedName", 1), ("_id", 1)],
+        name: "v1_hardware_catalog_normalized_name_id",
+    },
+    V1IndexPlanEntry {
+        collection: "hardware_catalog",
+        keys: &[("kind", 1), ("normalizedName", 1), ("_id", 1)],
+        name: "v1_hardware_catalog_kind_name_id",
+    },
+    V1IndexPlanEntry {
+        collection: "offer_requirements",
+        keys: &[
+            ("requirements.minimum.cpu.alternatives.hardwareId", 1),
+            ("platform", 1),
+        ],
+        name: "v1_offer_requirements_min_cpu_hw",
+    },
+    V1IndexPlanEntry {
+        collection: "offer_requirements",
+        keys: &[
+            ("requirements.recommended.cpu.alternatives.hardwareId", 1),
+            ("platform", 1),
+        ],
+        name: "v1_offer_requirements_rec_cpu_hw",
+    },
+    V1IndexPlanEntry {
+        collection: "offer_requirements",
+        keys: &[
+            ("requirements.minimum.gpu.alternatives.hardwareId", 1),
+            ("platform", 1),
+        ],
+        name: "v1_offer_requirements_min_gpu_hw",
+    },
+    V1IndexPlanEntry {
+        collection: "offer_requirements",
+        keys: &[
+            ("requirements.recommended.gpu.alternatives.hardwareId", 1),
+            ("platform", 1),
+        ],
+        name: "v1_offer_requirements_rec_gpu_hw",
+    },
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -26,14 +26,14 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 #[allow(clippy::large_enum_variant)] // Built once per request and immediately moved into a spawned read.
-pub(super) enum PageRead {
+pub(crate) enum PageRead {
     Find(Document, MongoFindOptions),
     Aggregate(Vec<Document>),
 }
 
 /// Run the page and its independently cached count like Promise.all. Dropping
 /// the other JoinHandle on error lets an already-started read or cache fill finish.
-pub(super) async fn counted_page(
+pub(crate) async fn counted_page(
     state: &AppState,
     operation: &str,
     parts: &[(&str, Value)],
@@ -93,7 +93,8 @@ fn changelog_sort() -> [MongoSortField; 2] {
         MongoSortField::new("_id", SortDirection::Desc, NullsOrder::Last),
     ]
 }
-static ITEM_SORT: std::sync::LazyLock<[MongoSortField; 2]> = std::sync::LazyLock::new(item_sort);
+pub(crate) static ITEM_SORT: std::sync::LazyLock<[MongoSortField; 2]> =
+    std::sync::LazyLock::new(item_sort);
 static CHANGELOG_SORT: std::sync::LazyLock<[MongoSortField; 2]> =
     std::sync::LazyLock::new(changelog_sort);
 
@@ -137,7 +138,7 @@ fn merge_metadata(mut base: Value, extra: Value) -> Value {
 fn bjson(d: Document) -> Value {
     bson_to_serialized_json(&Bson::Document(d))
 }
-fn filter_after(
+pub(crate) fn filter_after(
     sort: &[MongoSortField],
     tuple: &[CursorSortValue],
 ) -> Result<Document, ProblemError> {
@@ -175,7 +176,7 @@ fn cursor_sort_bson(v: &CursorSortValue, field: &str) -> Bson {
             .unwrap_or(Bson::Null),
     }
 }
-fn binding(
+pub(crate) fn binding(
     operation: &str,
     filters: Option<BTreeMap<String, Value>>,
     ordering: &str,
@@ -192,7 +193,7 @@ fn binding(
         limit,
     }
 }
-fn decode_for(
+pub(crate) fn decode_for(
     state: &AppState,
     token: &str,
     bind: &CursorBinding,
@@ -204,7 +205,7 @@ fn decode_for(
         (state.now)().timestamp_millis(),
     )
 }
-fn encode_for(
+pub(crate) fn encode_for(
     state: &AppState,
     bind: &CursorBinding,
     last: &[CursorSortValue],
@@ -338,8 +339,7 @@ mod tests {
         }
     }
     fn app(mongo: Arc<RecordingMongo>) -> axum::Router {
-        let mut state =
-            egdata_api_test_support::test_app_state(crate::state::ApiConfig::default());
+        let mut state = egdata_api_test_support::test_app_state(crate::state::ApiConfig::default());
         state.mongo = mongo;
         route_group("/v1").router.with_state(state)
     }
