@@ -2,14 +2,14 @@ use super::{
     Routes, internal_error, json_response,
     system::{cache_control, missing_country, selected_region},
 };
-use crate::{state::AppState};
-use egdata_http_core::shared::system::{date_stats_pipeline, homepage_counts, stats_counts};
+use crate::state::AppState;
 use axum::{
     extract::State,
     http::{HeaderMap, StatusCode, Uri},
     response::Response,
 };
 use egdata_core::v1::serialization::node_json;
+use egdata_http_core::shared::system::{date_stats_pipeline, homepage_counts, stats_counts};
 use egdata_infra::bson_json::bson_doc_to_js_json;
 use serde_json::Value;
 
@@ -72,7 +72,7 @@ async fn homepage(State(state): State<AppState>, uri: Uri, headers: HeaderMap) -
         Err(()) => return internal_error(),
         Ok(None) => (),
     }
-    store(&state, &key, 86400, &homepage_counts(&state, region).await).await
+    store(&state, &key, 86400, &homepage_counts(&state, &region).await).await
 }
 async fn chart(State(state): State<AppState>, uri: Uri) -> Response {
     let path = uri.path().trim_start_matches("/stats/");

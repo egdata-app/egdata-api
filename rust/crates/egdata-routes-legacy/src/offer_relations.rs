@@ -5,8 +5,7 @@ use super::{
     common::*,
     system::{query, selected_region},
 };
-use crate::{state::AppState};
-use egdata_http_core::shared::system::localize_offers;
+use crate::state::AppState;
 use axum::{
     extract::{Path, State},
     http::{HeaderMap, StatusCode, Uri},
@@ -18,6 +17,7 @@ use egdata_core::{
     ports::MongoFindOptions,
     v1::serialization::js_iso_datetime,
 };
+use egdata_http_core::shared::system::localize_offers;
 use egdata_infra::bson_json::bson_doc_to_js_json;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -64,7 +64,7 @@ pub(super) fn prices_by_id(rows: &[Value]) -> HashMap<&str, &Value> {
 struct Relation<'a> {
     state: &'a AppState,
     id: &'a str,
-    region: &'static str,
+    region: &'a str,
     locale: String,
 }
 
@@ -336,7 +336,7 @@ async fn relation(
     let rel = Relation {
         state: &state,
         id: &id,
-        region,
+        region: &region,
         locale,
     };
     let name = uri

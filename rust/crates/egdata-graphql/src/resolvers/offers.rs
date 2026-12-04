@@ -5,7 +5,7 @@ use async_graphql::{Error, ErrorExtensions, Result};
 use bson::{Bson, Document, doc};
 use egdata_core::{
     attributes::order_offers_object,
-    countries::country_to_region,
+    countries::active_country_to_region,
     localization::{
         CANONICAL_LOCALE, EgsLocalization, LOCALIZED_OFFER_FIELDS, apply_offer_localization,
         get_offer_localization_entity_id, parse_locale,
@@ -72,7 +72,7 @@ async fn resolve_offers(args: &Value, services: &GraphqlServices) -> Result<Valu
     let page = clamp(args.get("page"), 1, MAX_PAGE);
     let skip = ((page - 1) * limit) as u64;
     let country = args.get("country").and_then(Value::as_str).unwrap_or("US");
-    let region = country_to_region(Some(country), "US");
+    let region = active_country_to_region(Some(country), "US");
     let locale = resolve_locale(args, &Value::Null)?;
 
     let offers = services
@@ -145,8 +145,8 @@ async fn resolve_offers(args: &Value, services: &GraphqlServices) -> Result<Valu
 
 async fn resolve_price(parent: &Value, args: &Value, services: &GraphqlServices) -> Result<Value> {
     let id = parent.get("id");
-    let region = country_to_region(args["country"].as_str(), "US");
-    services.loaders.price(id, region).await
+    let region = active_country_to_region(args["country"].as_str(), "US");
+    services.loaders.price(id, &region).await
 }
 
 async fn resolve_items(parent: &Value, services: &GraphqlServices) -> Result<Value> {

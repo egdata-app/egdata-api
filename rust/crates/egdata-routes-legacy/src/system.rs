@@ -8,7 +8,7 @@ use axum::{
 };
 use bson::doc;
 use egdata_core::{
-    countries::{COUNTRIES, REGIONS, RegionInfo},
+    countries::{DynamicRegion, active_region_by_country, active_regions},
     error::CoreError,
     v1::serialization::node_json,
 };
@@ -78,15 +78,9 @@ pub(super) fn selected_country(uri: &Uri, headers: &HeaderMap) -> String {
         })
         .unwrap_or_else(|| "US".to_owned())
 }
-pub(super) fn selected_region(
-    uri: &Uri,
-    headers: &HeaderMap,
-) -> Option<(&'static str, RegionInfo)> {
+pub(super) fn selected_region(uri: &Uri, headers: &HeaderMap) -> Option<(String, DynamicRegion)> {
     let country = selected_country(uri, headers);
-    REGIONS
-        .iter()
-        .copied()
-        .find(|(_, region)| region.countries.contains(&country.as_str()))
+    active_region_by_country(&country).map(|region| (region.code.clone(), region))
 }
 
 pub(super) fn missing_country() -> Response {
@@ -103,15 +97,17 @@ pub(super) fn cache_control(mut response: Response, value: &'static str) -> Resp
     response
 }
 async fn countries() -> Response {
+    let snapshot = active_regions();
     cache_control(
-        json_response(StatusCode::OK, &json!(COUNTRIES)),
+        json_response(StatusCode::OK, &json!(snapshot.countries())),
         "public, max-age=60",
     )
 }
 async fn regions() -> Response {
-    let values = REGIONS
+    let values = active_regions()
+        .regions()
         .iter()
-        .map(|(k, v)| (k.to_string(), json!(v)))
+        .map(|region| (region.code.clone(), json!(region)))
         .collect();
     cache_control(
         json_response(StatusCode::OK, &Value::Object(values)),

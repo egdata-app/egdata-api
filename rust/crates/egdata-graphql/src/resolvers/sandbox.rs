@@ -4,7 +4,7 @@ use async_graphql::Result;
 use bson::{Document, doc, oid::ObjectId};
 use egdata_core::{
     attributes::order_offers_object,
-    countries::{country_to_region, select_age_rating},
+    countries::{active_country_to_region, select_age_rating},
     localization::{get_localized_cache_ttl_seconds, locale_cache_segment},
     ports::MongoFindOptions,
 };
@@ -346,7 +346,7 @@ async fn hub(args: &Value, s: &GraphqlServices) -> Result<Value> {
             if offer.is_null() {
                 Ok(None)
             } else {
-                s.one("pricev2",doc!{"offerId":{"$eq":offer["id"].as_str()},"region":{"$eq":country_to_region(Some(country),"US")}}).await
+                s.one("pricev2",doc!{"offerId":{"$eq":offer["id"].as_str()},"region":{"$eq":active_country_to_region(Some(country),"US")}}).await
             }
         },
         async {

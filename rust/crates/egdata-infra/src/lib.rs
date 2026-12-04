@@ -10,6 +10,7 @@ pub mod notifications;
 pub mod og_renderer;
 pub mod port_adapters;
 pub mod redis_store;
+pub mod regions_mongo;
 pub mod search_clients;
 
 pub fn infra_ready() -> bool {

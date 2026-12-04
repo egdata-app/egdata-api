@@ -8,11 +8,11 @@ async fn legacy_free_games_http_node_oracle() {
     ))
     .await
 }
+use base64::{Engine, engine::general_purpose::STANDARD};
+use egdata_core::ports::MongoAggregateOptions;
 use egdata_http_core::shared::free_games::{
     free_sellers_pipeline, normalize_blacklist, normalized_giveaway, string_property,
 };
-use base64::{Engine, engine::general_purpose::STANDARD};
-use egdata_core::ports::MongoAggregateOptions;
 use futures::future::try_join_all;
 use std::{collections::HashSet, time::Instant};
 
@@ -160,7 +160,7 @@ async fn current(State(s): State<AppState>, uri: Uri, headers: HeaderMap) -> Res
         .map(|g| (g, false))
         .chain(mobile.unwrap_or_default().into_iter().map(|g| (g, true)));
     let rows =
-        try_join_all(jobs.map(|(g, m)| current_entry(&s, g, m, region, &locale, expand))).await?;
+        try_join_all(jobs.map(|(g, m)| current_entry(&s, g, m, &region, &locale, expand))).await?;
     Ok(franchise::response(&Value::Array(rows)))
 }
 async fn history_inputs(
@@ -211,7 +211,7 @@ async fn history(State(s): State<AppState>, uri: Uri, headers: HeaderMap) -> Res
     if let Some(hit) = cached(&s, &key).await? {
         return Ok(franchise::response(&hit));
     }
-    let (games, offers, prices) = history_inputs(&s, region, Some(&page)).await?;
+    let (games, offers, prices) = history_inputs(&s, &region, Some(&page)).await?;
     let result = try_join_all(
         games
             .iter()
@@ -269,7 +269,7 @@ async fn mobile(State(s): State<AppState>, uri: Uri, headers: HeaderMap) -> Resu
     let result = try_join_all(
         games
             .iter()
-            .map(|game| mobile_entry(&s, game, region, &locale)),
+            .map(|game| mobile_entry(&s, game, &region, &locale)),
     )
     .await?;
     Ok(ok(&Value::Array(result.into_iter().flatten().collect())))
@@ -343,7 +343,7 @@ async fn stats(State(s): State<AppState>, uri: Uri, headers: HeaderMap) -> Resul
     if let Some(hit) = cached(&s, &key).await? {
         return Ok(franchise::response(&hit));
     }
-    let (games, offers, prices) = history_inputs(&s, region, None).await?;
+    let (games, offers, prices) = history_inputs(&s, &region, None).await?;
     let first = &prices.first().ok_or(Error::Internal)?["price"];
     if prices.iter().any(|row| row["price"].is_null()) {
         return Err(Error::Internal);

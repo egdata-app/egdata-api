@@ -409,7 +409,7 @@ fn integer_regex() -> &'static Regex {
 pub fn canonical_country(raw: Option<&str>) -> Result<String, ProblemError> {
     let country = trim_js_whitespace(raw.unwrap_or("US")).to_uppercase();
     let is_two_upper = country.len() == 2 && country.bytes().all(|b| b.is_ascii_uppercase());
-    if !is_two_upper || !COUNTRIES.contains(&country.as_str()) {
+    if !is_two_upper || !crate::countries::active_regions().contains_country(&country) {
         let display = raw.unwrap_or("");
         return Err(bad_request(
             "INVALID_COUNTRY",
@@ -439,7 +439,7 @@ pub struct CountryAndRegion {
 
 fn resolve_country_region(
     country: String,
-    region: Option<&'static str>,
+    region: Option<String>,
 ) -> Result<CountryAndRegion, ProblemError> {
     let region = region.ok_or_else(|| {
         bad_request(
@@ -448,16 +448,13 @@ fn resolve_country_region(
             None,
         )
     })?;
-    Ok(CountryAndRegion {
-        country,
-        region: region.to_string(),
-    })
+    Ok(CountryAndRegion { country, region })
 }
 
 /// Validates a country parameter and resolves its Epic pricing region.
 pub fn country_and_region(raw: Option<&str>) -> Result<CountryAndRegion, ProblemError> {
     let country = canonical_country(raw)?;
-    let region = region_for_country(&country);
+    let region = crate::countries::active_region_for_country(&country);
     resolve_country_region(country, region)
 }
 

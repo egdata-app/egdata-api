@@ -14,7 +14,7 @@ use axum::{
 };
 use bson::{Bson, Document, Regex, doc, oid::ObjectId};
 use egdata_core::{
-    countries::REGIONS,
+    countries::active_country_to_region,
     error::CoreError,
     localization::parse_locale,
     ports::{MongoFindOptions, VectorizeOfferMatch},
@@ -839,11 +839,7 @@ async fn count(
     headers: HeaderMap,
 ) -> Result<Response> {
     let country = selected_country(&uri, &headers);
-    let region = REGIONS
-        .iter()
-        .find(|(_, info)| info.countries.contains(&country.as_str()))
-        .map(|(code, _)| *code)
-        .unwrap_or("US");
+    let region = active_country_to_region(Some(&country), "US");
 
     let cache_key = format!("search:count:{id}:{region}:v0.5");
     if let Some(hit) = cached(&s, &cache_key).await? {
@@ -858,7 +854,7 @@ async fn count(
         .ok_or_else(|| not_found("Query not found"))?;
     let saved_query: Value = serde_json::from_str(&raw)?;
 
-    let pipeline = build_count_pipeline(&saved_query, region);
+    let pipeline = build_count_pipeline(&saved_query, &region);
     let count_error = || {
         Error::Json(
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -894,12 +890,10 @@ async fn count(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{
-        common::Error as LegacyError, test_support::test_app_state, state::ApiConfig,
-    };
-    use egdata_api_test_support::capture_response;
+    use crate::{common::Error as LegacyError, state::ApiConfig, test_support::test_app_state};
     use async_trait::async_trait;
     use axum::{body::Body, http::Request};
+    use egdata_api_test_support::capture_response;
     use egdata_core::ports::{
         MongoFindOptions, MongoStorePort, OpenSearchPort, ResponseCachePort, VectorizePort,
     };
