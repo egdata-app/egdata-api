@@ -1,0 +1,17 @@
+---
+title: v1 getBlogArticle
+description: History for GET /v1/blog/{slug}
+---
+
+`GET /v1/blog/{slug}` — active. Recorded dates are not deployment dates.
+
+## 2026-12-06 — Add v1 blog article listing and detail endpoints with draft preview support
+
+Record: [v1-blog-articles-endpoints](https://github.com/egdata-app/egdata-api/blob/main/changes/records/v1-blog-articles-endpoints.json).
+
+- **v1 GET /v1/blog/&#123;slug&#125;** (getBlogArticle; added; compatible)
+  - Before: No /v1 endpoint existed to fetch a blog article by slug.
+  - After: GET /v1/blog/&#123;slug&#125; returns a published blog article including normalized HTML content under catalog:read, and accepts an optional preview query parameter validated against BLOG_PREVIEW_SECRET to return draft or published articles without caching (Cache-Control: private, no-store).
+  - Client action: None
+
+Verification: cd rust && cargo fmt --all -- --check; cd rust && cargo clippy --workspace --all-targets -- -D warnings; cd rust && cargo test --workspace; cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers; node rust/scripts/check-http-oracles.mjs; pnpm openapi:check; pnpm docs:check; pnpm release:check --base main; pnpm dashboard:test; pnpm build.

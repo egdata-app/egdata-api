@@ -75,7 +75,8 @@ Invoke-RestMethod 'http://127.0.0.1:4001/v1/offers?limit=1' -Headers $headers
 
 OpenSearch uses `OPENSEARCH_URL` and its configured credentials. Meilisearch,
 Vectorize, Epic, notifications and Job API use the existing adapter environment
-variables. Session verification uses `NEON_CONNECTION_URI` and opens a Postgres
+variables. Optional `BLOG_PREVIEW_SECRET` enables uncached draft preview on
+`GET /v1/blog/{slug}?preview=<secret>`. Session verification uses `NEON_CONNECTION_URI` and opens a Postgres
 connection on the first session lookup. For cookie signing, Better Auth and Rust
 use the first key in the comma-separated `BETTER_AUTH_SECRETS` list
 (`version:secret` entries). If the list is unset or empty, they use

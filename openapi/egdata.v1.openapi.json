@@ -97,6 +97,10 @@
       "description": "The Game Awards modules."
     },
     {
+      "name": "Blog",
+      "description": "Editorial blog articles and Epic Games Store updates."
+    },
+    {
       "name": "Native",
       "description": "Sitemaps and native image responses."
     }
@@ -19620,6 +19624,259 @@
         "x-egdata-quota-scope": "project",
         "x-egdata-paginated": true
       }
+    },
+    "/v1/blog": {
+      "get": {
+        "operationId": "listBlogArticles",
+        "summary": "List published blog articles",
+        "description": "Returns cursor-paginated summaries of published blog articles ordered newest-first (`publishedAt:desc,date:desc,_id:desc`). Full HTML `content` is omitted from list responses; fetch an individual article by slug for the full body.\n\nAccount closure rejects all account keys, including warm credential caches, with 401 INVALID_API_KEY before quota or cache access. Failure to verify credential/account status returns uncacheable 503 ACCOUNT_STATUS_UNAVAILABLE with Retry-After: 30. Initial email/terms onboarding gates the dashboard and existing/new console sessions: 403 EMAIL_VERIFICATION_REQUIRED until email is verified, then 403 AGREEMENT_REQUIRED until the current terms edition is accepted. Existing API keys keep working even after a dashboard visit. Privacy notices do not require acceptance.",
+        "tags": [
+          "Blog"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Page size. Defaults to 20; maximum 100.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "Opaque forward cursor returned as `meta.pagination.nextCursor`. Cursors expire after 24 hours and are bound to the operation, filters, ordering, country, locale, and page size.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "articleType",
+            "in": "query",
+            "required": false,
+            "description": "Optional editorial category filter.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "free-games",
+                "deals",
+                "news",
+                "rankings",
+                "backend-spotlight",
+                "roundup",
+                "monthly-stats"
+              ]
+            }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "required": false,
+            "description": "Filter articles containing this exact tag (max 100 characters).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "offerId",
+            "in": "query",
+            "required": false,
+            "description": "Filter articles referencing this Epic Games offer ID (max 128 characters).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`data` is an array of `BlogArticleSummary` objects without `content`; `meta.pagination` carries the forward cursor and total count, and `meta.filters` echoes active filters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BlogArticleSummary"
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "properties": {
+                        "pagination": {
+                          "$ref": "#/components/schemas/Pagination"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "405": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "415": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "502": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "504": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-egdata-visibility": "public",
+        "x-egdata-scope": "catalog:read",
+        "x-egdata-quota-scope": "project",
+        "x-egdata-paginated": true
+      }
+    },
+    "/v1/blog/{slug}": {
+      "get": {
+        "operationId": "getBlogArticle",
+        "summary": "Get a blog article by slug",
+        "description": "Returns a single published blog article including normalized HTML `content`. Passing a valid `preview` secret token bypasses all response caching (`Cache-Control: private, no-store`) and allows reading `draft` as well as `published` articles for pre-publication review; invalid tokens return `403 INVALID_PREVIEW_SECRET`.\n\nAccount closure rejects all account keys, including warm credential caches, with 401 INVALID_API_KEY before quota or cache access. Failure to verify credential/account status returns uncacheable 503 ACCOUNT_STATUS_UNAVAILABLE with Retry-After: 30. Initial email/terms onboarding gates the dashboard and existing/new console sessions: 403 EMAIL_VERIFICATION_REQUIRED until email is verified, then 403 AGREEMENT_REQUIRED until the current terms edition is accepted. Existing API keys keep working even after a dashboard visit. Privacy notices do not require acceptance.",
+        "tags": [
+          "Blog"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "description": "Unique URL slug of the blog article.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "preview",
+            "in": "query",
+            "required": false,
+            "description": "Optional preview secret token validated against `BLOG_PREVIEW_SECRET` to inspect `draft` articles without caching.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`data` is a full `BlogArticle` object including HTML `content`; `meta.preview` indicates whether draft preview mode was active.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/BlogArticle"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "properties": {}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "405": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "415": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "502": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "504": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-egdata-visibility": "public",
+        "x-egdata-scope": "catalog:read",
+        "x-egdata-quota-scope": "project"
+      }
     }
   },
   "components": {
@@ -19888,6 +20145,243 @@
           "name": {
             "type": "string",
             "nullable": true
+          }
+        }
+      },
+      "BlogArticleGame": {
+        "type": "object",
+        "required": [
+          "offerId",
+          "namespace",
+          "title"
+        ],
+        "properties": {
+          "offerId": {
+            "type": "string"
+          },
+          "namespace": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "BlogArticleSource": {
+        "type": "object",
+        "required": [
+          "label",
+          "url"
+        ],
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          }
+        }
+      },
+      "BlogArticleSummary": {
+        "type": "object",
+        "required": [
+          "_id",
+          "slug",
+          "title",
+          "summary",
+          "coverImage",
+          "articleType",
+          "tags",
+          "games",
+          "sources",
+          "readingTimeMinutes",
+          "status",
+          "date",
+          "version",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "_id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "coverImage": {
+            "type": "string",
+            "format": "uri"
+          },
+          "articleType": {
+            "type": "string",
+            "enum": [
+              "free-games",
+              "deals",
+              "news",
+              "rankings",
+              "backend-spotlight",
+              "roundup",
+              "monthly-stats"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "games": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BlogArticleGame"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BlogArticleSource"
+            }
+          },
+          "readingTimeMinutes": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "published",
+              "archived"
+            ]
+          },
+          "date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "version": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "BlogArticle": {
+        "type": "object",
+        "required": [
+          "_id",
+          "slug",
+          "title",
+          "summary",
+          "content",
+          "coverImage",
+          "articleType",
+          "tags",
+          "games",
+          "sources",
+          "readingTimeMinutes",
+          "status",
+          "date",
+          "version",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "_id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "coverImage": {
+            "type": "string",
+            "format": "uri"
+          },
+          "articleType": {
+            "type": "string",
+            "enum": [
+              "free-games",
+              "deals",
+              "news",
+              "rankings",
+              "backend-spotlight",
+              "roundup",
+              "monthly-stats"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "games": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BlogArticleGame"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BlogArticleSource"
+            }
+          },
+          "readingTimeMinutes": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "published",
+              "archived"
+            ]
+          },
+          "date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "version": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       }

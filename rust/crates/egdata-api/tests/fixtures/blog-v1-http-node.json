@@ -1,0 +1,1172 @@
+[
+  {
+    "name": "blog-list-published-ok",
+    "request": {
+      "method": "GET",
+      "path": "/v1/blog"
+    },
+    "input": {
+      "articles": [
+        {
+          "_id": "art-2",
+          "slug": "weekly-free-games-nov",
+          "title": "Weekly Free Games",
+          "summary": "Two free games this week.",
+          "content": "<p>Full HTML content for weekly free games.</p>",
+          "coverImage": "https://cdn1.epicgames.com/weekly-free-games.jpg",
+          "articleType": "free-games",
+          "tags": [
+            "freebies",
+            "pc"
+          ],
+          "games": [
+            {
+              "offerId": "offer-1",
+              "namespace": "ns-1",
+              "title": "Free Game One"
+            }
+          ],
+          "sources": [
+            {
+              "label": "Epic Games Store",
+              "url": "https://store.epicgames.com/"
+            }
+          ],
+          "readingTimeMinutes": 3,
+          "status": "published",
+          "date": {
+            "$date": "2026-11-20T00:00:00.000Z"
+          },
+          "publishedAt": {
+            "$date": "2026-11-20T16:00:00.000Z"
+          },
+          "sessionId": "internal-session-1",
+          "version": 1,
+          "createdAt": {
+            "$date": "2026-11-19T10:00:00.000Z"
+          },
+          "updatedAt": {
+            "$date": "2026-11-20T16:00:00.000Z"
+          }
+        },
+        {
+          "_id": "art-1",
+          "slug": "autumn-deals-2026",
+          "title": "Autumn Deals 2026",
+          "summary": "Top discounts this autumn.",
+          "content": "<p>Full HTML content for autumn deals.</p>",
+          "coverImage": "https://cdn1.epicgames.com/autumn-deals.jpg",
+          "articleType": "deals",
+          "tags": [
+            "sales",
+            "pc"
+          ],
+          "games": [
+            {
+              "offerId": "offer-2",
+              "namespace": "ns-2",
+              "title": "Deal Game Two"
+            }
+          ],
+          "sources": [
+            {
+              "label": "Epic Games Store",
+              "url": "https://store.epicgames.com/"
+            }
+          ],
+          "readingTimeMinutes": 5,
+          "status": "published",
+          "date": {
+            "$date": "2026-11-18T00:00:00.000Z"
+          },
+          "publishedAt": {
+            "$date": "2026-11-18T12:00:00.000Z"
+          },
+          "sessionId": "internal-session-2",
+          "version": 2,
+          "createdAt": {
+            "$date": "2026-11-17T09:00:00.000Z"
+          },
+          "updatedAt": {
+            "$date": "2026-11-18T12:00:00.000Z"
+          }
+        },
+        {
+          "_id": "art-draft",
+          "slug": "upcoming-december-roundup",
+          "title": "December Roundup Draft",
+          "summary": "Previewing December releases.",
+          "content": "<p>Draft HTML content under Discord review.</p>",
+          "coverImage": "https://cdn1.epicgames.com/december-roundup.jpg",
+          "articleType": "roundup",
+          "tags": [
+            "roundup"
+          ],
+          "games": [],
+          "sources": [],
+          "readingTimeMinutes": 4,
+          "status": "draft",
+          "date": {
+            "$date": "2026-12-01T00:00:00.000Z"
+          },
+          "sessionId": "discord-review-42",
+          "version": 1,
+          "createdAt": {
+            "$date": "2026-12-01T08:00:00.000Z"
+          },
+          "updatedAt": {
+            "$date": "2026-12-01T09:00:00.000Z"
+          }
+        }
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "private, no-cache",
+        "cdn-cache-control": "no-store",
+        "cloudflare-cdn-cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        "x-request-id": "req_node_oracle",
+        "etag": "\"7051ef00e29671965a003cef2e3bbd8066190ebb\""
+      },
+      "body": {
+        "data": [
+          {
+            "_id": "art-2",
+            "slug": "weekly-free-games-nov",
+            "title": "Weekly Free Games",
+            "summary": "Two free games this week.",
+            "coverImage": "https://cdn1.epicgames.com/weekly-free-games.jpg",
+            "articleType": "free-games",
+            "tags": [
+              "freebies",
+              "pc"
+            ],
+            "games": [
+              {
+                "offerId": "offer-1",
+                "namespace": "ns-1",
+                "title": "Free Game One"
+              }
+            ],
+            "sources": [
+              {
+                "label": "Epic Games Store",
+                "url": "https://store.epicgames.com/"
+              }
+            ],
+            "readingTimeMinutes": 3,
+            "status": "published",
+            "date": "2026-11-20T00:00:00.000Z",
+            "publishedAt": "2026-11-20T16:00:00.000Z",
+            "version": 1,
+            "createdAt": "2026-11-19T10:00:00.000Z",
+            "updatedAt": "2026-11-20T16:00:00.000Z"
+          },
+          {
+            "_id": "art-1",
+            "slug": "autumn-deals-2026",
+            "title": "Autumn Deals 2026",
+            "summary": "Top discounts this autumn.",
+            "coverImage": "https://cdn1.epicgames.com/autumn-deals.jpg",
+            "articleType": "deals",
+            "tags": [
+              "sales",
+              "pc"
+            ],
+            "games": [
+              {
+                "offerId": "offer-2",
+                "namespace": "ns-2",
+                "title": "Deal Game Two"
+              }
+            ],
+            "sources": [
+              {
+                "label": "Epic Games Store",
+                "url": "https://store.epicgames.com/"
+              }
+            ],
+            "readingTimeMinutes": 5,
+            "status": "published",
+            "date": "2026-11-18T00:00:00.000Z",
+            "publishedAt": "2026-11-18T12:00:00.000Z",
+            "version": 2,
+            "createdAt": "2026-11-17T09:00:00.000Z",
+            "updatedAt": "2026-11-18T12:00:00.000Z"
+          }
+        ],
+        "meta": {
+          "pagination": {
+            "limit": 20,
+            "hasMore": false,
+            "nextCursor": null,
+            "total": 2
+          },
+          "filters": {
+            "articleType": null,
+            "tag": null,
+            "offerId": null
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "blog-list-filtered-by-type-ok",
+    "request": {
+      "method": "GET",
+      "path": "/v1/blog?articleType=deals"
+    },
+    "input": {
+      "articles": [
+        {
+          "_id": "art-2",
+          "slug": "weekly-free-games-nov",
+          "title": "Weekly Free Games",
+          "summary": "Two free games this week.",
+          "content": "<p>Full HTML content for weekly free games.</p>",
+          "coverImage": "https://cdn1.epicgames.com/weekly-free-games.jpg",
+          "articleType": "free-games",
+          "tags": [
+            "freebies",
+            "pc"
+          ],
+          "games": [
+            {
+              "offerId": "offer-1",
+              "namespace": "ns-1",
+              "title": "Free Game One"
+            }
+          ],
+          "sources": [
+            {
+              "label": "Epic Games Store",
+              "url": "https://store.epicgames.com/"
+            }
+          ],
+          "readingTimeMinutes": 3,
+          "status": "published",
+          "date": {
+            "$date": "2026-11-20T00:00:00.000Z"
+          },
+          "publishedAt": {
+            "$date": "2026-11-20T16:00:00.000Z"
+          },
+          "sessionId": "internal-session-1",
+          "version": 1,
+          "createdAt": {
+            "$date": "2026-11-19T10:00:00.000Z"
+          },
+          "updatedAt": {
+            "$date": "2026-11-20T16:00:00.000Z"
+          }
+        },
+        {
+          "_id": "art-1",
+          "slug": "autumn-deals-2026",
+          "title": "Autumn Deals 2026",
+          "summary": "Top discounts this autumn.",
+          "content": "<p>Full HTML content for autumn deals.</p>",
+          "coverImage": "https://cdn1.epicgames.com/autumn-deals.jpg",
+          "articleType": "deals",
+          "tags": [
+            "sales",
+            "pc"
+          ],
+          "games": [
+            {
+              "offerId": "offer-2",
+              "namespace": "ns-2",
+              "title": "Deal Game Two"
+            }
+          ],
+          "sources": [
+            {
+              "label": "Epic Games Store",
+              "url": "https://store.epicgames.com/"
+            }
+          ],
+          "readingTimeMinutes": 5,
+          "status": "published",
+          "date": {
+            "$date": "2026-11-18T00:00:00.000Z"
+          },
+          "publishedAt": {
+            "$date": "2026-11-18T12:00:00.000Z"
+          },
+          "sessionId": "internal-session-2",
+          "version": 2,
+          "createdAt": {
+            "$date": "2026-11-17T09:00:00.000Z"
+          },
+          "updatedAt": {
+            "$date": "2026-11-18T12:00:00.000Z"
+          }
+        },
+        {
+          "_id": "art-draft",
+          "slug": "upcoming-december-roundup",
+          "title": "December Roundup Draft",
+          "summary": "Previewing December releases.",
+          "content": "<p>Draft HTML content under Discord review.</p>",
+          "coverImage": "https://cdn1.epicgames.com/december-roundup.jpg",
+          "articleType": "roundup",
+          "tags": [
+            "roundup"
+          ],
+          "games": [],
+          "sources": [],
+          "readingTimeMinutes": 4,
+          "status": "draft",
+          "date": {
+            "$date": "2026-12-01T00:00:00.000Z"
+          },
+          "sessionId": "discord-review-42",
+          "version": 1,
+          "createdAt": {
+            "$date": "2026-12-01T08:00:00.000Z"
+          },
+          "updatedAt": {
+            "$date": "2026-12-01T09:00:00.000Z"
+          }
+        }
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "private, no-cache",
+        "cdn-cache-control": "no-store",
+        "cloudflare-cdn-cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        "x-request-id": "req_node_oracle",
+        "etag": "\"d900223abd107cabab653171653d58823984fffa\""
+      },
+      "body": {
+        "data": [
+          {
+            "_id": "art-1",
+            "slug": "autumn-deals-2026",
+            "title": "Autumn Deals 2026",
+            "summary": "Top discounts this autumn.",
+            "coverImage": "https://cdn1.epicgames.com/autumn-deals.jpg",
+            "articleType": "deals",
+            "tags": [
+              "sales",
+              "pc"
+            ],
+            "games": [
+              {
+                "offerId": "offer-2",
+                "namespace": "ns-2",
+                "title": "Deal Game Two"
+              }
+            ],
+            "sources": [
+              {
+                "label": "Epic Games Store",
+                "url": "https://store.epicgames.com/"
+              }
+            ],
+            "readingTimeMinutes": 5,
+            "status": "published",
+            "date": "2026-11-18T00:00:00.000Z",
+            "publishedAt": "2026-11-18T12:00:00.000Z",
+            "version": 2,
+            "createdAt": "2026-11-17T09:00:00.000Z",
+            "updatedAt": "2026-11-18T12:00:00.000Z"
+          }
+        ],
+        "meta": {
+          "pagination": {
+            "limit": 20,
+            "hasMore": false,
+            "nextCursor": null,
+            "total": 1
+          },
+          "filters": {
+            "articleType": "deals",
+            "tag": null,
+            "offerId": null
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "blog-list-invalid-article-type",
+    "request": {
+      "method": "GET",
+      "path": "/v1/blog?articleType=invalid"
+    },
+    "input": {
+      "articles": [
+        {
+          "_id": "art-2",
+          "slug": "weekly-free-games-nov",
+          "title": "Weekly Free Games",
+          "summary": "Two free games this week.",
+          "content": "<p>Full HTML content for weekly free games.</p>",
+          "coverImage": "https://cdn1.epicgames.com/weekly-free-games.jpg",
+          "articleType": "free-games",
+          "tags": [
+            "freebies",
+            "pc"
+          ],
+          "games": [
+            {
+              "offerId": "offer-1",
+              "namespace": "ns-1",
+              "title": "Free Game One"
+            }
+          ],
+          "sources": [
+            {
+              "label": "Epic Games Store",
+              "url": "https://store.epicgames.com/"
+            }
+          ],
+          "readingTimeMinutes": 3,
+          "status": "published",
+          "date": {
+            "$date": "2026-11-20T00:00:00.000Z"
+          },
+          "publishedAt": {
+            "$date": "2026-11-20T16:00:00.000Z"
+          },
+          "sessionId": "internal-session-1",
+          "version": 1,
+          "createdAt": {
+            "$date": "2026-11-19T10:00:00.000Z"
+          },
+          "updatedAt": {
+            "$date": "2026-11-20T16:00:00.000Z"
+          }
+        },
+        {
+          "_id": "art-1",
+          "slug": "autumn-deals-2026",
+          "title": "Autumn Deals 2026",
+          "summary": "Top discounts this autumn.",
+          "content": "<p>Full HTML content for autumn deals.</p>",
+          "coverImage": "https://cdn1.epicgames.com/autumn-deals.jpg",
+          "articleType": "deals",
+          "tags": [
+            "sales",
+            "pc"
+          ],
+          "games": [
+            {
+              "offerId": "offer-2",
+              "namespace": "ns-2",
+              "title": "Deal Game Two"
+            }
+          ],
+          "sources": [
+            {
+              "label": "Epic Games Store",
+              "url": "https://store.epicgames.com/"
+            }
+          ],
+          "readingTimeMinutes": 5,
+          "status": "published",
+          "date": {
+            "$date": "2026-11-18T00:00:00.000Z"
+          },
+          "publishedAt": {
+            "$date": "2026-11-18T12:00:00.000Z"
+          },
+          "sessionId": "internal-session-2",
+          "version": 2,
+          "createdAt": {
+            "$date": "2026-11-17T09:00:00.000Z"
+          },
+          "updatedAt": {
+            "$date": "2026-11-18T12:00:00.000Z"
+          }
+        },
+        {
+          "_id": "art-draft",
+          "slug": "upcoming-december-roundup",
+          "title": "December Roundup Draft",
+          "summary": "Previewing December releases.",
+          "content": "<p>Draft HTML content under Discord review.</p>",
+          "coverImage": "https://cdn1.epicgames.com/december-roundup.jpg",
+          "articleType": "roundup",
+          "tags": [
+            "roundup"
+          ],
+          "games": [],
+          "sources": [],
+          "readingTimeMinutes": 4,
+          "status": "draft",
+          "date": {
+            "$date": "2026-12-01T00:00:00.000Z"
+          },
+          "sessionId": "discord-review-42",
+          "version": 1,
+          "createdAt": {
+            "$date": "2026-12-01T08:00:00.000Z"
+          },
+          "updatedAt": {
+            "$date": "2026-12-01T09:00:00.000Z"
+          }
+        }
+      ]
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "content-type": "application/problem+json",
+        "cache-control": "private, no-store",
+        "cdn-cache-control": "no-store",
+        "cloudflare-cdn-cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        "x-request-id": "req_node_oracle",
+        "etag": "\"5280820b96039a0b7194ccfef65ecad5146abf78\""
+      },
+      "body": {
+        "type": "https://api.egdata.app/problems/invalid-query",
+        "title": "Bad Request",
+        "status": 400,
+        "detail": "One or more query parameters are invalid or not supported.",
+        "instance": "/v1/blog",
+        "code": "INVALID_QUERY",
+        "requestId": "req_node_oracle",
+        "errors": [
+          {
+            "parameter": "articleType",
+            "pointer": "/articleType",
+            "code": "INVALID_VALUE",
+            "message": "Invalid option: expected one of \"free-games\"|\"deals\"|\"news\"|\"rankings\"|\"backend-spotlight\"|\"roundup\"|\"monthly-stats\""
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "blog-detail-published-ok",
+    "request": {
+      "method": "GET",
+      "path": "/v1/blog/weekly-free-games-nov"
+    },
+    "input": {
+      "articles": [
+        {
+          "_id": "art-2",
+          "slug": "weekly-free-games-nov",
+          "title": "Weekly Free Games",
+          "summary": "Two free games this week.",
+          "content": "<p>Full HTML content for weekly free games.</p>",
+          "coverImage": "https://cdn1.epicgames.com/weekly-free-games.jpg",
+          "articleType": "free-games",
+          "tags": [
+            "freebies",
+            "pc"
+          ],
+          "games": [
+            {
+              "offerId": "offer-1",
+              "namespace": "ns-1",
+              "title": "Free Game One"
+            }
+          ],
+          "sources": [
+            {
+              "label": "Epic Games Store",
+              "url": "https://store.epicgames.com/"
+            }
+          ],
+          "readingTimeMinutes": 3,
+          "status": "published",
+          "date": {
+            "$date": "2026-11-20T00:00:00.000Z"
+          },
+          "publishedAt": {
+            "$date": "2026-11-20T16:00:00.000Z"
+          },
+          "sessionId": "internal-session-1",
+          "version": 1,
+          "createdAt": {
+            "$date": "2026-11-19T10:00:00.000Z"
+          },
+          "updatedAt": {
+            "$date": "2026-11-20T16:00:00.000Z"
+          }
+        },
+        {
+          "_id": "art-1",
+          "slug": "autumn-deals-2026",
+          "title": "Autumn Deals 2026",
+          "summary": "Top discounts this autumn.",
+          "content": "<p>Full HTML content for autumn deals.</p>",
+          "coverImage": "https://cdn1.epicgames.com/autumn-deals.jpg",
+          "articleType": "deals",
+          "tags": [
+            "sales",
+            "pc"
+          ],
+          "games": [
+            {
+              "offerId": "offer-2",
+              "namespace": "ns-2",
+              "title": "Deal Game Two"
+            }
+          ],
+          "sources": [
+            {
+              "label": "Epic Games Store",
+              "url": "https://store.epicgames.com/"
+            }
+          ],
+          "readingTimeMinutes": 5,
+          "status": "published",
+          "date": {
+            "$date": "2026-11-18T00:00:00.000Z"
+          },
+          "publishedAt": {
+            "$date": "2026-11-18T12:00:00.000Z"
+          },
+          "sessionId": "internal-session-2",
+          "version": 2,
+          "createdAt": {
+            "$date": "2026-11-17T09:00:00.000Z"
+          },
+          "updatedAt": {
+            "$date": "2026-11-18T12:00:00.000Z"
+          }
+        },
+        {
+          "_id": "art-draft",
+          "slug": "upcoming-december-roundup",
+          "title": "December Roundup Draft",
+          "summary": "Previewing December releases.",
+          "content": "<p>Draft HTML content under Discord review.</p>",
+          "coverImage": "https://cdn1.epicgames.com/december-roundup.jpg",
+          "articleType": "roundup",
+          "tags": [
+            "roundup"
+          ],
+          "games": [],
+          "sources": [],
+          "readingTimeMinutes": 4,
+          "status": "draft",
+          "date": {
+            "$date": "2026-12-01T00:00:00.000Z"
+          },
+          "sessionId": "discord-review-42",
+          "version": 1,
+          "createdAt": {
+            "$date": "2026-12-01T08:00:00.000Z"
+          },
+          "updatedAt": {
+            "$date": "2026-12-01T09:00:00.000Z"
+          }
+        }
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "private, no-cache",
+        "cdn-cache-control": "no-store",
+        "cloudflare-cdn-cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        "x-request-id": "req_node_oracle",
+        "etag": "\"240a3e9ffd96276685cfce50bbbcbaf076b04adc\""
+      },
+      "body": {
+        "data": {
+          "_id": "art-2",
+          "slug": "weekly-free-games-nov",
+          "title": "Weekly Free Games",
+          "summary": "Two free games this week.",
+          "content": "<p>Full HTML content for weekly free games.</p>",
+          "coverImage": "https://cdn1.epicgames.com/weekly-free-games.jpg",
+          "articleType": "free-games",
+          "tags": [
+            "freebies",
+            "pc"
+          ],
+          "games": [
+            {
+              "offerId": "offer-1",
+              "namespace": "ns-1",
+              "title": "Free Game One"
+            }
+          ],
+          "sources": [
+            {
+              "label": "Epic Games Store",
+              "url": "https://store.epicgames.com/"
+            }
+          ],
+          "readingTimeMinutes": 3,
+          "status": "published",
+          "date": "2026-11-20T00:00:00.000Z",
+          "publishedAt": "2026-11-20T16:00:00.000Z",
+          "version": 1,
+          "createdAt": "2026-11-19T10:00:00.000Z",
+          "updatedAt": "2026-11-20T16:00:00.000Z"
+        },
+        "meta": {
+          "preview": false
+        }
+      }
+    }
+  },
+  {
+    "name": "blog-detail-draft-hidden-without-preview",
+    "request": {
+      "method": "GET",
+      "path": "/v1/blog/upcoming-december-roundup"
+    },
+    "input": {
+      "articles": [
+        {
+          "_id": "art-2",
+          "slug": "weekly-free-games-nov",
+          "title": "Weekly Free Games",
+          "summary": "Two free games this week.",
+          "content": "<p>Full HTML content for weekly free games.</p>",
+          "coverImage": "https://cdn1.epicgames.com/weekly-free-games.jpg",
+          "articleType": "free-games",
+          "tags": [
+            "freebies",
+            "pc"
+          ],
+          "games": [
+            {
+              "offerId": "offer-1",
+              "namespace": "ns-1",
+              "title": "Free Game One"
+            }
+          ],
+          "sources": [
+            {
+              "label": "Epic Games Store",
+              "url": "https://store.epicgames.com/"
+            }
+          ],
+          "readingTimeMinutes": 3,
+          "status": "published",
+          "date": {
+            "$date": "2026-11-20T00:00:00.000Z"
+          },
+          "publishedAt": {
+            "$date": "2026-11-20T16:00:00.000Z"
+          },
+          "sessionId": "internal-session-1",
+          "version": 1,
+          "createdAt": {
+            "$date": "2026-11-19T10:00:00.000Z"
+          },
+          "updatedAt": {
+            "$date": "2026-11-20T16:00:00.000Z"
+          }
+        },
+        {
+          "_id": "art-1",
+          "slug": "autumn-deals-2026",
+          "title": "Autumn Deals 2026",
+          "summary": "Top discounts this autumn.",
+          "content": "<p>Full HTML content for autumn deals.</p>",
+          "coverImage": "https://cdn1.epicgames.com/autumn-deals.jpg",
+          "articleType": "deals",
+          "tags": [
+            "sales",
+            "pc"
+          ],
+          "games": [
+            {
+              "offerId": "offer-2",
+              "namespace": "ns-2",
+              "title": "Deal Game Two"
+            }
+          ],
+          "sources": [
+            {
+              "label": "Epic Games Store",
+              "url": "https://store.epicgames.com/"
+            }
+          ],
+          "readingTimeMinutes": 5,
+          "status": "published",
+          "date": {
+            "$date": "2026-11-18T00:00:00.000Z"
+          },
+          "publishedAt": {
+            "$date": "2026-11-18T12:00:00.000Z"
+          },
+          "sessionId": "internal-session-2",
+          "version": 2,
+          "createdAt": {
+            "$date": "2026-11-17T09:00:00.000Z"
+          },
+          "updatedAt": {
+            "$date": "2026-11-18T12:00:00.000Z"
+          }
+        },
+        {
+          "_id": "art-draft",
+          "slug": "upcoming-december-roundup",
+          "title": "December Roundup Draft",
+          "summary": "Previewing December releases.",
+          "content": "<p>Draft HTML content under Discord review.</p>",
+          "coverImage": "https://cdn1.epicgames.com/december-roundup.jpg",
+          "articleType": "roundup",
+          "tags": [
+            "roundup"
+          ],
+          "games": [],
+          "sources": [],
+          "readingTimeMinutes": 4,
+          "status": "draft",
+          "date": {
+            "$date": "2026-12-01T00:00:00.000Z"
+          },
+          "sessionId": "discord-review-42",
+          "version": 1,
+          "createdAt": {
+            "$date": "2026-12-01T08:00:00.000Z"
+          },
+          "updatedAt": {
+            "$date": "2026-12-01T09:00:00.000Z"
+          }
+        }
+      ],
+      "previewSecret": "oracle-preview-secret"
+    },
+    "response": {
+      "status": 404,
+      "headers": {
+        "content-type": "application/problem+json",
+        "cache-control": "private, no-store",
+        "cdn-cache-control": "no-store",
+        "cloudflare-cdn-cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        "x-request-id": "req_node_oracle",
+        "etag": "\"bafe35be75204458fd54f548f8953dc9b9c2e859\""
+      },
+      "body": {
+        "type": "https://api.egdata.app/problems/blog-article-not-found",
+        "title": "Not Found",
+        "status": 404,
+        "detail": "No published blog article exists with this slug.",
+        "instance": "/v1/blog/upcoming-december-roundup",
+        "code": "BLOG_ARTICLE_NOT_FOUND",
+        "requestId": "req_node_oracle"
+      }
+    }
+  },
+  {
+    "name": "blog-detail-draft-preview-ok",
+    "request": {
+      "method": "GET",
+      "path": "/v1/blog/upcoming-december-roundup?preview=oracle-preview-secret"
+    },
+    "input": {
+      "articles": [
+        {
+          "_id": "art-2",
+          "slug": "weekly-free-games-nov",
+          "title": "Weekly Free Games",
+          "summary": "Two free games this week.",
+          "content": "<p>Full HTML content for weekly free games.</p>",
+          "coverImage": "https://cdn1.epicgames.com/weekly-free-games.jpg",
+          "articleType": "free-games",
+          "tags": [
+            "freebies",
+            "pc"
+          ],
+          "games": [
+            {
+              "offerId": "offer-1",
+              "namespace": "ns-1",
+              "title": "Free Game One"
+            }
+          ],
+          "sources": [
+            {
+              "label": "Epic Games Store",
+              "url": "https://store.epicgames.com/"
+            }
+          ],
+          "readingTimeMinutes": 3,
+          "status": "published",
+          "date": {
+            "$date": "2026-11-20T00:00:00.000Z"
+          },
+          "publishedAt": {
+            "$date": "2026-11-20T16:00:00.000Z"
+          },
+          "sessionId": "internal-session-1",
+          "version": 1,
+          "createdAt": {
+            "$date": "2026-11-19T10:00:00.000Z"
+          },
+          "updatedAt": {
+            "$date": "2026-11-20T16:00:00.000Z"
+          }
+        },
+        {
+          "_id": "art-1",
+          "slug": "autumn-deals-2026",
+          "title": "Autumn Deals 2026",
+          "summary": "Top discounts this autumn.",
+          "content": "<p>Full HTML content for autumn deals.</p>",
+          "coverImage": "https://cdn1.epicgames.com/autumn-deals.jpg",
+          "articleType": "deals",
+          "tags": [
+            "sales",
+            "pc"
+          ],
+          "games": [
+            {
+              "offerId": "offer-2",
+              "namespace": "ns-2",
+              "title": "Deal Game Two"
+            }
+          ],
+          "sources": [
+            {
+              "label": "Epic Games Store",
+              "url": "https://store.epicgames.com/"
+            }
+          ],
+          "readingTimeMinutes": 5,
+          "status": "published",
+          "date": {
+            "$date": "2026-11-18T00:00:00.000Z"
+          },
+          "publishedAt": {
+            "$date": "2026-11-18T12:00:00.000Z"
+          },
+          "sessionId": "internal-session-2",
+          "version": 2,
+          "createdAt": {
+            "$date": "2026-11-17T09:00:00.000Z"
+          },
+          "updatedAt": {
+            "$date": "2026-11-18T12:00:00.000Z"
+          }
+        },
+        {
+          "_id": "art-draft",
+          "slug": "upcoming-december-roundup",
+          "title": "December Roundup Draft",
+          "summary": "Previewing December releases.",
+          "content": "<p>Draft HTML content under Discord review.</p>",
+          "coverImage": "https://cdn1.epicgames.com/december-roundup.jpg",
+          "articleType": "roundup",
+          "tags": [
+            "roundup"
+          ],
+          "games": [],
+          "sources": [],
+          "readingTimeMinutes": 4,
+          "status": "draft",
+          "date": {
+            "$date": "2026-12-01T00:00:00.000Z"
+          },
+          "sessionId": "discord-review-42",
+          "version": 1,
+          "createdAt": {
+            "$date": "2026-12-01T08:00:00.000Z"
+          },
+          "updatedAt": {
+            "$date": "2026-12-01T09:00:00.000Z"
+          }
+        }
+      ],
+      "previewSecret": "oracle-preview-secret"
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "private, no-store",
+        "cdn-cache-control": "no-store",
+        "cloudflare-cdn-cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        "x-request-id": "req_node_oracle",
+        "etag": "\"d4b0c8578ea3ed7b89e9669e0a18a1176d954b11\""
+      },
+      "body": {
+        "data": {
+          "_id": "art-draft",
+          "slug": "upcoming-december-roundup",
+          "title": "December Roundup Draft",
+          "summary": "Previewing December releases.",
+          "content": "<p>Draft HTML content under Discord review.</p>",
+          "coverImage": "https://cdn1.epicgames.com/december-roundup.jpg",
+          "articleType": "roundup",
+          "tags": [
+            "roundup"
+          ],
+          "games": [],
+          "sources": [],
+          "readingTimeMinutes": 4,
+          "status": "draft",
+          "date": "2026-12-01T00:00:00.000Z",
+          "publishedAt": null,
+          "version": 1,
+          "createdAt": "2026-12-01T08:00:00.000Z",
+          "updatedAt": "2026-12-01T09:00:00.000Z"
+        },
+        "meta": {
+          "preview": true
+        }
+      }
+    }
+  },
+  {
+    "name": "blog-detail-draft-preview-invalid-secret",
+    "request": {
+      "method": "GET",
+      "path": "/v1/blog/upcoming-december-roundup?preview=wrong"
+    },
+    "input": {
+      "articles": [
+        {
+          "_id": "art-2",
+          "slug": "weekly-free-games-nov",
+          "title": "Weekly Free Games",
+          "summary": "Two free games this week.",
+          "content": "<p>Full HTML content for weekly free games.</p>",
+          "coverImage": "https://cdn1.epicgames.com/weekly-free-games.jpg",
+          "articleType": "free-games",
+          "tags": [
+            "freebies",
+            "pc"
+          ],
+          "games": [
+            {
+              "offerId": "offer-1",
+              "namespace": "ns-1",
+              "title": "Free Game One"
+            }
+          ],
+          "sources": [
+            {
+              "label": "Epic Games Store",
+              "url": "https://store.epicgames.com/"
+            }
+          ],
+          "readingTimeMinutes": 3,
+          "status": "published",
+          "date": {
+            "$date": "2026-11-20T00:00:00.000Z"
+          },
+          "publishedAt": {
+            "$date": "2026-11-20T16:00:00.000Z"
+          },
+          "sessionId": "internal-session-1",
+          "version": 1,
+          "createdAt": {
+            "$date": "2026-11-19T10:00:00.000Z"
+          },
+          "updatedAt": {
+            "$date": "2026-11-20T16:00:00.000Z"
+          }
+        },
+        {
+          "_id": "art-1",
+          "slug": "autumn-deals-2026",
+          "title": "Autumn Deals 2026",
+          "summary": "Top discounts this autumn.",
+          "content": "<p>Full HTML content for autumn deals.</p>",
+          "coverImage": "https://cdn1.epicgames.com/autumn-deals.jpg",
+          "articleType": "deals",
+          "tags": [
+            "sales",
+            "pc"
+          ],
+          "games": [
+            {
+              "offerId": "offer-2",
+              "namespace": "ns-2",
+              "title": "Deal Game Two"
+            }
+          ],
+          "sources": [
+            {
+              "label": "Epic Games Store",
+              "url": "https://store.epicgames.com/"
+            }
+          ],
+          "readingTimeMinutes": 5,
+          "status": "published",
+          "date": {
+            "$date": "2026-11-18T00:00:00.000Z"
+          },
+          "publishedAt": {
+            "$date": "2026-11-18T12:00:00.000Z"
+          },
+          "sessionId": "internal-session-2",
+          "version": 2,
+          "createdAt": {
+            "$date": "2026-11-17T09:00:00.000Z"
+          },
+          "updatedAt": {
+            "$date": "2026-11-18T12:00:00.000Z"
+          }
+        },
+        {
+          "_id": "art-draft",
+          "slug": "upcoming-december-roundup",
+          "title": "December Roundup Draft",
+          "summary": "Previewing December releases.",
+          "content": "<p>Draft HTML content under Discord review.</p>",
+          "coverImage": "https://cdn1.epicgames.com/december-roundup.jpg",
+          "articleType": "roundup",
+          "tags": [
+            "roundup"
+          ],
+          "games": [],
+          "sources": [],
+          "readingTimeMinutes": 4,
+          "status": "draft",
+          "date": {
+            "$date": "2026-12-01T00:00:00.000Z"
+          },
+          "sessionId": "discord-review-42",
+          "version": 1,
+          "createdAt": {
+            "$date": "2026-12-01T08:00:00.000Z"
+          },
+          "updatedAt": {
+            "$date": "2026-12-01T09:00:00.000Z"
+          }
+        }
+      ],
+      "previewSecret": "oracle-preview-secret"
+    },
+    "response": {
+      "status": 403,
+      "headers": {
+        "content-type": "application/problem+json",
+        "cache-control": "private, no-store",
+        "cdn-cache-control": "no-store",
+        "cloudflare-cdn-cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        "x-request-id": "req_node_oracle",
+        "etag": "\"243d00bb1fcf906b74f7373c29d6570a9d46b220\""
+      },
+      "body": {
+        "type": "https://api.egdata.app/problems/invalid-preview-secret",
+        "title": "Forbidden",
+        "status": 403,
+        "detail": "The provided blog preview token is invalid.",
+        "instance": "/v1/blog/upcoming-december-roundup",
+        "code": "INVALID_PREVIEW_SECRET",
+        "requestId": "req_node_oracle"
+      }
+    }
+  }
+]

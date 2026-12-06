@@ -1366,5 +1366,21 @@ export const generatedV1Routes: GeneratedV1Route[] = [
       "GET"
     ],
     "scope": "items:read"
+  },
+  {
+    "operationId": "listBlogArticles",
+    "path": "/v1/blog",
+    "methods": [
+      "GET"
+    ],
+    "scope": "catalog:read"
+  },
+  {
+    "operationId": "getBlogArticle",
+    "path": "/v1/blog/{slug}",
+    "methods": [
+      "GET"
+    ],
+    "scope": "catalog:read"
   }
 ] as GeneratedV1Route[];

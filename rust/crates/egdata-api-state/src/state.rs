@@ -68,6 +68,7 @@ pub struct ApiConfig {
     pub v1_worker_auth_required: bool,
     pub v1_public_base_url: String,
     pub v1_cursor_secret: Option<String>,
+    pub blog_preview_secret: Option<String>,
     pub jwt_secret: String,
     pub cookie_secret: String,
     pub anti_abuse_mode: AntiAbuseMode,
@@ -118,6 +119,7 @@ impl Default for ApiConfig {
             v1_worker_auth_required: false,
             v1_public_base_url: DEFAULT_V1_PUBLIC_BASE_URL.into(),
             v1_cursor_secret: Some("egdata-v1-local-cursor-secret-do-not-use-in-production".into()),
+            blog_preview_secret: None,
             jwt_secret: "test-jwt-secret".to_string(),
             cookie_secret: "your-32-char-secret-key".to_string(),
             anti_abuse_mode: AntiAbuseMode::Off,
@@ -232,6 +234,7 @@ impl ApiConfig {
                 .trim_end_matches('/')
                 .to_owned(),
             v1_cursor_secret,
+            blog_preview_secret: get("BLOG_PREVIEW_SECRET"),
             jwt_secret: get("JWT_SECRET").unwrap_or_default(),
             cookie_secret: get("COOKIE_SECRET")
                 .unwrap_or_else(|| "your-32-char-secret-key".to_string()),
@@ -374,12 +377,20 @@ mod tests {
         env.insert("ANTI_ABUSE_SECRET".into(), "test-key".repeat(4));
         env.insert("RATE_LIMIT_GENERAL_PER_MINUTE".into(), "999".into());
         env.insert("GRAPHQL_INTROSPECTION".into(), "true".into());
+        env.insert(
+            "BLOG_PREVIEW_SECRET".into(),
+            " preview-secret-token ".into(),
+        );
         let cfg = ApiConfig::from_env_map(&env).unwrap();
         assert_eq!(cfg.port, 4005);
         assert!(cfg.v1_worker_auth_required);
         assert!(cfg.rate_limit_enabled);
         assert_eq!(cfg.rate_limits.general_per_minute, 999);
         assert!(cfg.graphql_introspection);
+        assert_eq!(
+            cfg.blog_preview_secret.as_deref(),
+            Some("preview-secret-token")
+        );
 
         env.insert("NODE_ENV".into(), "development".into());
         env.insert("V1_WORKER_AUTH_REQUIRED".into(), "false".into());

@@ -1255,6 +1255,54 @@ pub const V1_INDEX_PLAN: &[V1IndexPlanEntry] = &[
         ],
         name: "v1_offer_requirements_rec_gpu_hw",
     },
+    V1IndexPlanEntry {
+        collection: "blog-articles",
+        keys: &[("slug", 1), ("status", 1)],
+        name: "v1_blog_slug_status",
+    },
+    V1IndexPlanEntry {
+        collection: "blog-articles",
+        keys: &[
+            ("status", 1),
+            ("publishedAt", -1),
+            ("date", -1),
+            ("_id", -1),
+        ],
+        name: "v1_blog_status_published",
+    },
+    V1IndexPlanEntry {
+        collection: "blog-articles",
+        keys: &[
+            ("status", 1),
+            ("articleType", 1),
+            ("publishedAt", -1),
+            ("date", -1),
+            ("_id", -1),
+        ],
+        name: "v1_blog_status_type_published",
+    },
+    V1IndexPlanEntry {
+        collection: "blog-articles",
+        keys: &[
+            ("status", 1),
+            ("tags", 1),
+            ("publishedAt", -1),
+            ("date", -1),
+            ("_id", -1),
+        ],
+        name: "v1_blog_status_tags_published",
+    },
+    V1IndexPlanEntry {
+        collection: "blog-articles",
+        keys: &[
+            ("status", 1),
+            ("games.offerId", 1),
+            ("publishedAt", -1),
+            ("date", -1),
+            ("_id", -1),
+        ],
+        name: "v1_blog_status_game_published",
+    },
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

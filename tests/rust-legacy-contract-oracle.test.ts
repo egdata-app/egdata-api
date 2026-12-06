@@ -13,6 +13,17 @@ const RUST_ONLY_V1_PATHS = [
   "/v1/hardware/{id}",
   "/v1/hardware/{id}/offers",
   "/v1/hardware/{id}/items",
+  "/v1/blog",
+  "/v1/blog/{slug}",
+];
+
+const RUST_ONLY_V1_TAGS = ["Blog"];
+
+const RUST_ONLY_V1_SCHEMAS = [
+  "BlogArticleGame",
+  "BlogArticleSource",
+  "BlogArticleSummary",
+  "BlogArticle",
 ];
 
 describe("the public Rust-generated documents preserve the Node origin contracts", () => {
@@ -23,10 +34,22 @@ describe("the public Rust-generated documents preserve the Node origin contracts
     it(filename, () => {
       const published = readFileSync(new URL("../openapi/" + filename, import.meta.url), "utf8");
       if (filename === "egdata.v1.openapi.json") {
-        const doc = JSON.parse(published) as { paths: Record<string, unknown> };
+        const doc = JSON.parse(published) as {
+          paths: Record<string, unknown>;
+          tags: Array<{ name: string }>;
+          components: { schemas: Record<string, unknown> };
+        };
         for (const path of RUST_ONLY_V1_PATHS) {
           expect(doc.paths).toHaveProperty(path);
           delete doc.paths[path];
+        }
+        for (const tagName of RUST_ONLY_V1_TAGS) {
+          expect(doc.tags.some((t) => t.name === tagName)).toBe(true);
+        }
+        doc.tags = doc.tags.filter((t) => !RUST_ONLY_V1_TAGS.includes(t.name));
+        for (const schemaName of RUST_ONLY_V1_SCHEMAS) {
+          expect(doc.components.schemas).toHaveProperty(schemaName);
+          delete doc.components.schemas[schemaName];
         }
         expect(JSON.stringify(doc, null, 2)).toBe(JSON.stringify(build(), null, 2));
         return;

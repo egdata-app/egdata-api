@@ -1727,10 +1727,32 @@ mod tests {
                     "/v1/hardware/{id}",
                     "/v1/hardware/{id}/offers",
                     "/v1/hardware/{id}/items",
+                    "/v1/blog",
+                    "/v1/blog/{slug}",
                 ] {
                     assert!(
                         paths.shift_remove(rust_only_path).is_some(),
                         "expected Rust OpenAPI document to include {rust_only_path}"
+                    );
+                }
+                let tags = node_body["tags"].as_array_mut().unwrap();
+                let before_tags = tags.len();
+                tags.retain(|tag| tag["name"] != "Blog");
+                assert_eq!(
+                    tags.len() + 1,
+                    before_tags,
+                    "expected Rust OpenAPI document to include Blog tag"
+                );
+                let schemas = node_body["components"]["schemas"].as_object_mut().unwrap();
+                for rust_only_schema in [
+                    "BlogArticleGame",
+                    "BlogArticleSource",
+                    "BlogArticleSummary",
+                    "BlogArticle",
+                ] {
+                    assert!(
+                        schemas.shift_remove(rust_only_schema).is_some(),
+                        "expected Rust OpenAPI document to include {rust_only_schema}"
                     );
                 }
                 let node_json = node_body.to_string();
