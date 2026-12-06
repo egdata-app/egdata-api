@@ -1,0 +1,44 @@
+---
+title: Blog articles
+description: List published blog articles and fetch full article HTML with optional draft preview.
+---
+
+Use `GET /v1/blog` to list published editorial articles and `GET /v1/blog/{slug}` to fetch a full article by its unique URL slug. Both operations require standard `/v1` API key authentication with the `catalog:read` scope.
+
+## List published articles
+
+`GET /v1/blog` returns cursor-paginated `BlogArticleSummary` objects ordered newest-first (`publishedAt:desc,date:desc,_id:desc`). The heavy HTML `content` field is omitted from list responses.
+
+```js
+const response = await fetch(
+  "https://devs.egdata.app/proxy/v1/blog?articleType=free-games&limit=10",
+  {
+    headers: {
+      "X-API-Key": process.env.EGDATA_API_KEY,
+    },
+  },
+);
+const { data, meta } = await response.json();
+```
+
+Supported query parameters:
+
+- `limit`: page size (`1`–`100`, default `20`).
+- `cursor`: opaque forward cursor from `meta.pagination.nextCursor`.
+- `articleType`: optional category filter (`free-games`, `deals`, `news`, `rankings`, `backend-spotlight`, `roundup`, `monthly-stats`).
+- `tag`: optional exact tag filter (max `100` characters).
+- `offerId`: optional Epic Games offer ID filter matching `games[].offerId` (max `128` characters).
+
+## Fetch a single article
+
+`GET /v1/blog/{slug}` returns a published `BlogArticle` including normalized HTML `content`, `games`, `sources`, `tags`, `readingTimeMinutes`, and timestamps (`date`, `publishedAt`, `createdAt`, `updatedAt`).
+
+If no published article matches the slug, the API returns `404 BLOG_ARTICLE_NOT_FOUND`.
+
+## Draft preview
+
+Editorial review workflows can pass `?preview=<secret>` to `GET /v1/blog/{slug}` to inspect `draft` (or `published`) articles before publication. The token is validated in constant time against `BLOG_PREVIEW_SECRET`.
+
+- Valid preview requests bypass origin Redis caching and return `Cache-Control: private, no-store` with `meta.preview: true` so neither the Worker edge cache nor browsers store unpublished drafts.
+- Invalid or unconfigured preview secrets return `403 INVALID_PREVIEW_SECRET` with `Cache-Control: private, no-store`.
+- Archived articles (`status: "archived"`) remain hidden (`404 BLOG_ARTICLE_NOT_FOUND`) even in preview mode.

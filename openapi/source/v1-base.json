@@ -97,6 +97,10 @@
       "description": "The Game Awards modules."
     },
     {
+      "name": "Blog",
+      "description": "Editorial blog articles and Epic Games Store updates."
+    },
+    {
       "name": "Native",
       "description": "Sitemaps and native image responses."
     }
@@ -368,6 +372,243 @@
           "name": {
             "type": "string",
             "nullable": true
+          }
+        }
+      },
+      "BlogArticleGame": {
+        "type": "object",
+        "required": [
+          "offerId",
+          "namespace",
+          "title"
+        ],
+        "properties": {
+          "offerId": {
+            "type": "string"
+          },
+          "namespace": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "BlogArticleSource": {
+        "type": "object",
+        "required": [
+          "label",
+          "url"
+        ],
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          }
+        }
+      },
+      "BlogArticleSummary": {
+        "type": "object",
+        "required": [
+          "_id",
+          "slug",
+          "title",
+          "summary",
+          "coverImage",
+          "articleType",
+          "tags",
+          "games",
+          "sources",
+          "readingTimeMinutes",
+          "status",
+          "date",
+          "version",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "_id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "coverImage": {
+            "type": "string",
+            "format": "uri"
+          },
+          "articleType": {
+            "type": "string",
+            "enum": [
+              "free-games",
+              "deals",
+              "news",
+              "rankings",
+              "backend-spotlight",
+              "roundup",
+              "monthly-stats"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "games": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BlogArticleGame"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BlogArticleSource"
+            }
+          },
+          "readingTimeMinutes": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "published",
+              "archived"
+            ]
+          },
+          "date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "version": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "BlogArticle": {
+        "type": "object",
+        "required": [
+          "_id",
+          "slug",
+          "title",
+          "summary",
+          "content",
+          "coverImage",
+          "articleType",
+          "tags",
+          "games",
+          "sources",
+          "readingTimeMinutes",
+          "status",
+          "date",
+          "version",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "_id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "coverImage": {
+            "type": "string",
+            "format": "uri"
+          },
+          "articleType": {
+            "type": "string",
+            "enum": [
+              "free-games",
+              "deals",
+              "news",
+              "rankings",
+              "backend-spotlight",
+              "roundup",
+              "monthly-stats"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "games": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BlogArticleGame"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BlogArticleSource"
+            }
+          },
+          "readingTimeMinutes": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "published",
+              "archived"
+            ]
+          },
+          "date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "version": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       }

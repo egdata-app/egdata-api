@@ -1,5 +1,6 @@
 //! Versioned routing, registered-operation inventory and common HTTP behavior.
 
+pub mod blog;
 pub mod build_launcher;
 pub mod builds;
 pub mod catalog;
@@ -116,6 +117,7 @@ pub fn routes() -> RouteGroup {
     RouteGroup::new("/v1")
         .get("/open-api.json", openapi_document)
         .merge(system::route_group("/v1"))
+        .merge(blog::route_group("/v1"))
         .merge(og::route_group("/v1"))
         .merge(catalog::route_group("/v1"))
         .merge(catalog_discovery::route_group("/v1"))
@@ -323,7 +325,7 @@ mod tests {
             "{:?}",
             coverage.undocumented_handlers
         );
-        assert_eq!(coverage.documented, 164);
+        assert_eq!(coverage.documented, 166);
         assert_eq!(coverage.implemented, coverage.documented);
         assert!(coverage.missing_handlers.is_empty());
     }

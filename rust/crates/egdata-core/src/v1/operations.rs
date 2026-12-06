@@ -1,4 +1,4 @@
-//! Static metadata registry for all 164 `/v1` API operations.
+//! Static metadata registry for all 166 `/v1` API operations.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -1826,11 +1826,75 @@ fn hardware_operations() -> Vec<V1OperationMetadata> {
     ]
 }
 
-/// Returns the complete static slice of all 164 `/v1` operations.
+fn blog_operations() -> Vec<V1OperationMetadata> {
+    vec![
+        op(
+            "listBlogArticles",
+            V1HttpMethod::Get,
+            "/v1/blog",
+            "List published blog articles",
+            &["Blog"],
+            V1Scope::CatalogRead,
+            V1AuthMode::Key,
+        )
+        .desc("Returns cursor-paginated summaries of published blog articles ordered newest-first (`publishedAt:desc,date:desc,_id:desc`). Full HTML `content` is omitted from list responses; fetch an individual article by slug for the full body.")
+        .page()
+        .params(vec![
+            limit_parameter(100),
+            cursor_parameter(),
+            query_parameter(
+                "articleType",
+                "Optional editorial category filter.",
+                json!({
+                    "type": "string",
+                    "enum": [
+                        "free-games",
+                        "deals",
+                        "news",
+                        "rankings",
+                        "backend-spotlight",
+                        "roundup",
+                        "monthly-stats"
+                    ]
+                }),
+                Some(false),
+            ),
+            query_str(
+                "tag",
+                "Filter articles containing this exact tag (max 100 characters).",
+            ),
+            query_str(
+                "offerId",
+                "Filter articles referencing this Epic Games offer ID (max 128 characters).",
+            ),
+        ])
+        .resp_desc("`data` is an array of `BlogArticleSummary` objects without `content`; `meta.pagination` carries the forward cursor and total count, and `meta.filters` echoes active filters."),
+        op(
+            "getBlogArticle",
+            V1HttpMethod::Get,
+            "/v1/blog/{slug}",
+            "Get a blog article by slug",
+            &["Blog"],
+            V1Scope::CatalogRead,
+            V1AuthMode::Key,
+        )
+        .desc("Returns a single published blog article including normalized HTML `content`. Passing a valid `preview` secret token bypasses all response caching (`Cache-Control: private, no-store`) and allows reading `draft` as well as `published` articles for pre-publication review; invalid tokens return `403 INVALID_PREVIEW_SECRET`.")
+        .params(vec![
+            path_parameter("slug", "Unique URL slug of the blog article."),
+            query_str(
+                "preview",
+                "Optional preview secret token validated against `BLOG_PREVIEW_SECRET` to inspect `draft` articles without caching.",
+            ),
+        ])
+        .resp_desc("`data` is a full `BlogArticle` object including HTML `content`; `meta.preview` indicates whether draft preview mode was active."),
+    ]
+}
+
+/// Returns the complete static slice of all 166 `/v1` operations.
 pub fn v1_operations() -> &'static [V1OperationMetadata] {
     static OPERATIONS: OnceLock<Vec<V1OperationMetadata>> = OnceLock::new();
     OPERATIONS.get_or_init(|| {
-        let mut ops = Vec::with_capacity(164);
+        let mut ops = Vec::with_capacity(166);
         ops.extend(system_operations());
         ops.extend(catalog_operations());
         ops.extend(offers_operations());
@@ -1852,6 +1916,7 @@ pub fn v1_operations() -> &'static [V1OperationMetadata] {
         ops.extend(game_awards_operations());
         ops.extend(assets_operations());
         ops.extend(hardware_operations());
+        ops.extend(blog_operations());
 
         let mut ids = HashSet::new();
         let mut keys = HashSet::new();
@@ -1906,13 +1971,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_all_164_operations_registered_and_unique() {
+    fn test_all_166_operations_registered_and_unique() {
         let all = v1_operations();
-        assert_eq!(all.len(), 164);
+        assert_eq!(all.len(), 166);
 
         let public = v1_public_operations();
-        // 6 XML + 4 Image = 10 excluded -> 154 public operations
-        assert_eq!(public.len(), 154);
+        // 6 XML + 4 Image = 10 excluded -> 156 public operations
+        assert_eq!(public.len(), 156);
 
         let legacy_map = v1_operations_by_legacy_path();
         assert_eq!(

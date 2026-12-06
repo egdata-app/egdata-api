@@ -1937,6 +1937,17 @@
     },
     {
       "apiVersion": "v1",
+      "operationId": "getBlogArticle",
+      "method": "GET",
+      "path": "/v1/blog/{slug}",
+      "sources": [
+        "src/v1/router.ts",
+        "rust/crates/egdata-routes-v1/src/blog.rs"
+      ],
+      "status": "active"
+    },
+    {
+      "apiVersion": "v1",
       "operationId": "getBuild",
       "method": "GET",
       "path": "/v1/builds/{id}",
@@ -3086,6 +3097,17 @@
     },
     {
       "apiVersion": "v1",
+      "operationId": "listBlogArticles",
+      "method": "GET",
+      "path": "/v1/blog",
+      "sources": [
+        "src/v1/router.ts",
+        "rust/crates/egdata-routes-v1/src/blog.rs"
+      ],
+      "status": "active"
+    },
+    {
+      "apiVersion": "v1",
       "operationId": "listBuildFiles",
       "method": "GET",
       "path": "/v1/builds/{id}/files",
@@ -3813,6 +3835,51 @@
     }
   ],
   "records": [
+    {
+      "record": {
+        "id": "v1-blog-articles-endpoints",
+        "recordedDate": "2026-12-06",
+        "title": "Add v1 blog article listing and detail endpoints with draft preview support",
+        "endpoints": [
+          {
+            "apiVersion": "v1",
+            "operationId": "listBlogArticles",
+            "method": "GET",
+            "path": "/v1/blog",
+            "type": "added",
+            "compatibility": "compatible",
+            "before": "No /v1 endpoint existed to list editorial blog articles from the blog-articles collection.",
+            "after": "GET /v1/blog returns cursor-paginated summaries of published blog articles ordered by publishedAt:desc,date:desc,_id:desc, omitting HTML content and supporting articleType, tag, offerId, limit, and cursor query parameters under catalog:read.",
+            "clientAction": "None"
+          },
+          {
+            "apiVersion": "v1",
+            "operationId": "getBlogArticle",
+            "method": "GET",
+            "path": "/v1/blog/{slug}",
+            "type": "added",
+            "compatibility": "compatible",
+            "before": "No /v1 endpoint existed to fetch a blog article by slug.",
+            "after": "GET /v1/blog/{slug} returns a published blog article including normalized HTML content under catalog:read, and accepts an optional preview query parameter validated against BLOG_PREVIEW_SECRET to return draft or published articles without caching (Cache-Control: private, no-store).",
+            "clientAction": "None"
+          }
+        ],
+        "verification": [
+          "cd rust && cargo fmt --all -- --check",
+          "cd rust && cargo clippy --workspace --all-targets -- -D warnings",
+          "cd rust && cargo test --workspace",
+          "cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers",
+          "node rust/scripts/check-http-oracles.mjs",
+          "pnpm openapi:check",
+          "pnpm docs:check",
+          "pnpm release:check --base main",
+          "pnpm dashboard:test",
+          "pnpm build"
+        ]
+      },
+      "contentHash": "e6c12747ed95321d351ef898331fd3d5ff2491ea2c03365da871432a27911958",
+      "source": "changes/records/v1-blog-articles-endpoints.json"
+    },
     {
       "record": {
         "id": "hardware-catalog-v1-endpoints",

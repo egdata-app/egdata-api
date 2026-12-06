@@ -1,0 +1,17 @@
+---
+title: v1 listBlogArticles
+description: History for GET /v1/blog
+---
+
+`GET /v1/blog` — active. Recorded dates are not deployment dates.
+
+## 2026-12-06 — Add v1 blog article listing and detail endpoints with draft preview support
+
+Record: [v1-blog-articles-endpoints](https://github.com/egdata-app/egdata-api/blob/main/changes/records/v1-blog-articles-endpoints.json).
+
+- **v1 GET /v1/blog** (listBlogArticles; added; compatible)
+  - Before: No /v1 endpoint existed to list editorial blog articles from the blog-articles collection.
+  - After: GET /v1/blog returns cursor-paginated summaries of published blog articles ordered by publishedAt:desc,date:desc,_id:desc, omitting HTML content and supporting articleType, tag, offerId, limit, and cursor query parameters under catalog:read.
+  - Client action: None
+
+Verification: cd rust && cargo fmt --all -- --check; cd rust && cargo clippy --workspace --all-targets -- -D warnings; cd rust && cargo test --workspace; cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers; node rust/scripts/check-http-oracles.mjs; pnpm openapi:check; pnpm docs:check; pnpm release:check --base main; pnpm dashboard:test; pnpm build.
