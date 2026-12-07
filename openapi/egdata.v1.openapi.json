@@ -18993,7 +18993,7 @@
       "get": {
         "operationId": "listHardware",
         "summary": "List normalized hardware catalog entries",
-        "description": "Returns a cursor-paginated list of normalized CPU and GPU entries from the hardware catalog, optionally filtered by kind, manufacturer, verification status, or search query.\n\nAccount closure rejects all account keys, including warm credential caches, with 401 INVALID_API_KEY before quota or cache access. Failure to verify credential/account status returns uncacheable 503 ACCOUNT_STATUS_UNAVAILABLE with Retry-After: 30. Initial email/terms onboarding gates the dashboard and existing/new console sessions: 403 EMAIL_VERIFICATION_REQUIRED until email is verified, then 403 AGREEMENT_REQUIRED until the current terms edition is accepted. Existing API keys keep working even after a dashboard visit. Privacy notices do not require acceptance.",
+        "description": "Returns a cursor-paginated list of normalized CPU, GPU, and SoC entries from the hardware catalog (including public researched specs and relative gaming performance estimates), optionally filtered by kind, manufacturer, verification status, or search query.\n\nAccount closure rejects all account keys, including warm credential caches, with 401 INVALID_API_KEY before quota or cache access. Failure to verify credential/account status returns uncacheable 503 ACCOUNT_STATUS_UNAVAILABLE with Retry-After: 30. Initial email/terms onboarding gates the dashboard and existing/new console sessions: 403 EMAIL_VERIFICATION_REQUIRED until email is verified, then 403 AGREEMENT_REQUIRED until the current terms edition is accepted. Existing API keys keep working even after a dashboard visit. Privacy notices do not require acceptance.",
         "tags": [
           "Hardware"
         ],
@@ -19010,12 +19010,13 @@
             "name": "kind",
             "in": "query",
             "required": false,
-            "description": "Filter by hardware kind (`cpu` or `gpu`).",
+            "description": "Filter by hardware kind (`cpu`, `gpu`, or `soc`).",
             "schema": {
               "type": "string",
               "enum": [
                 "cpu",
-                "gpu"
+                "gpu",
+                "soc"
               ]
             }
           },
@@ -19153,7 +19154,7 @@
       "get": {
         "operationId": "getHardware",
         "summary": "Get a hardware catalog entry",
-        "description": "Returns a single normalized CPU or GPU entry from the hardware catalog by its canonical hardware identifier.\n\nAccount closure rejects all account keys, including warm credential caches, with 401 INVALID_API_KEY before quota or cache access. Failure to verify credential/account status returns uncacheable 503 ACCOUNT_STATUS_UNAVAILABLE with Retry-After: 30. Initial email/terms onboarding gates the dashboard and existing/new console sessions: 403 EMAIL_VERIFICATION_REQUIRED until email is verified, then 403 AGREEMENT_REQUIRED until the current terms edition is accepted. Existing API keys keep working even after a dashboard visit. Privacy notices do not require acceptance.",
+        "description": "Returns a single normalized CPU, GPU, or SoC entry from the hardware catalog by its canonical hardware identifier, including public researched specs and relative gaming performance estimates.\n\nAccount closure rejects all account keys, including warm credential caches, with 401 INVALID_API_KEY before quota or cache access. Failure to verify credential/account status returns uncacheable 503 ACCOUNT_STATUS_UNAVAILABLE with Retry-After: 30. Initial email/terms onboarding gates the dashboard and existing/new console sessions: 403 EMAIL_VERIFICATION_REQUIRED until email is verified, then 403 AGREEMENT_REQUIRED until the current terms edition is accepted. Existing API keys keep working even after a dashboard visit. Privacy notices do not require acceptance.",
         "tags": [
           "Hardware"
         ],
@@ -19247,8 +19248,8 @@
     "/v1/hardware/{id}/offers": {
       "get": {
         "operationId": "listHardwareOffers",
-        "summary": "List offers referencing a hardware entry",
-        "description": "Returns a cursor-paginated list of localized, priced offers whose normalized system requirements reference this hardware entry.\n\nAccount closure rejects all account keys, including warm credential caches, with 401 INVALID_API_KEY before quota or cache access. Failure to verify credential/account status returns uncacheable 503 ACCOUNT_STATUS_UNAVAILABLE with Retry-After: 30. Initial email/terms onboarding gates the dashboard and existing/new console sessions: 403 EMAIL_VERIFICATION_REQUIRED until email is verified, then 403 AGREEMENT_REQUIRED until the current terms edition is accepted. Existing API keys keep working even after a dashboard visit. Privacy notices do not require acceptance.",
+        "summary": "List compatible or referencing offers for a hardware entry",
+        "description": "Returns a cursor-paginated list of localized, priced offers compatible with this hardware entry. By default (`mode=playable`), queries indexed OpenSearch tier score floors (`required.point <= hardware.point`) together with exact hardware matches, VRAM ceilings, unified-memory guards, and graphics API gates. Supports `mode=playable|strict|borderline|exact`, `includeGeneric`, `platform` (defaults to `macos` for Apple/macOS-only hardware and `windows` otherwise in compatibility modes), `tier` (defaults to `minimum` in compatibility modes), `offerType`, and `title`.\n\nAccount closure rejects all account keys, including warm credential caches, with 401 INVALID_API_KEY before quota or cache access. Failure to verify credential/account status returns uncacheable 503 ACCOUNT_STATUS_UNAVAILABLE with Retry-After: 30. Initial email/terms onboarding gates the dashboard and existing/new console sessions: 403 EMAIL_VERIFICATION_REQUIRED until email is verified, then 403 AGREEMENT_REQUIRED until the current terms edition is accepted. Existing API keys keep working even after a dashboard visit. Privacy notices do not require acceptance.",
         "tags": [
           "Hardware",
           "Offers"
@@ -19275,7 +19276,7 @@
             "name": "platform",
             "in": "query",
             "required": false,
-            "description": "Optional requirements platform filter (`windows` or `macos`).",
+            "description": "Optional requirements platform filter (`windows` or `macos`). In compatibility modes, defaults to `macos` for Apple/macOS-only hardware and `windows` otherwise.",
             "schema": {
               "type": "string",
               "enum": [
@@ -19288,13 +19289,37 @@
             "name": "tier",
             "in": "query",
             "required": false,
-            "description": "Optional requirement tier filter (`minimum` or `recommended`).",
+            "description": "Optional requirement tier filter (`minimum` or `recommended`). Defaults to `minimum` in compatibility modes.",
             "schema": {
               "type": "string",
               "enum": [
                 "minimum",
                 "recommended"
               ]
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "description": "Matching mode: `playable` (default, required score point <= hardware score point), `strict` (required upper <= hardware lower), `borderline` (required lower <= hardware upper), or `exact` (exact `hardwareId` reference match only).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "playable",
+                "strict",
+                "borderline",
+                "exact"
+              ]
+            }
+          },
+          {
+            "name": "includeGeneric",
+            "in": "query",
+            "required": false,
+            "description": "Whether compatibility modes include offers whose requirements for this component are generic-only or unconstrained (default `true`).",
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -19311,7 +19336,7 @@
             "name": "title",
             "in": "query",
             "required": false,
-            "description": "Optional case-insensitive title substring filter.",
+            "description": "Optional case-insensitive title filter (OpenSearch match in compatibility modes, substring regex in `exact` mode).",
             "schema": {
               "type": "string",
               "maxLength": 200
@@ -19362,7 +19387,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Cursor page of localized, priced offers referencing this hardware entry.",
+            "description": "Cursor page of localized, priced offers compatible with or referencing this hardware entry.",
             "content": {
               "application/json": {
                 "schema": {

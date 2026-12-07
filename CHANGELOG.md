@@ -2,6 +2,25 @@
 
 Generated from validated change records. Recorded dates are not deployment dates.
 
+## 2026-12-07 — Expose hardware performance scores and add score-based compatibility matching to /v1/hardware/&#123;id&#125;/offers
+
+Record: [hardware-compatibility-scoring-v1](https://github.com/egdata-app/egdata-api/blob/main/changes/records/hardware-compatibility-scoring-v1.json).
+
+- **v1 GET /v1/hardware** (listHardware; changed; compatible)
+  - Before: GET /v1/hardware accepted kind=cpu|gpu and omitted researchedSpecs and performanceEstimates from serialized hardware catalog entries.
+  - After: GET /v1/hardware also accepts kind=soc and includes researchedSpecs and sanitized public performanceEstimates (omitting internal modelVersion and promptVersion) on each entry.
+  - Client action: None
+- **v1 GET /v1/hardware/&#123;id&#125;** (getHardware; changed; compatible)
+  - Before: GET /v1/hardware/&#123;id&#125; returned specs from verifiedSpecs/aiProposedSpecs and omitted researchedSpecs and performanceEstimates.
+  - After: GET /v1/hardware/&#123;id&#125; additionally returns researchedSpecs and sanitized public performanceEstimates (omitting internal modelVersion and promptVersion).
+  - Client action: None
+- **v1 GET /v1/hardware/&#123;id&#125;/offers** (listHardwareOffers; changed; compatible)
+  - Before: GET /v1/hardware/&#123;id&#125;/offers only queried MongoDB offer_requirements for exact hardwareId references and did not accept mode or includeGeneric query parameters.
+  - After: GET /v1/hardware/&#123;id&#125;/offers defaults to mode=playable score-based compatibility querying over indexed OpenSearch egdata.offers tier score floors (required score &lt;= hardware score), combined with exact hardwareId matches, VRAM ceilings, unified-memory guards, and graphics API gates, returning meta.compatibility. Supports mode=playable|strict|borderline|exact and includeGeneric=true|false; pass mode=exact for exact hardwareId reference matching.
+  - Client action: Pass mode=exact if only offers explicitly listing this exact hardwareId in offer_requirements are desired.
+
+Verification: cd rust && cargo fmt --all -- --check; cd rust && cargo clippy --workspace --all-targets -- -D warnings; cd rust && cargo test --workspace; cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers; node rust/scripts/check-http-oracles.mjs; pnpm openapi:check; pnpm docs:check; pnpm release:check --base origin/main.
+
 ## 2026-12-06 — Add v1 blog article listing and detail endpoints with draft preview support
 
 Record: [v1-blog-articles-endpoints](https://github.com/egdata-app/egdata-api/blob/main/changes/records/v1-blog-articles-endpoints.json).

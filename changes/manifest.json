@@ -3837,6 +3837,60 @@
   "records": [
     {
       "record": {
+        "id": "hardware-compatibility-scoring-v1",
+        "recordedDate": "2026-12-07",
+        "title": "Expose hardware performance scores and add score-based compatibility matching to /v1/hardware/{id}/offers",
+        "endpoints": [
+          {
+            "apiVersion": "v1",
+            "operationId": "listHardware",
+            "method": "GET",
+            "path": "/v1/hardware",
+            "type": "changed",
+            "compatibility": "compatible",
+            "before": "GET /v1/hardware accepted kind=cpu|gpu and omitted researchedSpecs and performanceEstimates from serialized hardware catalog entries.",
+            "after": "GET /v1/hardware also accepts kind=soc and includes researchedSpecs and sanitized public performanceEstimates (omitting internal modelVersion and promptVersion) on each entry.",
+            "clientAction": "None"
+          },
+          {
+            "apiVersion": "v1",
+            "operationId": "getHardware",
+            "method": "GET",
+            "path": "/v1/hardware/{id}",
+            "type": "changed",
+            "compatibility": "compatible",
+            "before": "GET /v1/hardware/{id} returned specs from verifiedSpecs/aiProposedSpecs and omitted researchedSpecs and performanceEstimates.",
+            "after": "GET /v1/hardware/{id} additionally returns researchedSpecs and sanitized public performanceEstimates (omitting internal modelVersion and promptVersion).",
+            "clientAction": "None"
+          },
+          {
+            "apiVersion": "v1",
+            "operationId": "listHardwareOffers",
+            "method": "GET",
+            "path": "/v1/hardware/{id}/offers",
+            "type": "changed",
+            "compatibility": "compatible",
+            "before": "GET /v1/hardware/{id}/offers only queried MongoDB offer_requirements for exact hardwareId references and did not accept mode or includeGeneric query parameters.",
+            "after": "GET /v1/hardware/{id}/offers defaults to mode=playable score-based compatibility querying over indexed OpenSearch egdata.offers tier score floors (required score <= hardware score), combined with exact hardwareId matches, VRAM ceilings, unified-memory guards, and graphics API gates, returning meta.compatibility. Supports mode=playable|strict|borderline|exact and includeGeneric=true|false; pass mode=exact for exact hardwareId reference matching.",
+            "clientAction": "Pass mode=exact if only offers explicitly listing this exact hardwareId in offer_requirements are desired."
+          }
+        ],
+        "verification": [
+          "cd rust && cargo fmt --all -- --check",
+          "cd rust && cargo clippy --workspace --all-targets -- -D warnings",
+          "cd rust && cargo test --workspace",
+          "cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers",
+          "node rust/scripts/check-http-oracles.mjs",
+          "pnpm openapi:check",
+          "pnpm docs:check",
+          "pnpm release:check --base origin/main"
+        ]
+      },
+      "contentHash": "21e9cbc96f3df0ea8e1bd4b8a683f8b7ae44b8e64979d9ea11b6fee5a788a186",
+      "source": "changes/records/hardware-compatibility-scoring-v1.json"
+    },
+    {
+      "record": {
         "id": "v1-blog-articles-endpoints",
         "recordedDate": "2026-12-06",
         "title": "Add v1 blog article listing and detail endpoints with draft preview support",

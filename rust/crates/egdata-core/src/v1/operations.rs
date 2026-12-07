@@ -1778,10 +1778,10 @@ fn assets_operations() -> Vec<V1OperationMetadata> {
 fn hardware_operations() -> Vec<V1OperationMetadata> {
     vec![
         op("listHardware", V1HttpMethod::Get, "/v1/hardware", "List normalized hardware catalog entries", &["Hardware"], V1Scope::CatalogRead, V1AuthMode::Key)
-            .desc("Returns a cursor-paginated list of normalized CPU and GPU entries from the hardware catalog, optionally filtered by kind, manufacturer, verification status, or search query.")
+            .desc("Returns a cursor-paginated list of normalized CPU, GPU, and SoC entries from the hardware catalog (including public researched specs and relative gaming performance estimates), optionally filtered by kind, manufacturer, verification status, or search query.")
             .page()
             .params(vec![
-                query_parameter("kind", "Filter by hardware kind (`cpu` or `gpu`).", json!({ "type": "string", "enum": ["cpu", "gpu"] }), Some(false)),
+                query_parameter("kind", "Filter by hardware kind (`cpu`, `gpu`, or `soc`).", json!({ "type": "string", "enum": ["cpu", "gpu", "soc"] }), Some(false)),
                 query_parameter("manufacturer", "Optional case-insensitive manufacturer filter (for example `Intel`, `AMD`, or `NVIDIA`).", json!({ "type": "string", "minLength": 1, "maxLength": 64 }), Some(false)),
                 query_parameter("verificationStatus", "Optional verification status filter (for example `unverified` or `verified`).", json!({ "type": "string", "minLength": 1, "maxLength": 32 }), Some(false)),
                 query_parameter("q", "Optional case-insensitive substring search across hardware name, normalized name, model, and aliases.", json!({ "type": "string", "minLength": 1, "maxLength": 100 }), Some(false)),
@@ -1790,24 +1790,26 @@ fn hardware_operations() -> Vec<V1OperationMetadata> {
             ])
             .resp_desc("Cursor page of public hardware catalog entries."),
         op("getHardware", V1HttpMethod::Get, "/v1/hardware/{id}", "Get a hardware catalog entry", &["Hardware"], V1Scope::CatalogRead, V1AuthMode::Key)
-            .desc("Returns a single normalized CPU or GPU entry from the hardware catalog by its canonical hardware identifier.")
+            .desc("Returns a single normalized CPU, GPU, or SoC entry from the hardware catalog by its canonical hardware identifier, including public researched specs and relative gaming performance estimates.")
             .params(vec![path_parameter("id", "Canonical hardware catalog identifier (for example `hw_gpu_geforce-gtx-680`).")])
             .resp_desc("Public hardware catalog entry."),
-        op("listHardwareOffers", V1HttpMethod::Get, "/v1/hardware/{id}/offers", "List offers referencing a hardware entry", &["Hardware", "Offers"], V1Scope::OffersRead, V1AuthMode::Key)
-            .desc("Returns a cursor-paginated list of localized, priced offers whose normalized system requirements reference this hardware entry.")
+        op("listHardwareOffers", V1HttpMethod::Get, "/v1/hardware/{id}/offers", "List compatible or referencing offers for a hardware entry", &["Hardware", "Offers"], V1Scope::OffersRead, V1AuthMode::Key)
+            .desc("Returns a cursor-paginated list of localized, priced offers compatible with this hardware entry. By default (`mode=playable`), queries indexed OpenSearch tier score floors (`required.point <= hardware.point`) together with exact hardware matches, VRAM ceilings, unified-memory guards, and graphics API gates. Supports `mode=playable|strict|borderline|exact`, `includeGeneric`, `platform` (defaults to `macos` for Apple/macOS-only hardware and `windows` otherwise in compatibility modes), `tier` (defaults to `minimum` in compatibility modes), `offerType`, and `title`.")
             .page()
             .params(vec![
                 path_parameter("id", "Canonical hardware catalog identifier."),
-                query_parameter("platform", "Optional requirements platform filter (`windows` or `macos`).", json!({ "type": "string", "enum": ["windows", "macos"] }), Some(false)),
-                query_parameter("tier", "Optional requirement tier filter (`minimum` or `recommended`).", json!({ "type": "string", "enum": ["minimum", "recommended"] }), Some(false)),
+                query_parameter("platform", "Optional requirements platform filter (`windows` or `macos`). In compatibility modes, defaults to `macos` for Apple/macOS-only hardware and `windows` otherwise.", json!({ "type": "string", "enum": ["windows", "macos"] }), Some(false)),
+                query_parameter("tier", "Optional requirement tier filter (`minimum` or `recommended`). Defaults to `minimum` in compatibility modes.", json!({ "type": "string", "enum": ["minimum", "recommended"] }), Some(false)),
+                query_parameter("mode", "Matching mode: `playable` (default, required score point <= hardware score point), `strict` (required upper <= hardware lower), `borderline` (required lower <= hardware upper), or `exact` (exact `hardwareId` reference match only).", json!({ "type": "string", "enum": ["playable", "strict", "borderline", "exact"] }), Some(false)),
+                query_parameter("includeGeneric", "Whether compatibility modes include offers whose requirements for this component are generic-only or unconstrained (default `true`).", json!({ "type": "boolean" }), Some(false)),
                 query_parameter("offerType", "Optional comma-separated offerType filter.", json!({ "type": "string", "maxLength": 500 }), Some(false)),
-                query_parameter("title", "Optional case-insensitive title substring filter.", json!({ "type": "string", "maxLength": 200 }), Some(false)),
+                query_parameter("title", "Optional case-insensitive title filter (OpenSearch match in compatibility modes, substring regex in `exact` mode).", json!({ "type": "string", "maxLength": 200 }), Some(false)),
                 country_parameter(),
                 locale_parameter(),
                 limit_parameter(100),
                 cursor_parameter(),
             ])
-            .resp_desc("Cursor page of localized, priced offers referencing this hardware entry."),
+            .resp_desc("Cursor page of localized, priced offers compatible with or referencing this hardware entry."),
         op("listHardwareItems", V1HttpMethod::Get, "/v1/hardware/{id}/items", "List items linked to offers referencing a hardware entry", &["Hardware", "Items"], V1Scope::ItemsRead, V1AuthMode::Key)
             .desc("Returns a cursor-paginated list of serialized catalog items linked to offers whose normalized system requirements reference this hardware entry.")
             .page()

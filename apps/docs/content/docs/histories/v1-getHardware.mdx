@@ -5,6 +5,17 @@ description: History for GET /v1/hardware/{id}
 
 `GET /v1/hardware/{id}` — active. Recorded dates are not deployment dates.
 
+## 2026-12-07 — Expose hardware performance scores and add score-based compatibility matching to /v1/hardware/&#123;id&#125;/offers
+
+Record: [hardware-compatibility-scoring-v1](https://github.com/egdata-app/egdata-api/blob/main/changes/records/hardware-compatibility-scoring-v1.json).
+
+- **v1 GET /v1/hardware/&#123;id&#125;** (getHardware; changed; compatible)
+  - Before: GET /v1/hardware/&#123;id&#125; returned specs from verifiedSpecs/aiProposedSpecs and omitted researchedSpecs and performanceEstimates.
+  - After: GET /v1/hardware/&#123;id&#125; additionally returns researchedSpecs and sanitized public performanceEstimates (omitting internal modelVersion and promptVersion).
+  - Client action: None
+
+Verification: cd rust && cargo fmt --all -- --check; cd rust && cargo clippy --workspace --all-targets -- -D warnings; cd rust && cargo test --workspace; cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers; node rust/scripts/check-http-oracles.mjs; pnpm openapi:check; pnpm docs:check; pnpm release:check --base origin/main.
+
 ## 2026-12-04 — Add v1 hardware catalog, offers, and items endpoints
 
 Record: [hardware-catalog-v1-endpoints](https://github.com/egdata-app/egdata-api/blob/main/changes/records/hardware-catalog-v1-endpoints.json).
