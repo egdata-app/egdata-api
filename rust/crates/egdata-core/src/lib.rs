@@ -8,6 +8,7 @@ pub mod builds;
 pub mod catalog;
 pub mod countries;
 pub mod error;
+pub mod hardware;
 pub mod localization;
 pub mod ports;
 pub mod pricing;
