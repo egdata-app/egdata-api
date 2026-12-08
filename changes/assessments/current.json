@@ -1,6 +1,6 @@
 {
   "baseCommit": "d2144836309dd085ae1681bed19d84f9c74296c4",
-  "diffHash": "9320494e8566710020e45b2460887b3f63d3a181fa90c4bd4d22f736fa0ebdb2",
+  "diffHash": "639731cdbb6dc6697968c3434a7dd0e6708b46dac13fd98117c663522bb067ac",
   "operations": [
     {
       "endpoint": "v1:getHardware",
@@ -23,7 +23,7 @@
     {
       "endpoint": "v1:listHardwareOffers",
       "impact": "public",
-      "reason": "GET /v1/hardware/{id}/offers now accepts sort=lastModifiedDate|releaseDate|title (defaulting to lastModifiedDate) across both OpenSearch compatibility modes and MongoDB exact mode, with matching keyset cursor bindings, recorded in hardware-offers-sort-v1.",
+      "reason": "GET /v1/hardware/{id}/offers now accepts sort=lastModifiedDate|releaseDate|creationDate (defaulting to lastModifiedDate) across both OpenSearch compatibility modes and MongoDB exact mode, with matching keyset cursor bindings, recorded in hardware-offers-sort-v1.",
       "records": [
         "hardware-offers-sort-v1"
       ]

@@ -19346,13 +19346,13 @@
             "name": "sort",
             "in": "query",
             "required": false,
-            "description": "Optional offer sort order (`lastModifiedDate` default, `releaseDate`, or `title`).",
+            "description": "Optional offer sort order (`lastModifiedDate` default, `releaseDate`, or `creationDate`).",
             "schema": {
               "type": "string",
               "enum": [
                 "lastModifiedDate",
                 "releaseDate",
-                "title"
+                "creationDate"
               ]
             }
           },

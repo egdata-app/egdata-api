@@ -568,56 +568,56 @@ async fn resolve_offer_ids(
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum OfferSort {
-    LastModifiedDate,
-    ReleaseDate,
-    Title,
+    LastModified,
+    Release,
+    Creation,
 }
 
 impl OfferSort {
     fn parse(raw: Option<&str>) -> Result<Self, ProblemError> {
         let Some(raw) = raw else {
-            return Ok(Self::LastModifiedDate);
+            return Ok(Self::LastModified);
         };
         match raw.trim() {
-            "lastModifiedDate" => Ok(Self::LastModifiedDate),
-            "releaseDate" => Ok(Self::ReleaseDate),
-            "title" => Ok(Self::Title),
+            "lastModifiedDate" => Ok(Self::LastModified),
+            "releaseDate" => Ok(Self::Release),
+            "creationDate" => Ok(Self::Creation),
             _ => Err(invalid_query(
                 "sort",
                 "INVALID_ENUM",
-                "The `sort` parameter must be 'lastModifiedDate', 'releaseDate' or 'title'.",
+                "The `sort` parameter must be 'lastModifiedDate', 'releaseDate' or 'creationDate'.",
             )),
         }
     }
 
     const fn as_str(self) -> &'static str {
         match self {
-            Self::LastModifiedDate => "lastModifiedDate",
-            Self::ReleaseDate => "releaseDate",
-            Self::Title => "title",
+            Self::LastModified => "lastModifiedDate",
+            Self::Release => "releaseDate",
+            Self::Creation => "creationDate",
         }
     }
 
     const fn ordering(self) -> &'static str {
         match self {
-            Self::LastModifiedDate => "lastModifiedDate:desc,id:asc",
-            Self::ReleaseDate => "releaseDate:desc,id:asc",
-            Self::Title => "title:asc,id:asc",
+            Self::LastModified => "lastModifiedDate:desc,id:asc",
+            Self::Release => "releaseDate:desc,id:asc",
+            Self::Creation => "creationDate:desc,id:asc",
         }
     }
 
     fn mongo_fields(self) -> [MongoSortField; 2] {
         match self {
-            Self::LastModifiedDate => [
+            Self::LastModified => [
                 MongoSortField::new("lastModifiedDate", SortDirection::Desc, NullsOrder::Last),
                 MongoSortField::new("id", SortDirection::Asc, NullsOrder::Last),
             ],
-            Self::ReleaseDate => [
+            Self::Release => [
                 MongoSortField::new("releaseDate", SortDirection::Desc, NullsOrder::Last),
                 MongoSortField::new("id", SortDirection::Asc, NullsOrder::Last),
             ],
-            Self::Title => [
-                MongoSortField::new("title", SortDirection::Asc, NullsOrder::Last),
+            Self::Creation => [
+                MongoSortField::new("creationDate", SortDirection::Desc, NullsOrder::Last),
                 MongoSortField::new("id", SortDirection::Asc, NullsOrder::Last),
             ],
         }
@@ -625,16 +625,16 @@ impl OfferSort {
 
     fn opensearch_sort(self) -> Value {
         match self {
-            Self::LastModifiedDate => json!([
+            Self::LastModified => json!([
                 { "lastModifiedDate": { "order": "desc", "missing": "_last" } },
                 { "id.keyword": { "order": "asc", "missing": "_last" } }
             ]),
-            Self::ReleaseDate => json!([
+            Self::Release => json!([
                 { "releaseDate": { "order": "desc", "missing": "_last" } },
                 { "id.keyword": { "order": "asc", "missing": "_last" } }
             ]),
-            Self::Title => json!([
-                { "title.keyword": { "order": "asc", "missing": "_last" } },
+            Self::Creation => json!([
+                { "creationDate": { "order": "desc", "missing": "_last" } },
                 { "id.keyword": { "order": "asc", "missing": "_last" } }
             ]),
         }
@@ -656,7 +656,7 @@ fn decode_offer_cursor(
         .iter()
         .enumerate()
         .map(|(index, value)| {
-            if index == 0 && matches!(sort, OfferSort::LastModifiedDate | OfferSort::ReleaseDate) {
+            if index == 0 {
                 cursor_date_bson(value)
             } else {
                 cursor_scalar_bson(value)
@@ -676,11 +676,7 @@ fn next_offer_cursor(
     let Some(last) = rows.last().filter(|_| has_more) else {
         return Ok(None);
     };
-    let primary = match sort {
-        OfferSort::LastModifiedDate => last.get("lastModifiedDate").and_then(stored_date).into(),
-        OfferSort::ReleaseDate => last.get("releaseDate").and_then(stored_date).into(),
-        OfferSort::Title => last.get("title").and_then(stored_identifier).into(),
-    };
+    let primary = last.get(sort.as_str()).and_then(stored_date).into();
     let id = last
         .get("id")
         .and_then(stored_identifier)
@@ -2083,6 +2079,7 @@ mod tests {
                     "namespace": "ns1",
                     "title": "Alpha Game",
                     "offerType": "BASE_GAME",
+                    "creationDate": t2,
                     "releaseDate": t2,
                     "lastModifiedDate": t1,
                     "items": [{ "id": "item-1", "namespace": "ns1" }],
@@ -2093,6 +2090,7 @@ mod tests {
                     "namespace": "ns2",
                     "title": "Beta DLC",
                     "offerType": "DLC",
+                    "creationDate": t1,
                     "releaseDate": t1,
                     "lastModifiedDate": t2,
                     "items": [],
@@ -2213,18 +2211,18 @@ mod tests {
         assert_eq!(by_release_p2.status(), StatusCode::OK);
         assert_eq!(read_json(by_release_p2).await["data"][0]["id"], "offer-1");
 
-        // Exact mode sort=title sorts alphabetically (Alpha Game before Beta DLC)
-        let by_title = app
+        // Exact mode sort=creationDate flips order (offer-2 has newer creationDate t1)
+        let by_creation = app
             .clone()
             .oneshot(req(
-                "/v1/hardware/hw_gpu_geforce-gtx-680/offers?mode=exact&sort=title&limit=2",
+                "/v1/hardware/hw_gpu_geforce-gtx-680/offers?mode=exact&sort=creationDate&limit=2",
             ))
             .await
             .unwrap();
-        assert_eq!(by_title.status(), StatusCode::OK);
-        let tb = read_json(by_title).await;
-        assert_eq!(tb["data"][0]["id"], "offer-1");
-        assert_eq!(tb["data"][1]["id"], "offer-2");
+        assert_eq!(by_creation.status(), StatusCode::OK);
+        let cb = read_json(by_creation).await;
+        assert_eq!(cb["data"][0]["id"], "offer-2");
+        assert_eq!(cb["data"][1]["id"], "offer-1");
 
         // Filter by platform, tier, offerType, title
         let filtered = app
@@ -2276,6 +2274,7 @@ mod tests {
             "/v1/hardware/hw_gpu_geforce-gtx-680/offers?platform=linux",
             "/v1/hardware/hw_gpu_geforce-gtx-680/offers?tier=ultra",
             "/v1/hardware/hw_gpu_geforce-gtx-680/offers?mode=turbo",
+            "/v1/hardware/hw_gpu_geforce-gtx-680/offers?sort=title",
             "/v1/hardware/hw_gpu_geforce-gtx-680/offers?sort=bogus",
             "/v1/hardware/hw_gpu_geforce-gtx-680/offers?includeGeneric=maybe",
             &format!(
@@ -2439,7 +2438,7 @@ mod tests {
             Ok(json!({
                 "hits": { "total": { "value": 0, "relation": "eq" }, "hits": [] }
             })),
-            // Compatibility mode sort=title
+            // Compatibility mode sort=creationDate
             Ok(json!({
                 "hits": { "total": { "value": 0, "relation": "eq" }, "hits": [] }
             })),
@@ -2534,7 +2533,7 @@ mod tests {
         assert_eq!(soc_body["meta"]["compatibility"]["platform"], "macos");
         assert_eq!(soc_body["meta"]["compatibility"]["hasScore"], true);
 
-        // OpenSearch compatibility sort=releaseDate and sort=title
+        // OpenSearch compatibility sort=releaseDate and sort=creationDate
         let os_rel = app
             .clone()
             .oneshot(req(
@@ -2543,12 +2542,14 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(os_rel.status(), StatusCode::OK);
-        let os_title = app
+        let os_creation = app
             .clone()
-            .oneshot(req("/v1/hardware/hw_gpu_geforce-gtx-680/offers?sort=title"))
+            .oneshot(req(
+                "/v1/hardware/hw_gpu_geforce-gtx-680/offers?sort=creationDate",
+            ))
             .await
             .unwrap();
-        assert_eq!(os_title.status(), StatusCode::OK);
+        assert_eq!(os_creation.status(), StatusCode::OK);
 
         // Invalid search cursor -> 400
         let bad_cur = app
@@ -2613,7 +2614,7 @@ mod tests {
         assert_eq!(
             queries[6].1["sort"],
             json!([
-                { "title.keyword": { "order": "asc", "missing": "_last" } },
+                { "creationDate": { "order": "desc", "missing": "_last" } },
                 { "id.keyword": { "order": "asc", "missing": "_last" } }
             ])
         );

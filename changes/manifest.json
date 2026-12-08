@@ -3849,7 +3849,7 @@
             "type": "changed",
             "compatibility": "compatible",
             "before": "GET /v1/hardware/{id}/offers always sorted matching offers by lastModifiedDate:desc,id:asc and rejected a sort query parameter.",
-            "after": "GET /v1/hardware/{id}/offers accepts sort=lastModifiedDate|releaseDate|title (defaulting to lastModifiedDate) across both OpenSearch compatibility modes and MongoDB exact mode, with matching keyset cursor bindings.",
+            "after": "GET /v1/hardware/{id}/offers accepts sort=lastModifiedDate|releaseDate|creationDate (defaulting to lastModifiedDate) across both OpenSearch compatibility modes and MongoDB exact mode, with matching keyset cursor bindings.",
             "clientAction": "None"
           }
         ],
@@ -3863,7 +3863,7 @@
           "pnpm release:check --base origin/main"
         ]
       },
-      "contentHash": "d30ada14f79fb479f823d203ced872947f52a1bf8dc2d3598a934b382e540208",
+      "contentHash": "772fba73c559a4d92d94a17dc7f66df39ed8a197512265419bf52ffe0f0874e4",
       "source": "changes/records/hardware-offers-sort-v1.json"
     },
     {
