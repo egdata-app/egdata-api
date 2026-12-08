@@ -19343,6 +19343,20 @@
             }
           },
           {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "description": "Optional offer sort order (`lastModifiedDate` default, `releaseDate`, or `title`).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "lastModifiedDate",
+                "releaseDate",
+                "title"
+              ]
+            }
+          },
+          {
             "name": "country",
             "in": "query",
             "required": false,

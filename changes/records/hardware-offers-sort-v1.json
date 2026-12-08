@@ -1,0 +1,27 @@
+{
+  "id": "hardware-offers-sort-v1",
+  "recordedDate": "2026-12-08",
+  "title": "Add sort parameter to /v1/hardware/{id}/offers",
+  "endpoints": [
+    {
+      "apiVersion": "v1",
+      "operationId": "listHardwareOffers",
+      "method": "GET",
+      "path": "/v1/hardware/{id}/offers",
+      "type": "changed",
+      "compatibility": "compatible",
+      "before": "GET /v1/hardware/{id}/offers always sorted matching offers by lastModifiedDate:desc,id:asc and rejected a sort query parameter.",
+      "after": "GET /v1/hardware/{id}/offers accepts sort=lastModifiedDate|releaseDate|title (defaulting to lastModifiedDate) across both OpenSearch compatibility modes and MongoDB exact mode, with matching keyset cursor bindings.",
+      "clientAction": "None"
+    }
+  ],
+  "verification": [
+    "cd rust && cargo fmt --all -- --check",
+    "cd rust && cargo clippy -p egdata-routes-v1 -p egdata-core --tests -- -D warnings",
+    "cd rust && cargo test -p egdata-routes-v1 hardware",
+    "cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers",
+    "pnpm openapi:check",
+    "pnpm docs:check",
+    "pnpm release:check --base origin/main"
+  ]
+}

@@ -39,7 +39,10 @@ use super::{
     item_serialization::stored_item,
     offer_price_history::stored_date,
     offers::ordered,
-    system::{cursor_scalar_bson, fetch_prices_by_offer_id, internal_error, localize_offers},
+    system::{
+        cursor_date_bson, cursor_scalar_bson, fetch_prices_by_offer_id, internal_error,
+        localize_offers,
+    },
 };
 use crate::state::AppState;
 
@@ -563,6 +566,129 @@ async fn resolve_offer_ids(
     Ok(offer_ids.into_iter().collect())
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum OfferSort {
+    LastModifiedDate,
+    ReleaseDate,
+    Title,
+}
+
+impl OfferSort {
+    fn parse(raw: Option<&str>) -> Result<Self, ProblemError> {
+        let Some(raw) = raw else {
+            return Ok(Self::LastModifiedDate);
+        };
+        match raw.trim() {
+            "lastModifiedDate" => Ok(Self::LastModifiedDate),
+            "releaseDate" => Ok(Self::ReleaseDate),
+            "title" => Ok(Self::Title),
+            _ => Err(invalid_query(
+                "sort",
+                "INVALID_ENUM",
+                "The `sort` parameter must be 'lastModifiedDate', 'releaseDate' or 'title'.",
+            )),
+        }
+    }
+
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::LastModifiedDate => "lastModifiedDate",
+            Self::ReleaseDate => "releaseDate",
+            Self::Title => "title",
+        }
+    }
+
+    const fn ordering(self) -> &'static str {
+        match self {
+            Self::LastModifiedDate => "lastModifiedDate:desc,id:asc",
+            Self::ReleaseDate => "releaseDate:desc,id:asc",
+            Self::Title => "title:asc,id:asc",
+        }
+    }
+
+    fn mongo_fields(self) -> [MongoSortField; 2] {
+        match self {
+            Self::LastModifiedDate => [
+                MongoSortField::new("lastModifiedDate", SortDirection::Desc, NullsOrder::Last),
+                MongoSortField::new("id", SortDirection::Asc, NullsOrder::Last),
+            ],
+            Self::ReleaseDate => [
+                MongoSortField::new("releaseDate", SortDirection::Desc, NullsOrder::Last),
+                MongoSortField::new("id", SortDirection::Asc, NullsOrder::Last),
+            ],
+            Self::Title => [
+                MongoSortField::new("title", SortDirection::Asc, NullsOrder::Last),
+                MongoSortField::new("id", SortDirection::Asc, NullsOrder::Last),
+            ],
+        }
+    }
+
+    fn opensearch_sort(self) -> Value {
+        match self {
+            Self::LastModifiedDate => json!([
+                { "lastModifiedDate": { "order": "desc", "missing": "_last" } },
+                { "id.keyword": { "order": "asc", "missing": "_last" } }
+            ]),
+            Self::ReleaseDate => json!([
+                { "releaseDate": { "order": "desc", "missing": "_last" } },
+                { "id.keyword": { "order": "asc", "missing": "_last" } }
+            ]),
+            Self::Title => json!([
+                { "title.keyword": { "order": "asc", "missing": "_last" } },
+                { "id.keyword": { "order": "asc", "missing": "_last" } }
+            ]),
+        }
+    }
+}
+
+fn decode_offer_cursor(
+    state: &AppState,
+    cursor: Option<&str>,
+    bind: &CursorBinding,
+    sort: OfferSort,
+) -> Result<Option<Document>, ProblemError> {
+    let Some(token) = cursor else {
+        return Ok(None);
+    };
+    let tuple = decode_for(state, token, bind)?;
+    let fields = sort.mongo_fields();
+    let bson_tuple: Vec<Bson> = tuple
+        .iter()
+        .enumerate()
+        .map(|(index, value)| {
+            if index == 0 && matches!(sort, OfferSort::LastModifiedDate | OfferSort::ReleaseDate) {
+                cursor_date_bson(value)
+            } else {
+                cursor_scalar_bson(value)
+            }
+        })
+        .collect();
+    mongo_keyset_filter(&fields, &bson_tuple).map(Some)
+}
+
+fn next_offer_cursor(
+    state: &AppState,
+    bind: &CursorBinding,
+    rows: &[Document],
+    has_more: bool,
+    sort: OfferSort,
+) -> Result<Option<String>, ProblemError> {
+    let Some(last) = rows.last().filter(|_| has_more) else {
+        return Ok(None);
+    };
+    let primary = match sort {
+        OfferSort::LastModifiedDate => last.get("lastModifiedDate").and_then(stored_date).into(),
+        OfferSort::ReleaseDate => last.get("releaseDate").and_then(stored_date).into(),
+        OfferSort::Title => last.get("title").and_then(stored_identifier).into(),
+    };
+    let id = last
+        .get("id")
+        .and_then(stored_identifier)
+        .filter(|s| !s.is_empty())
+        .into();
+    encode_for(state, bind, &[primary, id]).map(Some)
+}
+
 fn decode_item_cursor(
     state: &AppState,
     cursor: Option<&str>,
@@ -628,6 +754,7 @@ async fn offers_impl(
             "includeGeneric",
             "offerType",
             "title",
+            "sort",
             "country",
             "locale",
             "limit",
@@ -650,6 +777,7 @@ async fn offers_impl(
     .unwrap_or(true);
     let offer_types = parse_csv(query.get("offerType").map(String::as_str));
     let title = non_empty_trimmed(query.get("title").map(String::as_str)).map(str::to_owned);
+    let sort = OfferSort::parse(query.get("sort").map(String::as_str))?;
     let region = regional_params(
         query.get("country").map(String::as_str),
         query.get("locale").map(String::as_str),
@@ -664,11 +792,12 @@ async fn offers_impl(
             ("tier".into(), json!(tier)),
             ("offerType".into(), json!(offer_types)),
             ("title".into(), json!(title)),
+            ("sort".into(), json!(sort.as_str())),
         ]);
         let bind = binding(
             "hardware.offers",
             Some(filters),
-            "lastModifiedDate:desc,id:asc",
+            sort.ordering(),
             &region.country,
             &region.locale,
             page.limit,
@@ -681,6 +810,7 @@ async fn offers_impl(
             ("tier", json!(tier)),
             ("offerType", json!(offer_types)),
             ("title", json!(title)),
+            ("sort", json!(sort.as_str())),
             ("region", json!(region.region)),
             ("locale", json!(region.locale)),
             ("limit", json!(page.limit)),
@@ -708,7 +838,7 @@ async fn offers_impl(
             cache_parts,
             HARDWARE_RELATIONS_TTL,
             || async {
-                let after = decode_item_cursor(state, page.cursor.as_deref(), &bind)?;
+                let after = decode_offer_cursor(state, page.cursor.as_deref(), &bind, sort)?;
                 let offer_ids = resolve_offer_ids(
                     state,
                     &id,
@@ -739,6 +869,7 @@ async fn offers_impl(
                     Some(after) => combine_filters(base.clone(), after),
                     None => base.clone(),
                 };
+                let sort_fields = sort.mongo_fields();
                 let (rows, total) = counted_page(
                     state,
                     "hardware.offers",
@@ -749,7 +880,7 @@ async fn offers_impl(
                     PageRead::Find(
                         filter,
                         MongoFindOptions {
-                            sort: Some(mongo_sort_spec(&*ITEM_SORT)),
+                            sort: Some(mongo_sort_spec(&sort_fields)),
                             limit: Some(i64::from(page.limit) + 1),
                             ..Default::default()
                         },
@@ -757,7 +888,7 @@ async fn offers_impl(
                 )
                 .await?;
                 let trimmed = trim_page(rows, page.limit as usize);
-                let next = next_item_cursor(state, &bind, &trimmed.items, trimmed.has_more)?;
+                let next = next_offer_cursor(state, &bind, &trimmed.items, trimmed.has_more, sort)?;
                 let json_rows: Vec<Value> = trimmed
                     .items
                     .into_iter()
@@ -827,11 +958,12 @@ async fn offers_impl(
             ("includeGeneric".into(), json!(include_generic)),
             ("offerType".into(), json!(offer_types)),
             ("title".into(), json!(title)),
+            ("sort".into(), json!(sort.as_str())),
         ]);
         let bind = binding(
             "hardware.offers",
             Some(filters),
-            "lastModifiedDate:desc,id:asc",
+            sort.ordering(),
             &region.country,
             &region.locale,
             page.limit,
@@ -844,6 +976,7 @@ async fn offers_impl(
             ("includeGeneric", json!(include_generic)),
             ("offerType", json!(offer_types)),
             ("title", json!(title)),
+            ("sort", json!(sort.as_str())),
             ("region", json!(region.region)),
             ("locale", json!(region.locale)),
             ("limit", json!(page.limit)),
@@ -902,10 +1035,7 @@ async fn offers_impl(
                             "filter": os_filters,
                         }
                     },
-                    "sort": [
-                        { "lastModifiedDate": { "order": "desc", "missing": "_last" } },
-                        { "id.keyword": { "order": "asc", "missing": "_last" } }
-                    ]
+                    "sort": sort.opensearch_sort()
                 });
                 if let Some(after) = search_after {
                     body["search_after"] = json!(after);
@@ -934,7 +1064,7 @@ async fn offers_impl(
                             Some(sort) => sort.clone(),
                             None => vec![
                                 last["_source"]
-                                    .get("lastModifiedDate")
+                                    .get(sort.as_str())
                                     .cloned()
                                     .unwrap_or(Value::Null),
                                 last["_source"].get("id").cloned().unwrap_or(Value::Null),
@@ -1953,6 +2083,7 @@ mod tests {
                     "namespace": "ns1",
                     "title": "Alpha Game",
                     "offerType": "BASE_GAME",
+                    "releaseDate": t2,
                     "lastModifiedDate": t1,
                     "items": [{ "id": "item-1", "namespace": "ns1" }],
                 },
@@ -1962,6 +2093,7 @@ mod tests {
                     "namespace": "ns2",
                     "title": "Beta DLC",
                     "offerType": "DLC",
+                    "releaseDate": t1,
                     "lastModifiedDate": t2,
                     "items": [],
                 },
@@ -2056,6 +2188,44 @@ mod tests {
         let b2 = read_json(page2).await;
         assert_eq!(b2["data"][0]["id"], "offer-2");
 
+        // Exact mode sort=releaseDate flips order (offer-2 has newer releaseDate t1) and paginates
+        let by_release_p1 = app
+            .clone()
+            .oneshot(req(
+                "/v1/hardware/hw_gpu_geforce-gtx-680/offers?mode=exact&sort=releaseDate&limit=1",
+            ))
+            .await
+            .unwrap();
+        assert_eq!(by_release_p1.status(), StatusCode::OK);
+        let rel1 = read_json(by_release_p1).await;
+        assert_eq!(rel1["data"][0]["id"], "offer-2");
+        let rel_cursor = rel1["meta"]["pagination"]["nextCursor"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let by_release_p2 = app
+            .clone()
+            .oneshot(req(&format!(
+                "/v1/hardware/hw_gpu_geforce-gtx-680/offers?mode=exact&sort=releaseDate&limit=1&cursor={rel_cursor}"
+            )))
+            .await
+            .unwrap();
+        assert_eq!(by_release_p2.status(), StatusCode::OK);
+        assert_eq!(read_json(by_release_p2).await["data"][0]["id"], "offer-1");
+
+        // Exact mode sort=title sorts alphabetically (Alpha Game before Beta DLC)
+        let by_title = app
+            .clone()
+            .oneshot(req(
+                "/v1/hardware/hw_gpu_geforce-gtx-680/offers?mode=exact&sort=title&limit=2",
+            ))
+            .await
+            .unwrap();
+        assert_eq!(by_title.status(), StatusCode::OK);
+        let tb = read_json(by_title).await;
+        assert_eq!(tb["data"][0]["id"], "offer-1");
+        assert_eq!(tb["data"][1]["id"], "offer-2");
+
         // Filter by platform, tier, offerType, title
         let filtered = app
             .clone()
@@ -2106,6 +2276,7 @@ mod tests {
             "/v1/hardware/hw_gpu_geforce-gtx-680/offers?platform=linux",
             "/v1/hardware/hw_gpu_geforce-gtx-680/offers?tier=ultra",
             "/v1/hardware/hw_gpu_geforce-gtx-680/offers?mode=turbo",
+            "/v1/hardware/hw_gpu_geforce-gtx-680/offers?sort=bogus",
             "/v1/hardware/hw_gpu_geforce-gtx-680/offers?includeGeneric=maybe",
             &format!(
                 "/v1/hardware/hw_gpu_geforce-gtx-680/offers?title={}",
@@ -2264,6 +2435,14 @@ mod tests {
             Ok(json!({
                 "hits": { "total": { "value": 0, "relation": "eq" }, "hits": [] }
             })),
+            // Compatibility mode sort=releaseDate
+            Ok(json!({
+                "hits": { "total": { "value": 0, "relation": "eq" }, "hits": [] }
+            })),
+            // Compatibility mode sort=title
+            Ok(json!({
+                "hits": { "total": { "value": 0, "relation": "eq" }, "hits": [] }
+            })),
             // OpenSearch failure -> 503
             Err(CoreError::Internal("opensearch down".into())),
             // Malformed OpenSearch payload -> 500
@@ -2355,6 +2534,22 @@ mod tests {
         assert_eq!(soc_body["meta"]["compatibility"]["platform"], "macos");
         assert_eq!(soc_body["meta"]["compatibility"]["hasScore"], true);
 
+        // OpenSearch compatibility sort=releaseDate and sort=title
+        let os_rel = app
+            .clone()
+            .oneshot(req(
+                "/v1/hardware/hw_gpu_geforce-gtx-680/offers?sort=releaseDate",
+            ))
+            .await
+            .unwrap();
+        assert_eq!(os_rel.status(), StatusCode::OK);
+        let os_title = app
+            .clone()
+            .oneshot(req("/v1/hardware/hw_gpu_geforce-gtx-680/offers?sort=title"))
+            .await
+            .unwrap();
+        assert_eq!(os_title.status(), StatusCode::OK);
+
         // Invalid search cursor -> 400
         let bad_cur = app
             .clone()
@@ -2408,6 +2603,20 @@ mod tests {
         let q4 = queries[4].1.to_string();
         assert!(q4.contains("requirements.macos.minimum.computed.gpuScore.point"));
         assert!(q4.contains("requirements.macos.minimum.computed.cpuScore.point"));
+        assert_eq!(
+            queries[5].1["sort"],
+            json!([
+                { "releaseDate": { "order": "desc", "missing": "_last" } },
+                { "id.keyword": { "order": "asc", "missing": "_last" } }
+            ])
+        );
+        assert_eq!(
+            queries[6].1["sort"],
+            json!([
+                { "title.keyword": { "order": "asc", "missing": "_last" } },
+                { "id.keyword": { "order": "asc", "missing": "_last" } }
+            ])
+        );
     }
 
     #[tokio::test]

@@ -2,6 +2,17 @@
 
 Generated from validated change records. Recorded dates are not deployment dates.
 
+## 2026-12-08 — Add sort parameter to /v1/hardware/&#123;id&#125;/offers
+
+Record: [hardware-offers-sort-v1](https://github.com/egdata-app/egdata-api/blob/main/changes/records/hardware-offers-sort-v1.json).
+
+- **v1 GET /v1/hardware/&#123;id&#125;/offers** (listHardwareOffers; changed; compatible)
+  - Before: GET /v1/hardware/&#123;id&#125;/offers always sorted matching offers by lastModifiedDate:desc,id:asc and rejected a sort query parameter.
+  - After: GET /v1/hardware/&#123;id&#125;/offers accepts sort=lastModifiedDate|releaseDate|title (defaulting to lastModifiedDate) across both OpenSearch compatibility modes and MongoDB exact mode, with matching keyset cursor bindings.
+  - Client action: None
+
+Verification: cd rust && cargo fmt --all -- --check; cd rust && cargo clippy -p egdata-routes-v1 -p egdata-core --tests -- -D warnings; cd rust && cargo test -p egdata-routes-v1 hardware; cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers; pnpm openapi:check; pnpm docs:check; pnpm release:check --base origin/main.
+
 ## 2026-12-07 — Expose hardware performance scores and add score-based compatibility matching to /v1/hardware/&#123;id&#125;/offers
 
 Record: [hardware-compatibility-scoring-v1](https://github.com/egdata-app/egdata-api/blob/main/changes/records/hardware-compatibility-scoring-v1.json).
