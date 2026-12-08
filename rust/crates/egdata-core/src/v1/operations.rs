@@ -1804,6 +1804,7 @@ fn hardware_operations() -> Vec<V1OperationMetadata> {
                 query_parameter("includeGeneric", "Whether compatibility modes include offers whose requirements for this component are generic-only or unconstrained (default `true`).", json!({ "type": "boolean" }), Some(false)),
                 query_parameter("offerType", "Optional comma-separated offerType filter.", json!({ "type": "string", "maxLength": 500 }), Some(false)),
                 query_parameter("title", "Optional case-insensitive title filter (OpenSearch match in compatibility modes, substring regex in `exact` mode).", json!({ "type": "string", "maxLength": 200 }), Some(false)),
+                query_parameter("sort", "Optional offer sort order (`lastModifiedDate` default, `releaseDate`, or `creationDate`).", json!({ "type": "string", "enum": ["lastModifiedDate", "releaseDate", "creationDate"] }), Some(false)),
                 country_parameter(),
                 locale_parameter(),
                 limit_parameter(100),

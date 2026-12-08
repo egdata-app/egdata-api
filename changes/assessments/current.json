@@ -1,63 +1,39 @@
 {
-  "baseCommit": "a19e796bd49739f1770ed5f9a25ce7f640cb7b8b",
-  "diffHash": "698aa9820f8a6e0bea2cdd442b0d35ce474354bf98975d4f8c7c0a3107ef19ae",
+  "baseCommit": "d2144836309dd085ae1681bed19d84f9c74296c4",
+  "diffHash": "639731cdbb6dc6697968c3434a7dd0e6708b46dac13fd98117c663522bb067ac",
   "operations": [
     {
       "endpoint": "v1:getHardware",
-      "impact": "public",
-      "reason": "GET /v1/hardware/{id} now also returns researchedSpecs and sanitized public performanceEstimates (omitting internal modelVersion/promptVersion), recorded in hardware-compatibility-scoring-v1.",
-      "records": [
-        "hardware-compatibility-scoring-v1"
-      ]
+      "impact": "none",
+      "reason": "GET /v1/hardware/{id} (detail_impl) was not modified and continues to return the public hardware catalog entry.",
+      "records": []
     },
     {
       "endpoint": "v1:listHardware",
-      "impact": "public",
-      "reason": "GET /v1/hardware now also accepts kind=soc and returns researchedSpecs and sanitized public performanceEstimates on each catalog entry, recorded in hardware-compatibility-scoring-v1.",
-      "records": [
-        "hardware-compatibility-scoring-v1"
-      ]
+      "impact": "none",
+      "reason": "GET /v1/hardware (list_impl) was not modified and continues to list public hardware catalog entries.",
+      "records": []
     },
     {
       "endpoint": "v1:listHardwareItems",
       "impact": "none",
-      "reason": "GET /v1/hardware/{id}/items (items_impl and resolve_offer_ids) was not modified and continues to resolve items linked to offers explicitly referencing the hardwareId.",
+      "reason": "GET /v1/hardware/{id}/items (items_impl) was not modified and continues to resolve items linked to offers referencing the hardware entry.",
       "records": []
     },
     {
       "endpoint": "v1:listHardwareOffers",
       "impact": "public",
-      "reason": "GET /v1/hardware/{id}/offers now defaults to mode=playable score-based compatibility querying over indexed OpenSearch egdata.offers tier score floors with VRAM, unified-memory, and graphics API gates, adds mode=playable|strict|borderline|exact and includeGeneric, returns meta.compatibility, and preserves exact MongoDB hardwareId matching under mode=exact, recorded in hardware-compatibility-scoring-v1.",
+      "reason": "GET /v1/hardware/{id}/offers now accepts sort=lastModifiedDate|releaseDate|creationDate (defaulting to lastModifiedDate) across both OpenSearch compatibility modes and MongoDB exact mode, with matching keyset cursor bindings, recorded in hardware-offers-sort-v1.",
       "records": [
-        "hardware-compatibility-scoring-v1"
+        "hardware-offers-sort-v1"
       ]
     }
   ],
   "unknownFiles": [
     {
-      "file": "rust/crates/egdata-core/src/hardware.rs",
-      "reason": "Adds pure hardware capability extraction, public performanceEstimates serialization, and OpenSearch compatibility filter builders used by the /v1/hardware endpoints.",
-      "endpoints": [
-        "v1:listHardware",
-        "v1:getHardware",
-        "v1:listHardwareOffers"
-      ]
-    },
-    {
-      "file": "rust/crates/egdata-core/src/lib.rs",
-      "reason": "Exports the new hardware module in egdata-core for the /v1/hardware endpoints.",
-      "endpoints": [
-        "v1:listHardware",
-        "v1:getHardware",
-        "v1:listHardwareOffers"
-      ]
-    },
-    {
       "file": "rust/crates/egdata-core/src/v1/operations.rs",
-      "reason": "Updates OpenAPI operation descriptions and query parameter schemas for listHardware, getHardware, and listHardwareOffers.",
+      "reason": "Adds the optional sort query parameter schema to the listHardwareOffers OpenAPI operation metadata.",
       "endpoints": [
-        "v1:listHardware",
-        "v1:getHardware",
         "v1:listHardwareOffers"
       ]
     }
