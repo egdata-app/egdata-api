@@ -186,6 +186,11 @@ const queryVectorize = async (
   );
 };
 
+export const embedQuery = async (query: string): Promise<number[]> => {
+  const config = getVectorizeConfig();
+  return generateEmbedding(query, config);
+};
+
 export const queryOffersWithNaturalLanguage = async (
   query: string,
   topK: number,

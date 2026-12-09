@@ -1,6 +1,12 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { opensearch } from "../../clients/opensearch.js";
+import {
+  extractTopIdsFromHits,
+  getScryClient,
+  getSearchBackend,
+  maybeShadowCompare,
+} from "../../clients/scry.js";
 import { Seller } from "../../models/index.js";
 import { attributesToObject } from "../../utils/attributes-to-object.js";
 import { localizeOffers } from "../../utils/offer-localization.js";
@@ -133,6 +139,89 @@ app.get("/multisearch/offers", async (c) => {
     }),
     60,
     async () => {
+      const backend = getSearchBackend();
+      const searchAfter = cursor ? decodeCursor(cursor, binding) : undefined;
+      const scryReq = {
+        ...(text ? { query: text } : {}),
+        filters: {
+          ...(filters.offerType ? { offerType: filters.offerType } : {}),
+          ...(filters.tags.length ? { tags: filters.tags } : {}),
+          ...(filters.categories.length
+            ? { categories: filters.categories }
+            : {}),
+          ...(filters.customAttributes.length
+            ? { customAttributes: filters.customAttributes }
+            : {}),
+          ...(filters.seller ? { seller: filters.seller } : {}),
+          ...(filters.developerDisplayName
+            ? { developerDisplayName: filters.developerDisplayName }
+            : {}),
+          ...(filters.publisherDisplayName
+            ? { publisherDisplayName: filters.publisherDisplayName }
+            : {}),
+          ...(filters.refundType ? { refundType: filters.refundType } : {}),
+          ...(filters.isCodeRedemptionOnly !== null
+            ? { isCodeRedemptionOnly: filters.isCodeRedemptionOnly }
+            : {}),
+          ...(filters.excludeBlockchain !== null
+            ? { excludeBlockchain: filters.excludeBlockchain }
+            : {}),
+          ...(filters.pastGiveaways !== null
+            ? { pastGiveaways: filters.pastGiveaways }
+            : {}),
+          ...(filters.onSale !== null ? { onSale: filters.onSale } : {}),
+          ...(filters.isLowestPrice !== null
+            ? { isLowestPrice: filters.isLowestPrice }
+            : {}),
+          ...(filters.isLowestPriceEver !== null
+            ? { isLowestPriceEver: filters.isLowestPriceEver }
+            : {}),
+          ...(filters.priceMin !== null || filters.priceMax !== null
+            ? {
+                price: {
+                  ...(filters.priceMin !== null ? { min: filters.priceMin } : {}),
+                  ...(filters.priceMax !== null ? { max: filters.priceMax } : {}),
+                },
+              }
+            : {}),
+          ...(filters.sortBy ? { sortBy: filters.sortBy } : {}),
+          sortDir,
+          facets: "none",
+          fields: "full",
+          region,
+          locale,
+          limit,
+          ...(searchAfter ? { searchAfter } : {}),
+        },
+      };
+
+      if (backend === "scry") {
+        let scryResp: Record<string, any>;
+        try {
+          scryResp = await getScryClient().multisearchOffers(scryReq);
+        } catch {
+          throw unavailable("Offer search is temporarily unavailable.");
+        }
+        const hits = Array.isArray(scryResp.hits) ? scryResp.hits : [];
+        const hasMore = Boolean(scryResp.hasMore);
+        const nextSort = Array.isArray(scryResp.nextSearchAfter)
+          ? (scryResp.nextSearchAfter as Array<string | number | null>)
+          : null;
+        return {
+          hits,
+          pagination: pageMeta(
+            limit,
+            hasMore,
+            hasMore && nextSort ? encodeCursor(binding, nextSort) : null,
+            Number(scryResp.total ?? 0),
+          ),
+          result: {
+            tookMs: Number(scryResp.tookMs ?? 0),
+            timedOut: false,
+          },
+        };
+      }
+
       const must: Array<Record<string, unknown>> = [];
       const filter: Array<Record<string, unknown>> = [];
       if (text) {
@@ -269,7 +358,7 @@ app.get("/multisearch/offers", async (c) => {
         { "id.keyword": { order: "asc", missing: "_last" } },
       ];
 
-      const searchAfter = cursor ? decodeCursor(cursor, binding) : undefined;
+      const searchAfterOpensearch = searchAfter;
       let response: any;
       try {
         response = await searchOpenSearch({
@@ -279,7 +368,9 @@ app.get("/multisearch/offers", async (c) => {
             track_total_hits: true,
             query: { bool: { must, filter } },
             sort,
-            ...(searchAfter ? { search_after: searchAfter } : {}),
+            ...(searchAfterOpensearch
+              ? { search_after: searchAfterOpensearch }
+              : {}),
           },
         });
       } catch {
@@ -298,8 +389,21 @@ app.get("/multisearch/offers", async (c) => {
         locale,
       );
       const lastSort = items.at(-1)?.sort;
+      const serializedHits = localized.map((offer) => serializeOffer(offer));
+      const tookMs = Number(response.body.took ?? 0);
+      if (backend === "shadow") {
+        maybeShadowCompare(
+          "multisearch.offers",
+          {
+            total: typeof total === "number" ? total : null,
+            tookMs,
+            topIds: extractTopIdsFromHits(serializedHits, 10),
+          },
+          (timeoutMs) => getScryClient().multisearchOffers(scryReq, timeoutMs),
+        );
+      }
       return {
-        hits: localized.map((offer) => serializeOffer(offer)),
+        hits: serializedHits,
         pagination: pageMeta(
           limit,
           hasMore,
@@ -309,7 +413,7 @@ app.get("/multisearch/offers", async (c) => {
           total,
         ),
         result: {
-          tookMs: response.body.took ?? 0,
+          tookMs,
           timedOut: Boolean(response.body.timed_out),
         },
       };
@@ -351,6 +455,48 @@ app.get("/multisearch/items", async (c) => {
     }),
     60,
     async () => {
+      const backend = getSearchBackend();
+      const searchAfter = cursor ? decodeCursor(cursor, binding) : undefined;
+      const scryReq = {
+        ...(query.query ? { query: query.query } : {}),
+        ...(query.type ? { type: query.type } : {}),
+        limit,
+        ...(searchAfter ? { searchAfter } : {}),
+      };
+      if (backend === "scry") {
+        let scryResp: Record<string, any>;
+        try {
+          scryResp = await getScryClient().multisearchItems(scryReq);
+        } catch {
+          throw unavailable("Item search is temporarily unavailable.");
+        }
+        const rawHits = (
+          Array.isArray(scryResp.hits) ? scryResp.hits : []
+        ) as Array<Record<string, any>>;
+        const hasMore = Boolean(scryResp.hasMore);
+        const nextSort = Array.isArray(scryResp.nextSearchAfter)
+          ? (scryResp.nextSearchAfter as Array<string | number | null>)
+          : null;
+        return {
+          hits: rawHits.map((source) => ({
+            ...(serializeValue(source) as Record<string, unknown>),
+            customAttributes: source.customAttributes
+              ? attributesToObject(source.customAttributes as never)
+              : {},
+          })),
+          pagination: pageMeta(
+            limit,
+            hasMore,
+            hasMore && nextSort ? encodeCursor(binding, nextSort) : null,
+            Number(scryResp.total ?? 0),
+          ),
+          result: {
+            tookMs: Number(scryResp.tookMs ?? 0),
+            timedOut: false,
+          },
+        };
+      }
+
       const must: Array<Record<string, unknown>> = [];
       const filter: Array<Record<string, unknown>> = [
         { bool: { must_not: { term: { "namespace.keyword": "ue" } } } },
@@ -366,7 +512,6 @@ app.get("/multisearch/items", async (c) => {
       if (query.type) {
         filter.push({ term: { "entitlementType.keyword": query.type } });
       }
-      const searchAfter = cursor ? decodeCursor(cursor, binding) : undefined;
       let response: any;
       try {
         response = await searchOpenSearch({
@@ -392,16 +537,29 @@ app.get("/multisearch/items", async (c) => {
       const { items, hasMore } = trimPage(rawHits, limit);
       const total = openSearchTotalHits(response.body.hits.total);
       const lastSort = items.at(-1)?.sort;
+      const hits = items.map((hit) => {
+        const source = hit._source ?? {};
+        return {
+          ...(serializeValue(source) as Record<string, unknown>),
+          customAttributes: source.customAttributes
+            ? attributesToObject(source.customAttributes as never)
+            : {},
+        };
+      });
+      const tookMs = Number(response.body.took ?? 0);
+      if (backend === "shadow") {
+        maybeShadowCompare(
+          "multisearch.items",
+          {
+            total: typeof total === "number" ? total : null,
+            tookMs,
+            topIds: extractTopIdsFromHits(hits, 10),
+          },
+          (timeoutMs) => getScryClient().multisearchItems(scryReq, timeoutMs),
+        );
+      }
       return {
-        hits: items.map((hit) => {
-          const source = hit._source ?? {};
-          return {
-            ...(serializeValue(source) as Record<string, unknown>),
-            customAttributes: source.customAttributes
-              ? attributesToObject(source.customAttributes as never)
-              : {},
-          };
-        }),
+        hits,
         pagination: pageMeta(
           limit,
           hasMore,
@@ -411,7 +569,7 @@ app.get("/multisearch/items", async (c) => {
           total,
         ),
         result: {
-          tookMs: response.body.took ?? 0,
+          tookMs,
           timedOut: Boolean(response.body.timed_out),
         },
       };
@@ -438,6 +596,34 @@ app.get("/multisearch/sellers", async (c) => {
     }),
     300,
     async () => {
+      const backend = getSearchBackend();
+      const scryReq = {
+        ...(query.query ? { query: query.query } : {}),
+        limit,
+      };
+      if (backend === "scry") {
+        let scryResp: Record<string, any>;
+        try {
+          scryResp = await getScryClient().multisearchSellers(scryReq);
+        } catch {
+          throw unavailable("Seller search is temporarily unavailable.");
+        }
+        const rawHits = (
+          Array.isArray(scryResp.hits) ? scryResp.hits : []
+        ) as Array<Record<string, any>>;
+        return {
+          hits: rawHits
+            .map((hit) =>
+              serializeSeller(hit.seller ?? { id: hit.id, name: hit.name }),
+            )
+            .filter(Boolean),
+          result: {
+            tookMs: Number(scryResp.tookMs ?? 0),
+            timedOut: false,
+          },
+        };
+      }
+
       const filters: Array<Record<string, unknown>> = [];
       if (query.query) {
         filters.push({
@@ -470,12 +656,25 @@ app.get("/multisearch/sellers", async (c) => {
           ? await Seller.find({ _id: { $in: sellerIds } }).lean()
           : [];
       const byId = new Map(docs.map((doc) => [String(doc._id), doc]));
+      const hits = sellerIds
+        .map((id) => serializeSeller(byId.get(id)))
+        .filter(Boolean);
+      const tookMs = Number(response.body.took ?? 0);
+      if (backend === "shadow") {
+        maybeShadowCompare(
+          "multisearch.sellers",
+          {
+            total: hits.length,
+            tookMs,
+            topIds: extractTopIdsFromHits(hits, 10),
+          },
+          (timeoutMs) => getScryClient().multisearchSellers(scryReq, timeoutMs),
+        );
+      }
       return {
-        hits: sellerIds
-          .map((id) => serializeSeller(byId.get(id)))
-          .filter(Boolean),
+        hits,
         result: {
-          tookMs: response.body.took ?? 0,
+          tookMs,
           timedOut: Boolean(response.body.timed_out),
         },
       };

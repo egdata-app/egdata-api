@@ -26,11 +26,16 @@ use std::collections::BTreeMap;
 use super::{
     RouteGroup,
     helpers::{V1ErrorResponse, parse_validated_query, v1_cache_get, v1_cache_key, v1_cache_set},
+    scry_adapter::{
+        ShadowSummary, build_facet_search_request, build_offer_search_request,
+        extract_top_ids_from_hits, scry_changelog_cursor_to_tuple, scry_facets_to_opensearch,
+        should_sample_shadow, spawn_shadow_compare, tuple_to_scry_changelog_cursor,
+    },
     system::internal_error,
 };
 use crate::{
-    state::AppState,
     helpers::{V1RequestContext, json_success, parse_strict_query_uri},
+    state::{AppState, SearchBackend},
 };
 
 const SEARCH_V2_KEYS: &[&str] = &[
@@ -1019,6 +1024,97 @@ async fn search_v2_offers(
     }
     let after = apply_cursor(&state, &binding, pagination.cursor.as_deref(), now)
         .map_err(|e| fail(e, &uri, id.clone()))?;
+    let scry_req = build_offer_search_request(
+        &normalized,
+        sort_by,
+        dir,
+        facets,
+        fields,
+        region,
+        &rp.locale,
+        limit,
+        after.as_deref(),
+        now,
+    );
+    if state.config.search_backend == SearchBackend::Scry {
+        let scry_resp = state.scry.search_offers(&scry_req).await.map_err(|_| {
+            fail(
+                ProblemError::new(
+                    503,
+                    "SEARCH_UNAVAILABLE",
+                    "Offer search is temporarily unavailable. Please retry shortly.",
+                )
+                .with_headers(BTreeMap::from([("Retry-After".into(), "1".into())])),
+                &uri,
+                id.clone(),
+            )
+        })?;
+        let hits = scry_resp
+            .get("hits")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let has_more = scry_resp
+            .get("hasMore")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let next = if has_more {
+            scry_resp
+                .get("nextSearchAfter")
+                .and_then(Value::as_array)
+                .map(|sort| {
+                    egdata_core::v1::cursor::encode_search_cursor(
+                        &binding,
+                        sort,
+                        cursor_secret(&state).as_deref(),
+                        now,
+                        OFFER_FILTER_ORDER,
+                    )
+                })
+                .transpose()
+                .map_err(|e| fail(e, &uri, id.clone()))?
+        } else {
+            None
+        };
+        let total = scry_resp.get("total").and_then(Value::as_u64).unwrap_or(0);
+        let took_ms = scry_resp
+            .get("tookMs")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        let facets_val = if facets == "none" {
+            json!({})
+        } else {
+            scry_facets_to_opensearch(&scry_resp["facets"])
+        };
+        let meta = json!({
+            "country": rp.country,
+            "region": rp.region,
+            "locale": rp.locale,
+            "facets": facets_val,
+            "result": { "tookMs": took_ms, "timedOut": false },
+            "pagination": egdata_core::v1::page_meta(limit, has_more, next).with_total(json!(total))
+        });
+        let offers = json!(hits);
+        v1_cache_set(
+            state.cache.as_ref(),
+            &cache_key,
+            &json!({
+                "offers": offers,
+                "pagination": meta["pagination"],
+                "facets": meta["facets"],
+                "result": meta["result"]
+            }),
+            60,
+        )
+        .await;
+        return Ok(json_success(
+            &axum::http::Method::GET,
+            uri.path(),
+            &id,
+            offers,
+            Some(meta),
+        ));
+    }
     if let Some(after) = after {
         request["search_after"] = json!(after);
     }
@@ -1063,6 +1159,23 @@ async fn search_v2_offers(
         })
         .collect::<Result<_, _>>()
         .map_err(|e| fail(e, &uri, id.clone()))?;
+    if state.config.search_backend == SearchBackend::Shadow {
+        let scry = state.scry.clone();
+        let summary = ShadowSummary {
+            total: response["hits"]["total"]["value"]
+                .as_u64()
+                .or_else(|| response["hits"]["total"].as_u64()),
+            took_ms: response["took"].as_u64().unwrap_or(0),
+            top_ids: extract_top_ids_from_hits(&cards, 10),
+        };
+        spawn_shadow_compare(
+            "search.offers",
+            state.config.scry_shadow_sample_rate,
+            state.config.scry_shadow_timeout_ms,
+            summary,
+            async move { scry.search_offers(&scry_req).await },
+        );
+    }
     let meta = json!({
         "country": rp.country,
         "region": rp.region,
@@ -1278,6 +1391,58 @@ async fn search_offer_facets(
         );
         return Ok(cached_page(&uri, &id, &cached, "facets", meta));
     }
+    let scry_req = build_facet_search_request(
+        &normalized,
+        sort_by,
+        dir,
+        &sections,
+        region,
+        &rp.locale,
+        now,
+    );
+    if state.config.search_backend == SearchBackend::Scry {
+        let scry_resp = state.scry.search_facets(&scry_req).await.map_err(|_| {
+            fail(
+                ProblemError::new(
+                    503,
+                    "SEARCH_UNAVAILABLE",
+                    "Offer search is temporarily unavailable. Please retry shortly.",
+                )
+                .with_headers(BTreeMap::from([("Retry-After".into(), "1".into())])),
+                &uri,
+                id.clone(),
+            )
+        })?;
+        let facets = serialize_json_value(&scry_facets_to_opensearch(&scry_resp["facets"]));
+        let took_ms = scry_resp
+            .get("tookMs")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        let meta = json!({
+            "country": rp.country,
+            "region": rp.region,
+            "locale": rp.locale,
+            "sections": sections,
+            "result": { "tookMs": took_ms, "timedOut": false }
+        });
+        v1_cache_set(
+            state.cache.as_ref(),
+            &cache_key,
+            &json!({
+                "facets": facets,
+                "result": meta["result"]
+            }),
+            60,
+        )
+        .await;
+        return Ok(json_success(
+            &axum::http::Method::GET,
+            uri.path(),
+            &id,
+            facets,
+            Some(meta),
+        ));
+    }
     let response = state
         .opensearch
         .search("egdata.offers", &request)
@@ -1294,6 +1459,21 @@ async fn search_offer_facets(
                 id.clone(),
             )
         })?;
+    if state.config.search_backend == SearchBackend::Shadow {
+        let scry = state.scry.clone();
+        let summary = ShadowSummary {
+            total: None,
+            took_ms: response["took"].as_u64().unwrap_or(0),
+            top_ids: Vec::new(),
+        };
+        spawn_shadow_compare(
+            "search.facets",
+            state.config.scry_shadow_sample_rate,
+            state.config.scry_shadow_timeout_ms,
+            summary,
+            async move { scry.search_facets(&scry_req).await },
+        );
+    }
     let facets = response
         .get("aggregations")
         .filter(|v| !v.is_null())
@@ -1895,6 +2075,38 @@ async fn natural_language_search(
             id,
         ));
     }
+    if state.config.search_backend == SearchBackend::Scry
+        && let Ok(embedding) = state.vectorize.embed_query(query).await
+        && let Ok(scry_resp) = state
+            .scry
+            .search_semantic(&json!({
+                "vector": embedding,
+                "query": query,
+                "topK": top,
+                "region": regional.region,
+                "locale": regional.locale,
+                "fields": "full",
+            }))
+            .await
+        && let Some(scry_hits) = scry_resp.get("hits").and_then(Value::as_array)
+        && !scry_hits.is_empty()
+    {
+        let mapped: Vec<Value> = scry_hits
+            .iter()
+            .map(|hit| json!({ "score": hit["score"], "offer": hit["offer"] }))
+            .collect();
+        return Ok(json_success(
+            &axum::http::Method::POST,
+            uri.path(),
+            &id,
+            json!(mapped),
+            Some(json!({
+                "query": query,
+                "count": mapped.len(),
+                "locale": regional.locale
+            })),
+        ));
+    }
     let matches = state
         .vectorize
         .query_natural_language(query, top as usize)
@@ -1993,6 +2205,38 @@ async fn natural_language_search(
         .zip(localized)
         .map(|((score, _), offer)| json!({"score":score,"offer":serialize_json_offer(&offer, None, true)}))
         .collect();
+    if state.config.search_backend == SearchBackend::Shadow
+        && should_sample_shadow(state.config.scry_shadow_sample_rate)
+    {
+        let vectorize = state.vectorize.clone();
+        let scry = state.scry.clone();
+        let query_owned = query.to_owned();
+        let locale_owned = regional.locale.clone();
+        let region_owned = regional.region.clone();
+        let summary = ShadowSummary {
+            total: Some(matches.len() as u64),
+            took_ms: 0,
+            top_ids: extract_top_ids_from_hits(&matches, 10),
+        };
+        spawn_shadow_compare(
+            "search.natural-language",
+            1.0,
+            state.config.scry_shadow_timeout_ms,
+            summary,
+            async move {
+                let embedding = vectorize.embed_query(&query_owned).await?;
+                scry.search_semantic(&json!({
+                    "vector": embedding,
+                    "query": query_owned,
+                    "topK": top,
+                    "region": region_owned,
+                    "locale": locale_owned,
+                    "fields": "full",
+                }))
+                .await
+            },
+        );
+    }
     Ok(json_success(
         &axum::http::Method::POST,
         uri.path(),
@@ -2036,7 +2280,120 @@ async fn search_changelog(
         limit,
     };
     let now = (state.now)().timestamp_millis();
-    if q.get("query").is_none_or(|v| v.trim().is_empty()) {
+    let is_empty_query = q.get("query").is_none_or(|v| v.trim().is_empty());
+    if state.config.search_backend == SearchBackend::Scry {
+        let empty_cache_key = is_empty_query.then(|| {
+            v1_cache_key(
+                "search.changelog",
+                &BTreeMap::from([
+                    ("id", q.get("id").map_or(Value::Null, |v| json!(v))),
+                    ("type", q.get("type").map_or(Value::Null, |v| json!(v))),
+                    ("limit", json!(limit)),
+                    ("cursor", json!(pagination.cursor)),
+                ]),
+            )
+        });
+        if let Some(ref key) = empty_cache_key
+            && let Some(cached) = v1_cache_get(state.cache.as_ref(), key).await
+        {
+            let mut meta = cached_meta(json!({}), &cached, &["pagination"]);
+            meta["query"] = json!("");
+            return Ok(cached_page(&uri, &id, &cached, "hits", meta));
+        }
+        let after = apply_cursor(&state, &binding, pagination.cursor.as_deref(), now)
+            .map_err(|e| fail(e, &uri, id.clone()))?;
+        let mut scry_req = json!({
+            "query": q.get("query").map(|s| s.trim()).filter(|s| !s.is_empty()),
+            "type": q.get("type").filter(|v| !v.is_empty()),
+            "id": q.get("id").filter(|v| !v.is_empty()),
+            "excludeTypes": ["file", "achievements"],
+            "limit": limit,
+        });
+        if let Some(after_arr) = after.as_deref()
+            && let Some(cursor_obj) = tuple_to_scry_changelog_cursor(after_arr)
+        {
+            scry_req["searchAfter"] = cursor_obj;
+        }
+        let scry_resp = state.scry.search_changelog(&scry_req).await.map_err(|_| {
+            fail(
+                ProblemError::new(
+                    503,
+                    "SEARCH_UNAVAILABLE",
+                    "Changelog search is temporarily unavailable. Please retry shortly.",
+                )
+                .with_headers(BTreeMap::from([("Retry-After".into(), "1".into())])),
+                &uri,
+                id.clone(),
+            )
+        })?;
+        let hits = scry_resp
+            .get("hits")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let has_more = scry_resp
+            .get("hasMore")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let next = if has_more
+            && let Some(tuple) = scry_changelog_cursor_to_tuple(&scry_resp["nextSearchAfter"])
+        {
+            let cursor_vals: Vec<CursorSortValue> = tuple
+                .into_iter()
+                .map(|v| match v {
+                    Value::Number(n) => CursorSortValue::Number(n),
+                    Value::String(s) => CursorSortValue::String(s),
+                    _ => CursorSortValue::Null,
+                })
+                .collect();
+            Some(
+                egdata_core::v1::cursor::encode_cursor_with_filter_order(
+                    &binding,
+                    &cursor_vals,
+                    cursor_secret(&state).as_deref(),
+                    now,
+                    &["query", "type", "id"],
+                )
+                .map_err(|e| fail(e, &uri, id.clone()))?,
+            )
+        } else {
+            None
+        };
+        let total = scry_resp.get("total").and_then(Value::as_u64).unwrap_or(0);
+        let took_ms = scry_resp
+            .get("tookMs")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        let pagination_meta = egdata_core::v1::page_meta(limit, has_more, next).with_total(total);
+        if let Some(ref key) = empty_cache_key {
+            v1_cache_set(
+                state.cache.as_ref(),
+                key,
+                &json!({ "hits": hits, "pagination": pagination_meta }),
+                60,
+            )
+            .await;
+            return Ok(json_success(
+                &axum::http::Method::GET,
+                uri.path(),
+                &id,
+                json!(hits),
+                Some(json!({ "query": "", "pagination": pagination_meta })),
+            ));
+        }
+        return Ok(json_success(
+            &axum::http::Method::GET,
+            uri.path(),
+            &id,
+            json!(hits),
+            Some(json!({
+                "pagination": pagination_meta,
+                "query": q.get("query"),
+                "result": { "tookMs": took_ms, "timedOut": false }
+            })),
+        ));
+    }
+    if is_empty_query {
         let cache_key = v1_cache_key(
             "search.changelog",
             &BTreeMap::from([
@@ -2147,7 +2504,33 @@ async fn search_changelog(
             .into_iter()
             .map(|row| egdata_core::v1::bson_to_serialized_json(&bson::Bson::Document(row)))
             .collect::<Vec<_>>();
-        let pagination = egdata_core::v1::page_meta(limit, more, next).with_total(total);
+        let pagination = egdata_core::v1::page_meta(limit, more, next).with_total(total.clone());
+        if state.config.search_backend == SearchBackend::Shadow {
+            let scry = state.scry.clone();
+            let mut scry_req = json!({
+                "type": q.get("type").filter(|v| !v.is_empty()),
+                "id": q.get("id").filter(|v| !v.is_empty()),
+                "excludeTypes": ["file", "achievements"],
+                "limit": limit,
+            });
+            if let Some(after_arr) = after.as_deref()
+                && let Some(cursor_obj) = tuple_to_scry_changelog_cursor(after_arr)
+            {
+                scry_req["searchAfter"] = cursor_obj;
+            }
+            let summary = ShadowSummary {
+                total: total.as_u64(),
+                took_ms: 0,
+                top_ids: extract_top_ids_from_hits(&data, 10),
+            };
+            spawn_shadow_compare(
+                "search.changelog.empty",
+                state.config.scry_shadow_sample_rate,
+                state.config.scry_shadow_timeout_ms,
+                summary,
+                async move { scry.search_changelog(&scry_req).await },
+            );
+        }
         v1_cache_set(
             state.cache.as_ref(),
             &cache_key,
@@ -2181,7 +2564,7 @@ async fn search_changelog(
         filter.push(json!({"term":{"metadata.contextId.keyword":v}}));
     }
     let mut body = json!({"size":limit+1,"track_total_hits":true,"query":{"bool":{"must_not":filter,"must":must}},"sort":[{"timestamp":{"order":"desc","missing":"_last"}},{"metadata.contextId.keyword":{"order":"asc","missing":"_last"}},{"metadata.contextType.keyword":{"order":"asc","missing":"_last"}}]});
-    if let Some(after) = after {
+    if let Some(ref after) = after {
         body["search_after"] = json!(after);
     }
     let result = state
@@ -2221,6 +2604,35 @@ async fn search_changelog(
             row
         })
         .collect();
+    if state.config.search_backend == SearchBackend::Shadow {
+        let scry = state.scry.clone();
+        let mut scry_req = json!({
+            "query": q.get("query").map(|s| s.trim()).filter(|s| !s.is_empty()),
+            "type": q.get("type").filter(|v| !v.is_empty()),
+            "id": q.get("id").filter(|v| !v.is_empty()),
+            "excludeTypes": ["file", "achievements"],
+            "limit": limit,
+        });
+        if let Some(after_arr) = after.as_deref()
+            && let Some(cursor_obj) = tuple_to_scry_changelog_cursor(after_arr)
+        {
+            scry_req["searchAfter"] = cursor_obj;
+        }
+        let summary = ShadowSummary {
+            total: result["hits"]["total"]["value"]
+                .as_u64()
+                .or_else(|| result["hits"]["total"].as_u64()),
+            took_ms: result["took"].as_u64().unwrap_or(0),
+            top_ids: extract_top_ids_from_hits(&data, 10),
+        };
+        spawn_shadow_compare(
+            "search.changelog",
+            state.config.scry_shadow_sample_rate,
+            state.config.scry_shadow_timeout_ms,
+            summary,
+            async move { scry.search_changelog(&scry_req).await },
+        );
+    }
     Ok(json_success(
         &axum::http::Method::GET,
         uri.path(),
@@ -2335,6 +2747,111 @@ async fn multisearch_offers(
     let now = (state.now)().timestamp_millis();
     let search_after = apply_cursor(&state, &binding, pagination.cursor.as_deref(), now)
         .map_err(|e| fail(e, &uri, id.clone()))?;
+    let scry_req = {
+        let mut filter_map = values.as_object().cloned().unwrap_or_default();
+        filter_map.remove("query");
+        let pmin = filter_map.remove("priceMin").and_then(|v| v.as_i64());
+        let pmax = filter_map.remove("priceMax").and_then(|v| v.as_i64());
+        if pmin.is_some() || pmax.is_some() {
+            let mut pr = serde_json::Map::new();
+            if let Some(v) = pmin {
+                pr.insert("min".into(), json!(v));
+            }
+            if let Some(v) = pmax {
+                pr.insert("max".into(), json!(v));
+            }
+            filter_map.insert("price".into(), Value::Object(pr));
+        }
+        let filters_req = build_offer_search_request(
+            &filter_map,
+            sort,
+            dir,
+            "none",
+            "full",
+            &rp.region,
+            &rp.locale,
+            limit,
+            search_after.as_deref(),
+            now,
+        );
+        json!({
+            "query": text,
+            "filters": filters_req,
+        })
+    };
+    if state.config.search_backend == SearchBackend::Scry {
+        let scry_resp = state
+            .scry
+            .multisearch_offers(&scry_req)
+            .await
+            .map_err(|_| {
+                fail(
+                    ProblemError::new(
+                        503,
+                        "SEARCH_UNAVAILABLE",
+                        "Offer search is temporarily unavailable.",
+                    )
+                    .with_headers(BTreeMap::from([("Retry-After".into(), "1".into())])),
+                    &uri,
+                    id.clone(),
+                )
+            })?;
+        let cards = scry_resp
+            .get("hits")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let has_more = scry_resp
+            .get("hasMore")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let next = if has_more {
+            scry_resp
+                .get("nextSearchAfter")
+                .and_then(Value::as_array)
+                .map(|sort_vals| {
+                    egdata_core::v1::cursor::encode_search_cursor(
+                        &binding,
+                        sort_vals,
+                        cursor_secret(&state).as_deref(),
+                        now,
+                        MULTI_OFFER_FILTER_ORDER,
+                    )
+                })
+                .transpose()
+                .map_err(|e| fail(e, &uri, id.clone()))?
+        } else {
+            None
+        };
+        let total = scry_resp.get("total").and_then(Value::as_u64).unwrap_or(0);
+        let took_ms = scry_resp
+            .get("tookMs")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        let pagination_meta =
+            egdata_core::v1::page_meta(limit, has_more, next).with_total(json!(total));
+        let result_meta = json!({ "tookMs": took_ms, "timedOut": false });
+        v1_cache_set(
+            state.cache.as_ref(),
+            &cache_key,
+            &json!({"hits": cards, "pagination": pagination_meta, "result": result_meta}),
+            60,
+        )
+        .await;
+        return Ok(json_success(
+            &axum::http::Method::GET,
+            uri.path(),
+            &id,
+            json!(cards),
+            Some(json!({
+                "country": rp.country,
+                "region": rp.region,
+                "locale": rp.locale,
+                "result": result_meta,
+                "pagination": pagination_meta
+            })),
+        ));
+    }
     let query = text_matches(text);
     let region = &rp.region;
     let mut filters = offer_filters(&values, region, true, false);
@@ -2411,6 +2928,23 @@ async fn multisearch_offers(
         .iter()
         .map(|offer| serialize_json_offer(offer, None, true))
         .collect();
+    if state.config.search_backend == SearchBackend::Shadow {
+        let scry = state.scry.clone();
+        let summary = ShadowSummary {
+            total: result["hits"]["total"]["value"]
+                .as_u64()
+                .or_else(|| result["hits"]["total"].as_u64()),
+            took_ms: result["took"].as_u64().unwrap_or(0),
+            top_ids: extract_top_ids_from_hits(&cards, 10),
+        };
+        spawn_shadow_compare(
+            "multisearch.offers",
+            state.config.scry_shadow_sample_rate,
+            state.config.scry_shadow_timeout_ms,
+            summary,
+            async move { scry.multisearch_offers(&scry_req).await },
+        );
+    }
     let pagination_meta = search_pagination(&result, limit, has_more, next);
     let result_meta = search_result_meta(&result);
     v1_cache_set(
@@ -2486,6 +3020,89 @@ async fn multisearch_items(
     }
     let after = apply_cursor(&state, &binding, pagination.cursor.as_deref(), now)
         .map_err(|e| fail(e, &uri, id.clone()))?;
+    let scry_req = json!({
+        "query": q.get("query").filter(|s| !s.is_empty()),
+        "type": q.get("type").filter(|v| !v.is_empty()),
+        "limit": limit,
+        "searchAfter": after,
+    });
+    if state.config.search_backend == SearchBackend::Scry {
+        let scry_resp = state.scry.multisearch_items(&scry_req).await.map_err(|_| {
+            fail(
+                ProblemError::new(
+                    503,
+                    "SEARCH_UNAVAILABLE",
+                    "Item search is temporarily unavailable.",
+                )
+                .with_headers(BTreeMap::from([("Retry-After".into(), "1".into())])),
+                &uri,
+                id.clone(),
+            )
+        })?;
+        let raw_hits = scry_resp
+            .get("hits")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let data: Vec<_> = raw_hits
+            .iter()
+            .map(|source| {
+                let mut item = serialized_hit_record(source);
+                item["customAttributes"] = source
+                    .get("customAttributes")
+                    .filter(|v| js_truthy(v))
+                    .map(super::offers::checked_attributes)
+                    .transpose()?
+                    .unwrap_or_else(|| json!({}));
+                Ok(item)
+            })
+            .collect::<Result<_, _>>()
+            .map_err(|e| fail(e, &uri, id.clone()))?;
+        let has_more = scry_resp
+            .get("hasMore")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let next = if has_more {
+            scry_resp
+                .get("nextSearchAfter")
+                .and_then(Value::as_array)
+                .map(|sort_vals| {
+                    egdata_core::v1::cursor::encode_search_cursor(
+                        &binding,
+                        sort_vals,
+                        cursor_secret(&state).as_deref(),
+                        now,
+                        &["query", "type"],
+                    )
+                })
+                .transpose()
+                .map_err(|e| fail(e, &uri, id.clone()))?
+        } else {
+            None
+        };
+        let total = scry_resp.get("total").and_then(Value::as_u64).unwrap_or(0);
+        let took_ms = scry_resp
+            .get("tookMs")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        let pagination_meta =
+            egdata_core::v1::page_meta(limit, has_more, next).with_total(json!(total));
+        let result_meta = json!({ "tookMs": took_ms, "timedOut": false });
+        v1_cache_set(
+            state.cache.as_ref(),
+            &cache_key,
+            &json!({"hits": data, "pagination": pagination_meta, "result": result_meta}),
+            60,
+        )
+        .await;
+        return Ok(json_success(
+            &axum::http::Method::GET,
+            uri.path(),
+            &id,
+            json!(data),
+            Some(json!({ "result": result_meta, "pagination": pagination_meta })),
+        ));
+    }
     let must = q
         .get("query")
         .filter(|s| !s.is_empty())
@@ -2535,6 +3152,23 @@ async fn multisearch_items(
         .map_err(|e| fail(e, &uri, id.clone()))?;
     let pagination_meta = search_pagination(&result, limit, has_more, next);
     let result_meta = search_result_meta(&result);
+    if state.config.search_backend == SearchBackend::Shadow {
+        let scry = state.scry.clone();
+        let summary = ShadowSummary {
+            total: result["hits"]["total"]["value"]
+                .as_u64()
+                .or_else(|| result["hits"]["total"].as_u64()),
+            took_ms: result["took"].as_u64().unwrap_or(0),
+            top_ids: extract_top_ids_from_hits(&data, 10),
+        };
+        spawn_shadow_compare(
+            "multisearch.items",
+            state.config.scry_shadow_sample_rate,
+            state.config.scry_shadow_timeout_ms,
+            summary,
+            async move { scry.multisearch_items(&scry_req).await },
+        );
+    }
     v1_cache_set(
         state.cache.as_ref(),
         &cache_key,
@@ -2621,6 +3255,66 @@ async fn multisearch_sellers(
         }
         return Ok(cached_page(&uri, &id, &cached, "hits", meta));
     }
+    let scry_req = json!({
+        "query": q.get("query").filter(|v| !v.is_empty()),
+        "limit": limit_json,
+    });
+    if state.config.search_backend == SearchBackend::Scry {
+        let scry_resp = state
+            .scry
+            .multisearch_sellers(&scry_req)
+            .await
+            .map_err(|_| {
+                fail(
+                    ProblemError::new(
+                        503,
+                        "SEARCH_UNAVAILABLE",
+                        "Seller search is temporarily unavailable.",
+                    )
+                    .with_headers(BTreeMap::from([("Retry-After".into(), "1".into())])),
+                    &uri,
+                    id.clone(),
+                )
+            })?;
+        let raw_hits = scry_resp
+            .get("hits")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let data: Vec<Value> = raw_hits
+            .into_iter()
+            .map(|hit| {
+                let seller_doc = hit
+                    .get("seller")
+                    .filter(|v| v.is_object())
+                    .cloned()
+                    .unwrap_or_else(|| json!({ "id": hit["id"], "name": hit["name"] }));
+                egdata_core::v1::serialize_seller(&seller_doc)
+            })
+            .collect();
+        let took_ms = scry_resp
+            .get("tookMs")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        let result_meta = json!({ "tookMs": took_ms, "timedOut": false });
+        v1_cache_set(
+            state.cache.as_ref(),
+            &cache_key,
+            &json!({"hits": data, "result": result_meta}),
+            300,
+        )
+        .await;
+        return Ok(json_success(
+            &axum::http::Method::GET,
+            uri.path(),
+            &id,
+            json!(data),
+            Some(json!({
+                "result": result_meta,
+                "count": data.len()
+            })),
+        ));
+    }
     let query = q
         .get("query")
         .filter(|v| !v.is_empty())
@@ -2672,6 +3366,21 @@ async fn multisearch_sellers(
         .filter_map(|id| by_id.get(id).cloned())
         .collect();
     let result_meta = search_result_meta(&result);
+    if state.config.search_backend == SearchBackend::Shadow {
+        let scry = state.scry.clone();
+        let summary = ShadowSummary {
+            total: Some(data.len() as u64),
+            took_ms: result["took"].as_u64().unwrap_or(0),
+            top_ids: extract_top_ids_from_hits(&data, 10),
+        };
+        spawn_shadow_compare(
+            "multisearch.sellers",
+            state.config.scry_shadow_sample_rate,
+            state.config.scry_shadow_timeout_ms,
+            summary,
+            async move { scry.multisearch_sellers(&scry_req).await },
+        );
+    }
     v1_cache_set(
         state.cache.as_ref(),
         &cache_key,
@@ -3982,5 +4691,166 @@ mod tests {
         assert_eq!(result["meta"]["result"]["tookMs"], 17);
         assert!(calls.lock().await.is_empty());
         assert_eq!(cache_values.lock().await.len(), 1);
+    }
+
+    #[derive(Clone)]
+    struct MockScry {
+        calls: std::sync::Arc<Mutex<Vec<(String, Value)>>>,
+    }
+
+    #[async_trait]
+    impl egdata_core::ports::ScryPort for MockScry {
+        async fn search_offers(&self, body: &Value) -> Result<Value, CoreError> {
+            self.calls.lock().await.push(("offers".into(), body.clone()));
+            Ok(json!({
+                "total": 2,
+                "hits": [{"id": "scry-1", "title": "Scry Offer", "price": null}],
+                "hasMore": true,
+                "nextSearchAfter": [1767312000000_i64, "scry-1"],
+                "facets": {
+                    "offerType": [{"key": "BASE_GAME", "docCount": 2}],
+                    "priceStats": {"count": 2, "min": 0, "max": 1999, "avg": 999.5, "sum": 1999}
+                },
+                "tookMs": 2
+            }))
+        }
+        async fn search_facets(&self, body: &Value) -> Result<Value, CoreError> {
+            self.calls.lock().await.push(("facets".into(), body.clone()));
+            Ok(json!({
+                "facets": {
+                    "offerType": [{"key": "BASE_GAME", "docCount": 5}]
+                },
+                "tookMs": 1
+            }))
+        }
+        async fn autocomplete(&self, _: &str, _: usize, _: &str, _: &str) -> Result<Value, CoreError> {
+            Ok(json!({"total": 0, "hits": [], "hasMore": false, "tookMs": 0}))
+        }
+        async fn multisearch_offers(&self, _: &Value) -> Result<Value, CoreError> {
+            Ok(json!({"total": 0, "hits": [], "hasMore": false, "tookMs": 0}))
+        }
+        async fn multisearch_items(&self, _: &Value) -> Result<Value, CoreError> {
+            Ok(json!({"total": 0, "hits": [], "hasMore": false, "tookMs": 0}))
+        }
+        async fn multisearch_sellers(&self, body: &Value) -> Result<Value, CoreError> {
+            self.calls.lock().await.push(("sellers".into(), body.clone()));
+            Ok(json!({
+                "total": 1,
+                "hits": [{
+                    "id": "s-1",
+                    "name": "Epic Games",
+                    "offerCount": 42,
+                    "seller": {"id": "s-1", "name": "Epic Games", "slug": "epic", "externalId": null}
+                }],
+                "hasMore": false,
+                "tookMs": 1
+            }))
+        }
+        async fn search_free_games(&self, _: &Value) -> Result<Value, CoreError> {
+            Ok(json!({"total": 0, "hits": [], "hasMore": false, "tookMs": 0}))
+        }
+        async fn search_hardware(&self, _: &Value) -> Result<Value, CoreError> {
+            Ok(json!({"total": 0, "hits": [], "hasMore": false, "tookMs": 0}))
+        }
+        async fn search_semantic(&self, _: &Value) -> Result<Value, CoreError> {
+            Ok(json!({"count": 0, "hits": [], "tookMs": 0}))
+        }
+        async fn search_changelog(&self, body: &Value) -> Result<Value, CoreError> {
+            self.calls
+                .lock()
+                .await
+                .push(("changelog".into(), body.clone()));
+            Ok(json!({
+                "total": 2,
+                "hits": [{"_id": "cl-1", "timestamp": "2026-12-01T00:00:00Z", "metadata": {"contextType": "offer", "contextId": "off-1", "changes": []}}],
+                "hasMore": true,
+                "nextSearchAfter": {"timestamp": 1764547200000_i64, "contextId": "off-1", "contextType": "offer", "id": "cl-1"},
+                "tookMs": 3
+            }))
+        }
+    }
+
+    #[tokio::test]
+    async fn scry_backend_routes_offers_facets_sellers_and_changelog_cursors() {
+        let calls = std::sync::Arc::new(Mutex::new(Vec::new()));
+        let mut state = test_app_state(ApiConfig {
+            search_backend: SearchBackend::Scry,
+            ..ApiConfig::default()
+        });
+        state.scry = std::sync::Arc::new(MockScry {
+            calls: calls.clone(),
+        });
+        let app = route_group("/v1").router.with_state(state);
+
+        // /v1/search with facets=minimal -> OpenSearch bucket format + signed nextCursor
+        let resp = app
+            .clone()
+            .oneshot(request("GET", "/v1/search?facets=minimal&limit=1"))
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), 200);
+        let offers_json = body(resp).await;
+        assert_eq!(offers_json["data"][0]["id"], "scry-1");
+        assert_eq!(
+            offers_json["meta"]["facets"]["offerType"]["buckets"][0],
+            json!({"key": "BASE_GAME", "doc_count": 2})
+        );
+        assert!(offers_json["meta"]["pagination"]["nextCursor"].is_string());
+
+        // /v1/search/facets
+        let resp = app
+            .clone()
+            .oneshot(request("GET", "/v1/search/facets?facets=offerType"))
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), 200);
+        let facets_json = body(resp).await;
+        assert_eq!(
+            facets_json["data"]["offerType"]["buckets"][0]["doc_count"],
+            5
+        );
+
+        // /v1/multisearch/sellers
+        let resp = app
+            .clone()
+            .oneshot(request("GET", "/v1/multisearch/sellers?query=epic"))
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), 200);
+        let sellers_json = body(resp).await;
+        assert_eq!(sellers_json["data"][0]["id"], "s-1");
+        assert_eq!(sellers_json["meta"]["count"], 1);
+
+        // /v1/search/changelog -> 4-tuple cursor round-trips back to Scry searchAfter object
+        let resp = app
+            .clone()
+            .oneshot(request("GET", "/v1/search/changelog?query=price&limit=1"))
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), 200);
+        let cl_json = body(resp).await;
+        let next_cursor = cl_json["meta"]["pagination"]["nextCursor"]
+            .as_str()
+            .unwrap();
+        let resp2 = app
+            .oneshot(request(
+                "GET",
+                &format!("/v1/search/changelog?query=price&limit=1&cursor={next_cursor}"),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(resp2.status(), 200);
+
+        let recorded = calls.lock().await;
+        let second_cl = &recorded.last().unwrap().1;
+        assert_eq!(
+            second_cl["searchAfter"],
+            json!({
+                "timestamp": 1764547200000_i64,
+                "contextId": "off-1",
+                "contextType": "offer",
+                "id": "cl-1"
+            })
+        );
     }
 }

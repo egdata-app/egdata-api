@@ -9,8 +9,31 @@ use egdata_core::ports::{
     AbuseRiskStorePort, AbuseSummaryStorePort, AbuseTrialStorePort, CatalogHydrationResolverPort,
     DiscordPort, EpicStorePort, GaPort, JobApiPort, MeiliSearchPort, MongoStorePort,
     OgRendererPort, OpenSearchPort, PowCohortStorePort, RateLimitStorePort, ResponseCachePort,
-    SessionVerifierPort, TelegramPort, VectorizePort, WebPushPort,
+    ScryPort, SessionVerifierPort, TelegramPort, VectorizePort, WebPushPort,
 };
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SearchBackend {
+    Opensearch,
+    Scry,
+    Shadow,
+}
+
+impl SearchBackend {
+    pub fn parse(raw: Option<&str>) -> Result<Self, String> {
+        match raw
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+            .map(str::to_ascii_lowercase)
+            .as_deref()
+        {
+            None | Some("opensearch") => Ok(Self::Opensearch),
+            Some("scry") => Ok(Self::Scry),
+            Some("shadow") => Ok(Self::Shadow),
+            Some(other) => Err(format!("Invalid SEARCH_BACKEND: {other}")),
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AntiAbuseMode {
@@ -95,6 +118,11 @@ pub struct ApiConfig {
     pub jwt_public_key_pem: Option<String>,
     pub vapid_private_key: Option<String>,
     pub graphql_introspection: bool,
+    pub search_backend: SearchBackend,
+    pub scry_url: Option<String>,
+    pub scry_shadow_sample_rate: f64,
+    pub scry_shadow_timeout_ms: u64,
+    pub scry_primary_timeout_ms: u64,
 }
 
 fn resolve_default_collation_locale(detected: Option<String>) -> String {
@@ -147,6 +175,11 @@ impl Default for ApiConfig {
             jwt_public_key_pem: None,
             vapid_private_key: None,
             graphql_introspection: true,
+            search_backend: SearchBackend::Opensearch,
+            scry_url: None,
+            scry_shadow_sample_rate: 0.1,
+            scry_shadow_timeout_ms: 200,
+            scry_primary_timeout_ms: 1500,
         }
     }
 }
@@ -215,6 +248,15 @@ impl ApiConfig {
             Some(&node_env),
             get("V1_CURSOR_DEV_SECRET").as_deref(),
         );
+        let search_backend = SearchBackend::parse(get("SEARCH_BACKEND").as_deref())?;
+        let scry_url = get("SCRY_URL");
+        let scry_shadow_sample_rate = get("SCRY_SHADOW_SAMPLE_RATE")
+            .and_then(|v| v.parse::<f64>().ok())
+            .filter(|v| v.is_finite())
+            .map(|v| v.clamp(0.0, 1.0))
+            .unwrap_or(0.1);
+        let scry_shadow_timeout_ms = parse_limit_env("SCRY_SHADOW_TIMEOUT_MS", 200);
+        let scry_primary_timeout_ms = parse_limit_env("SCRY_PRIMARY_TIMEOUT_MS", 1500);
         let collation_locale = get("NODE_ICU_LOCALE").unwrap_or_else(default_collation_locale);
         collation_locale
             .parse::<icu_locale_core::Locale>()
@@ -272,6 +314,11 @@ impl ApiConfig {
             }),
             vapid_private_key: get("VAPID_PRIVATE_KEY"),
             graphql_introspection,
+            search_backend,
+            scry_url,
+            scry_shadow_sample_rate,
+            scry_shadow_timeout_ms,
+            scry_primary_timeout_ms,
         })
     }
 }
@@ -299,6 +346,7 @@ pub struct AppState {
     pub session_verifier: Arc<dyn SessionVerifierPort>,
     pub meili: Arc<dyn MeiliSearchPort>,
     pub opensearch: Arc<dyn OpenSearchPort>,
+    pub scry: Arc<dyn ScryPort>,
     pub vectorize: Arc<dyn VectorizePort>,
     pub epic: Arc<dyn EpicStorePort>,
     pub job_api: Arc<dyn JobApiPort>,
@@ -432,5 +480,33 @@ mod tests {
         );
         env.insert("NODE_ICU_LOCALE".into(), "bad_locale!".into());
         assert!(ApiConfig::from_env_map(&env).is_err());
+    }
+
+    #[test]
+    fn parses_scry_search_backend_config() {
+        assert_eq!(SearchBackend::parse(None).unwrap(), SearchBackend::Opensearch);
+        assert_eq!(
+            SearchBackend::parse(Some("SCRY")).unwrap(),
+            SearchBackend::Scry
+        );
+        assert_eq!(
+            SearchBackend::parse(Some("shadow")).unwrap(),
+            SearchBackend::Shadow
+        );
+        assert!(SearchBackend::parse(Some("unknown")).is_err());
+
+        let env = BTreeMap::from([
+            ("SEARCH_BACKEND".into(), "shadow".into()),
+            ("SCRY_URL".into(), "http://scry:9205".into()),
+            ("SCRY_SHADOW_SAMPLE_RATE".into(), "1.5".into()),
+            ("SCRY_SHADOW_TIMEOUT_MS".into(), "350".into()),
+            ("SCRY_PRIMARY_TIMEOUT_MS".into(), "2000".into()),
+        ]);
+        let cfg = ApiConfig::from_env_map(&env).unwrap();
+        assert_eq!(cfg.search_backend, SearchBackend::Shadow);
+        assert_eq!(cfg.scry_url.as_deref(), Some("http://scry:9205"));
+        assert_eq!(cfg.scry_shadow_sample_rate, 1.0);
+        assert_eq!(cfg.scry_shadow_timeout_ms, 350);
+        assert_eq!(cfg.scry_primary_timeout_ms, 2000);
     }
 }

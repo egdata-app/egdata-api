@@ -1,6 +1,12 @@
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 import { opensearch } from "../../clients/opensearch.js";
+import {
+  extractTopIdsFromHits,
+  getScryClient,
+  getSearchBackend,
+  maybeShadowCompare,
+} from "../../clients/scry.js";
 import { db } from "../../db/index.js";
 import { FreeGames, Item, Offer, PriceEngine } from "../../models/index.js";
 import {
@@ -470,7 +476,62 @@ app.get("/free-games/search", async (c) => {
     }),
     60,
     async () => {
+      const backend = getSearchBackend();
       const last = cursor ? decodeCursor(cursor, binding) : null;
+      const scrySortBy =
+        sortBy === "giveaway.endDate"
+          ? "giveawayDate"
+          : sortBy === "price.price.discountPrice"
+            ? "price"
+            : sortBy;
+      const scryReq = {
+        ...(title ? { title } : {}),
+        ...(query.offerType ? { offerType: query.offerType } : {}),
+        ...(tags.length ? { tags } : {}),
+        ...(categories.length ? { categories } : {}),
+        pastGiveaways: true,
+        sortBy: scrySortBy,
+        sortDir,
+        facets: "none",
+        fields: "full",
+        region,
+        locale,
+        limit,
+        ...(last ? { searchAfter: last } : {}),
+      };
+
+      if (backend === "scry") {
+        let scryResp: Record<string, any>;
+        try {
+          scryResp = await getScryClient().searchFreeGames(scryReq);
+        } catch {
+          throw serviceUnavailable(
+            "SEARCH_UNAVAILABLE",
+            "The free-game search index is temporarily unavailable.",
+          );
+        }
+        const data = Array.isArray(scryResp.hits) ? scryResp.hits : [];
+        const hasMore = Boolean(scryResp.hasMore);
+        const nextSort = Array.isArray(scryResp.nextSearchAfter)
+          ? (scryResp.nextSearchAfter as CursorSortTuple)
+          : null;
+        const totalValue = Number(scryResp.total ?? 0);
+        return {
+          data,
+          pagination: pageMeta(
+            limit,
+            hasMore,
+            hasMore && nextSort ? encodeCursor(binding, nextSort) : null,
+            totalValue,
+          ),
+          result: {
+            total: totalValue,
+            totalRelation: "eq",
+            timedOut: false,
+            tookMs: Number(scryResp.tookMs ?? 0),
+          },
+        };
+      }
 
       const must: AnyRecord[] = [];
       const filter: AnyRecord[] = [{ exists: { field: "freeEntries" } }];
@@ -562,6 +623,18 @@ app.get("/free-games/search", async (c) => {
       const totalValue = openSearchTotalHits(total);
       const totalRelation =
         typeof total === "number" ? "eq" : (total?.relation ?? null);
+      const tookMs = Number(response.body.took ?? 0);
+      if (backend === "shadow") {
+        maybeShadowCompare(
+          "free-games.search",
+          {
+            total: typeof totalValue === "number" ? totalValue : null,
+            tookMs,
+            topIds: extractTopIdsFromHits(data, 10),
+          },
+          (timeoutMs) => getScryClient().searchFreeGames(scryReq, timeoutMs),
+        );
+      }
 
       const lastHit = hits.at(-1);
       return {
@@ -578,7 +651,7 @@ app.get("/free-games/search", async (c) => {
           total: totalValue,
           totalRelation,
           timedOut: Boolean(response.body.timed_out),
-          tookMs: Number(response.body.took ?? 0),
+          tookMs,
         },
       };
     },

@@ -17,8 +17,8 @@ use egdata_core::ports::{
     EpicStorePort, GaPort, GaTrackEvent, JobApiJobType, JobApiPort, MeiliSearchPort,
     MeiliSearchQuery, MeiliSearchResult, MongoFindOptions, MongoStorePort, OgImageFormat,
     OgRendererPort, OpenSearchPort, PowCohortStorePort, PowCohortUpdate, RateLimitHit,
-    RateLimitStorePort, ResponseCachePort, SessionVerifierPort, TelegramPort, VectorizeOfferMatch,
-    VectorizePort, VerifiedSession, WebPushPort,
+    RateLimitStorePort, ResponseCachePort, ScryPort, SessionVerifierPort, TelegramPort,
+    VectorizeOfferMatch, VectorizePort, VerifiedSession, WebPushPort,
 };
 use serde_json::{Value, json};
 
@@ -166,6 +166,46 @@ impl MeiliSearchPort for StubPorts {
 impl OpenSearchPort for StubPorts {
     async fn search(&self, _i: &str, _b: &Value) -> Result<Value, CoreError> {
         Ok(json!({}))
+    }
+}
+
+#[async_trait]
+impl ScryPort for StubPorts {
+    async fn search_offers(&self, _b: &Value) -> Result<Value, CoreError> {
+        Ok(json!({ "total": 0, "hits": [], "hasMore": false, "nextSearchAfter": null, "tookMs": 0 }))
+    }
+    async fn search_facets(&self, _b: &Value) -> Result<Value, CoreError> {
+        Ok(json!({ "facets": {}, "tookMs": 0 }))
+    }
+    async fn autocomplete(
+        &self,
+        _q: &str,
+        _l: usize,
+        _loc: &str,
+        _r: &str,
+    ) -> Result<Value, CoreError> {
+        Ok(json!({ "total": 0, "hits": [], "hasMore": false, "nextSearchAfter": null, "tookMs": 0 }))
+    }
+    async fn multisearch_offers(&self, _b: &Value) -> Result<Value, CoreError> {
+        Ok(json!({ "total": 0, "hits": [], "hasMore": false, "nextSearchAfter": null, "tookMs": 0 }))
+    }
+    async fn multisearch_items(&self, _b: &Value) -> Result<Value, CoreError> {
+        Ok(json!({ "total": 0, "hits": [], "hasMore": false, "nextSearchAfter": null, "tookMs": 0 }))
+    }
+    async fn multisearch_sellers(&self, _b: &Value) -> Result<Value, CoreError> {
+        Ok(json!({ "total": 0, "hits": [], "hasMore": false, "nextSearchAfter": null, "tookMs": 0 }))
+    }
+    async fn search_free_games(&self, _b: &Value) -> Result<Value, CoreError> {
+        Ok(json!({ "total": 0, "hits": [], "hasMore": false, "nextSearchAfter": null, "tookMs": 0 }))
+    }
+    async fn search_hardware(&self, _b: &Value) -> Result<Value, CoreError> {
+        Ok(json!({ "total": 0, "hits": [], "hasMore": false, "nextSearchAfter": null, "tookMs": 0 }))
+    }
+    async fn search_semantic(&self, _b: &Value) -> Result<Value, CoreError> {
+        Ok(json!({ "count": 0, "hits": [], "tookMs": 0 }))
+    }
+    async fn search_changelog(&self, _b: &Value) -> Result<Value, CoreError> {
+        Ok(json!({ "total": 0, "hits": [], "hasMore": false, "nextSearchAfter": null, "tookMs": 0 }))
     }
 }
 
@@ -346,6 +386,7 @@ pub fn test_app_state_with_rate_limit(
         session_verifier: stub.clone(),
         meili: stub.clone(),
         opensearch: stub.clone(),
+        scry: stub.clone(),
         vectorize: stub.clone(),
         epic: stub.clone(),
         job_api: stub.clone(),

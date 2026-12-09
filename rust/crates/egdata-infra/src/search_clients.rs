@@ -484,6 +484,140 @@ impl OpenSearchMappingClient for OpenSearchClient {
     }
 }
 
+pub const DEFAULT_SCRY_TIMEOUT_MS: u64 = 1500;
+
+/// Configuration for the Scry HTTP search client.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScryConfig {
+    pub base_url: String,
+    pub timeout_ms: u64,
+}
+
+impl ScryConfig {
+    pub fn from_env_lookup<F>(mut get_env: F) -> Result<Self, SearchClientError>
+    where
+        F: FnMut(&str) -> Option<String>,
+    {
+        let base_url = normalize_env_value(get_env("SCRY_URL")).ok_or_else(|| {
+            SearchClientError::Configuration(
+                "SCRY_URL is required when Scry search backend is enabled.".into(),
+            )
+        })?;
+        let parsed = Url::parse(&base_url)
+            .map_err(|_| SearchClientError::Configuration("Invalid SCRY_URL".into()))?;
+        if !matches!(parsed.scheme(), "http" | "https") {
+            return Err(SearchClientError::Configuration(format!(
+                "Invalid SCRY_URL protocol: '{}:'",
+                parsed.scheme()
+            )));
+        }
+        let timeout_ms = normalize_env_value(get_env("SCRY_PRIMARY_TIMEOUT_MS"))
+            .and_then(|v| v.parse::<u64>().ok())
+            .filter(|&v| v > 0)
+            .unwrap_or(DEFAULT_SCRY_TIMEOUT_MS);
+        Ok(Self {
+            base_url,
+            timeout_ms,
+        })
+    }
+}
+
+/// HTTP client for Scry (`POST /v1/search/*`, `GET /v1/autocomplete`).
+#[derive(Clone)]
+pub struct ScryClient {
+    base: Result<Url, String>,
+    timeout_ms: u64,
+    http: Client,
+}
+
+impl ScryClient {
+    pub fn new(config: ScryConfig) -> Result<Self, SearchClientError> {
+        let http = Client::builder()
+            .timeout(Duration::from_millis(config.timeout_ms))
+            .build()
+            .map_err(SearchClientError::Transport)?;
+        Ok(Self::with_client(config, http))
+    }
+
+    pub fn with_client(config: ScryConfig, http: Client) -> Self {
+        let mut base_str = config.base_url;
+        if !base_str.ends_with('/') {
+            base_str.push('/');
+        }
+        let base = Url::parse(&base_str).map_err(|_| "Invalid SCRY_URL".to_owned());
+        Self {
+            base,
+            timeout_ms: config.timeout_ms,
+            http,
+        }
+    }
+
+    pub async fn post_json(&self, path: &str, body: &Value) -> Result<Value, SearchClientError> {
+        let base = self
+            .base
+            .as_ref()
+            .map_err(|msg| SearchClientError::Configuration(msg.clone()))?;
+        let trimmed = path.trim_start_matches('/');
+        let url = base
+            .join(trimmed)
+            .map_err(|_| SearchClientError::Configuration("Invalid Scry path".into()))?;
+        let resp = self
+            .http
+            .post(url)
+            .timeout(Duration::from_millis(self.timeout_ms))
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(node_json(body))
+            .send()
+            .await?;
+        self.decode_response(resp).await
+    }
+
+    pub async fn get_json(
+        &self,
+        path: &str,
+        query: &[(&str, &str)],
+    ) -> Result<Value, SearchClientError> {
+        let base = self
+            .base
+            .as_ref()
+            .map_err(|msg| SearchClientError::Configuration(msg.clone()))?;
+        let trimmed = path.trim_start_matches('/');
+        let mut url = base
+            .join(trimmed)
+            .map_err(|_| SearchClientError::Configuration("Invalid Scry path".into()))?;
+        {
+            let mut pairs = url.query_pairs_mut();
+            for (k, v) in query {
+                pairs.append_pair(k, v);
+            }
+        }
+        let resp = self
+            .http
+            .get(url)
+            .timeout(Duration::from_millis(self.timeout_ms))
+            .send()
+            .await?;
+        self.decode_response(resp).await
+    }
+
+    async fn decode_response(&self, resp: reqwest::Response) -> Result<Value, SearchClientError> {
+        let status = resp.status();
+        let bytes = resp.bytes().await?;
+        let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes);
+        if !status.is_success() {
+            return Err(SearchClientError::HttpStatus {
+                service: "Scry",
+                status: status.as_u16(),
+                body: String::from_utf8_lossy(bytes).into_owned(),
+            });
+        }
+        if bytes.is_empty() {
+            return Ok(Value::Null);
+        }
+        Ok(parse_response_json(bytes)?)
+    }
+}
+
 /// Cloudflare Vectorize configuration (`src/clients/vectorize.ts`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VectorizeConfig {

@@ -33,9 +33,13 @@ use super::{
         v1_cache_get, v1_cache_key, v1_cache_set,
     },
     offers::checked_ordered,
+    scry_adapter::{
+        ShadowSummary, build_free_games_search_request, extract_top_ids_from_hits,
+        spawn_shadow_compare,
+    },
     system::{doc_to_json, docs_to_json, internal_error, localize_offers, stored_string_key},
 };
-use crate::state::AppState;
+use crate::state::{AppState, SearchBackend};
 
 type Payload = Result<Value, ProblemError>;
 
@@ -823,6 +827,74 @@ async fn search(
         ]),
     );
     let page = cached(state, key, 60, || async {
+        let decoded_cursor = decode_cursor(state, paging.cursor.as_ref(), &binding)?;
+        let scry_req = build_free_games_search_request(
+            title.as_deref(),
+            offer_type.as_deref(),
+            &tags,
+            &categories,
+            sort_by,
+            sort_dir,
+            &region.region,
+            &region.locale,
+            paging.limit,
+            decoded_cursor.as_deref(),
+            (state.now)().timestamp_millis(),
+        );
+        if state.config.search_backend == SearchBackend::Scry {
+            let scry_resp = state
+                .scry
+                .search_free_games(&scry_req)
+                .await
+                .map_err(|_| {
+                    service_unavailable(
+                        "SEARCH_UNAVAILABLE",
+                        "The free-game search index is temporarily unavailable.",
+                    )
+                })?;
+            let data = scry_resp
+                .get("hits")
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_default();
+            let total_value = scry_resp.get("total").cloned().unwrap_or(json!(0));
+            let has_more = scry_resp
+                .get("hasMore")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let took_ms = scry_resp
+                .get("tookMs")
+                .and_then(Value::as_u64)
+                .unwrap_or(0);
+            let token = if has_more {
+                scry_resp
+                    .get("nextSearchAfter")
+                    .and_then(Value::as_array)
+                    .map(|sort| {
+                        let tuple = sort.iter().map(sort_value).collect::<Vec<_>>();
+                        encode_cursor_with_filter_order(
+                            &binding,
+                            &tuple,
+                            state.config.v1_cursor_secret.as_deref(),
+                            (state.now)().timestamp_millis(),
+                            &["title", "offerType", "tags", "categories"],
+                        )
+                    })
+                    .transpose()?
+            } else {
+                None
+            };
+            return Ok(json!({
+                "data": data,
+                "pagination": page_meta(paging.limit, has_more, token).with_total(total_value.clone()),
+                "result": {
+                    "total": total_value,
+                    "totalRelation": "eq",
+                    "timedOut": false,
+                    "tookMs": took_ms
+                }
+            }));
+        }
         let mut must = Vec::new();
         if let Some(title) = &title {
             must.push(
@@ -850,7 +922,7 @@ async fn search(
                 {"id.keyword":{"order":"asc","missing":"_last"}}
             ]
         });
-        if let Some(tuple) = decode_cursor(state, paging.cursor.as_ref(), &binding)? {
+        if let Some(tuple) = decoded_cursor {
             body["search_after"] = json!(tuple);
         }
         let response = state
@@ -927,6 +999,21 @@ async fn search(
         } else {
             None
         };
+        if state.config.search_backend == SearchBackend::Shadow {
+            let scry = state.scry.clone();
+            let summary = ShadowSummary {
+                total: total_value.as_u64(),
+                took_ms: number(&response["took"]).unwrap_or(0.0) as u64,
+                top_ids: extract_top_ids_from_hits(&data, 10),
+            };
+            spawn_shadow_compare(
+                "free-games.search",
+                state.config.scry_shadow_sample_rate,
+                state.config.scry_shadow_timeout_ms,
+                summary,
+                async move { scry.search_free_games(&scry_req).await },
+            );
+        }
         Ok(json!({
             "data": data,
             "pagination": page_meta(paging.limit, has_more, token).with_total(total_value.clone()),
