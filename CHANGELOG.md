@@ -2,6 +2,51 @@
 
 Generated from validated change records. Recorded dates are not deployment dates.
 
+## 2026-12-09 — Support DYNAMIC_BUNDLE offer type across bundle, free-games search, catalog hydration, bulk item-offer, and sandbox hub endpoints
+
+Record: [dynamic-bundle-support](https://github.com/egdata-app/egdata-api/blob/main/changes/records/dynamic-bundle-support.json).
+
+- **v1 GET /v1/offers/&#123;id&#125;/bundle** (getOfferBundle; changed; compatible)
+  - Before: GET /v1/offers/&#123;id&#125;/bundle only accepted offers with offerType "BUNDLE" or "Bundle" and returned 404 BUNDLE_NOT_FOUND for "DYNAMIC_BUNDLE" offers.
+  - After: GET /v1/offers/&#123;id&#125;/bundle also accepts offers with offerType "DYNAMIC_BUNDLE" and returns their bundle members and pricing.
+  - Client action: None
+- **legacy GET /offers/&#123;id&#125;/bundle** (getOfferBundle; changed; compatible)
+  - Before: GET /offers/&#123;id&#125;/bundle only accepted offers with offerType "BUNDLE" or "Bundle" and returned 404 "Selected offer is not a bundle" for "DYNAMIC_BUNDLE" offers.
+  - After: GET /offers/&#123;id&#125;/bundle also accepts offers with offerType "DYNAMIC_BUNDLE" and returns their bundle members and pricing.
+  - Client action: None
+- **v1 GET /v1/free-games/search** (searchFreeGames; changed; compatible)
+  - Before: GET /v1/free-games/search rejected offerType=DYNAMIC_BUNDLE with 400 INVALID_VALUE and omitted DYNAMIC_BUNDLE from its OpenAPI offerType enum.
+  - After: GET /v1/free-games/search accepts offerType=DYNAMIC_BUNDLE in query validation and documents DYNAMIC_BUNDLE in the OpenAPI contract.
+  - Client action: None
+- **v1 POST /v1/items/bulk/offers** (getOffersForItemsBulk; changed; compatible)
+  - Before: POST /v1/items/bulk/offers fell back to rank 99 for "DYNAMIC_BUNDLE" offers when choosing the primary offer for an item.
+  - After: POST /v1/items/bulk/offers ranks "DYNAMIC_BUNDLE" equal to "BUNDLE" (rank 4) when choosing the primary offer for an item.
+  - Client action: None
+- **legacy POST /items/bulk/offers** (getOffersForItemsBulk; changed; compatible)
+  - Before: POST /items/bulk/offers fell back to rank 99 for "DYNAMIC_BUNDLE" offers when choosing the primary offer for an item.
+  - After: POST /items/bulk/offers ranks "DYNAMIC_BUNDLE" equal to "BUNDLE" (rank 4) when choosing the primary offer for an item.
+  - Client action: None
+- **v1 POST /v1/catalog/hydrate** (hydrateCatalog; changed; compatible)
+  - Before: POST /v1/catalog/hydrate fell back to rank 99 for "DYNAMIC_BUNDLE" offers when ranking primary item-offer edges.
+  - After: POST /v1/catalog/hydrate ranks "DYNAMIC_BUNDLE" equal to "BUNDLE" (rank 4) when ranking primary item-offer edges.
+  - Client action: None
+- **legacy POST /catalog/hydrate** (hydrateCatalogGraph; changed; compatible)
+  - Before: POST /catalog/hydrate fell back to rank 99 for "DYNAMIC_BUNDLE" offers when ranking primary item-offer edges.
+  - After: POST /catalog/hydrate ranks "DYNAMIC_BUNDLE" equal to "BUNDLE" (rank 4) when ranking primary item-offer edges.
+  - Client action: None
+- **legacy POST /graphql** (legacyPost_graphql_fac042a8; changed; compatible)
+  - Before: POST /graphql SandboxHub featured offer sorting fell back to rank 99 for "DYNAMIC_BUNDLE" offers.
+  - After: POST /graphql SandboxHub featured offer sorting ranks "DYNAMIC_BUNDLE" equal to "BUNDLE" (rank 2).
+  - Client action: None
+  - Schema fields: Query.sandboxHub, SandboxHub.offers
+- **legacy GET /graphql** (legacyGet_graphql_220e6fb1; changed; compatible)
+  - Before: GET /graphql SandboxHub featured offer sorting fell back to rank 99 for "DYNAMIC_BUNDLE" offers.
+  - After: GET /graphql SandboxHub featured offer sorting ranks "DYNAMIC_BUNDLE" equal to "BUNDLE" (rank 2).
+  - Client action: None
+  - Schema fields: Query.sandboxHub, SandboxHub.offers
+
+Verification: cd rust && rustfmt --edition 2024 --check crates/egdata-core/src/catalog.rs crates/egdata-core/src/v1/operations.rs crates/egdata-graphql/src/resolvers/sandbox.rs crates/egdata-http-core/src/shared/offers.rs crates/egdata-routes-legacy/src/offer_relations.rs crates/egdata-routes-v1/src/free_games.rs crates/egdata-routes-v1/src/offer_relations.rs; cd rust && cargo clippy --locked --workspace --all-targets -- -D warnings; cd rust && cargo test --locked --workspace; cd rust && cargo run --locked -p egdata-api --bin generate-openapi -- --check --require-handlers; pnpm build; pnpm openapi:check; pnpm docs:build; pnpm docs:check; pnpm readme:check; pnpm release:check --base origin/main.
+
 ## 2026-12-09 — Default country to US on GET /v1/offers/&#123;id&#125;/eneba
 
 Record: [offer-eneba-default-country-v1](https://github.com/egdata-app/egdata-api/blob/main/changes/records/offer-eneba-default-country-v1.json); corrects offer-eneba-v1.

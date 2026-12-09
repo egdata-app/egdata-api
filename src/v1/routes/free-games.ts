@@ -56,6 +56,7 @@ const OFFER_TYPES = [
   "DLC",
   "VIRTUAL_CURRENCY",
   "BUNDLE",
+  "DYNAMIC_BUNDLE",
   "DIGITAL_EXTRA",
   "EDITION",
 ] as const;

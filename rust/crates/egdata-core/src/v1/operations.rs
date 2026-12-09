@@ -1510,6 +1510,7 @@ fn free_games_operations() -> Vec<V1OperationMetadata> {
         "DLC",
         "VIRTUAL_CURRENCY",
         "BUNDLE",
+        "DYNAMIC_BUNDLE",
         "DIGITAL_EXTRA",
         "EDITION",
     ];

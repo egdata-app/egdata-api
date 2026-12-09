@@ -27,6 +27,7 @@ const OFFER_TYPE_ORDER = new Map([
   ["ADD_ON", 2],
   ["EDITION", 3],
   ["BUNDLE", 4],
+  ["DYNAMIC_BUNDLE", 4],
   ["CONSUMABLE", 5],
 ]);
 

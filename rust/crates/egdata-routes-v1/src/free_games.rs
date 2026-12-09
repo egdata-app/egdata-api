@@ -126,6 +126,7 @@ async fn execute(state: &AppState, uri: &Uri, op: Operation) -> Payload {
                             "DLC",
                             "VIRTUAL_CURRENCY",
                             "BUNDLE",
+                            "DYNAMIC_BUNDLE",
                             "DIGITAL_EXTRA",
                             "EDITION",
                         ],
@@ -248,7 +249,6 @@ fn id(value: &Value, field: &str) -> String {
     super::system::js_primitive_string(&value[field])
 }
 
-
 fn mongo_ids(ids: &[String]) -> Vec<Bson> {
     ids.iter().cloned().map(Bson::String).collect()
 }
@@ -275,7 +275,6 @@ fn ordered_with_price(offer: &Value, price: Option<&Value>) -> Result<Value, Pro
     row["price"] = price.cloned().unwrap_or(Value::Null);
     Ok(row)
 }
-
 
 fn end_date_filter(now: chrono::DateTime<chrono::Utc>) -> Document {
     doc! {"endDate":{"$gte":bson::DateTime::from_chrono(now)}}
@@ -426,7 +425,6 @@ async fn enrich(
     serialized["giveaway"] = giveaway;
     Ok(Some(serialized))
 }
-
 
 async fn fetch_offer_items(state: &AppState, offer: &Document) -> Result<Vec<Value>, ProblemError> {
     fn item_id(item: &Bson) -> Option<&str> {
@@ -1060,7 +1058,6 @@ async fn mobile(state: &AppState, region: &egdata_core::v1::RegionalParams) -> P
     Ok(counted_response(data, meta_region(region)))
 }
 
-
 async fn sellers(state: &AppState) -> Payload {
     let key = v1_cache_key("free-games.sellers", &BTreeMap::new());
     let data = cached(state, key, 3600, || async {
@@ -1114,9 +1111,7 @@ mod oracle_tests {
         .unwrap();
         for case in fixture {
             let name = &case["name"];
-            let reads = Arc::new(egdata_api_oracle::RecordedReads::from_case(
-                &case,
-            ));
+            let reads = Arc::new(egdata_api_oracle::RecordedReads::from_case(&case));
             let config = crate::state::ApiConfig {
                 v1_cursor_secret: (case["noSigner"] != true)
                     .then(|| "test-cursor-secret-that-is-at-least-32-chars".into()),
@@ -1142,5 +1137,105 @@ mod oracle_tests {
             );
             reads.assert_finished();
         }
+    }
+
+    #[tokio::test]
+    async fn free_games_search_accepts_dynamic_bundle_offer_type() {
+        let case = json!({
+            "name": "free-games-search-dynamic-bundle",
+            "trace": [
+                {
+                    "call": {
+                        "method": "get",
+                        "key": "v1:free-games.search:categories=[]:limit=20:locale=\"en-US\":offerType=\"DYNAMIC_BUNDLE\":region=\"US\":sortBy=\"lastModifiedDate\":sortDir=\"desc\":tags=[]"
+                    },
+                    "result": null
+                },
+                {
+                    "call": {
+                        "service": "opensearch",
+                        "method": "search",
+                        "index": "egdata.offers",
+                        "body": {
+                            "size": 21,
+                            "track_total_hits": true,
+                            "query": {
+                                "bool": {
+                                    "must": [],
+                                    "filter": [
+                                        { "exists": { "field": "freeEntries" } },
+                                        { "term": { "offerType.keyword": "DYNAMIC_BUNDLE" } }
+                                    ]
+                                }
+                            },
+                            "sort": [
+                                { "lastModifiedDate": { "order": "desc", "missing": "_last" } },
+                                { "id.keyword": { "order": "asc", "missing": "_last" } }
+                            ]
+                        }
+                    },
+                    "result": {
+                        "took": 0,
+                        "timed_out": false,
+                        "hits": {
+                            "total": { "value": 0, "relation": "eq" },
+                            "hits": []
+                        }
+                    }
+                },
+                {
+                    "call": {
+                        "collection": "pricev2",
+                        "method": "many",
+                        "query": { "offerId": { "$in": [] }, "region": "US" },
+                        "options": {}
+                    },
+                    "result": []
+                },
+                {
+                    "call": {
+                        "method": "set",
+                        "key": "v1:free-games.search:categories=[]:limit=20:locale=\"en-US\":offerType=\"DYNAMIC_BUNDLE\":region=\"US\":sortBy=\"lastModifiedDate\":sortDir=\"desc\":tags=[]",
+                        "payload": {
+                            "data": [],
+                            "pagination": {
+                                "limit": 20,
+                                "hasMore": false,
+                                "nextCursor": null,
+                                "total": 0
+                            },
+                            "result": {
+                                "total": 0,
+                                "totalRelation": "eq",
+                                "timedOut": false,
+                                "tookMs": 0
+                            }
+                        },
+                        "ttl": 60
+                    },
+                    "result": null
+                }
+            ]
+        });
+        let reads = Arc::new(egdata_api_oracle::RecordedReads::from_case(&case));
+        let mut state = egdata_api_test_support::test_app_state(crate::state::ApiConfig::default());
+        state.now = fixed_now;
+        state.mongo = reads.clone();
+        state.cache = reads.clone();
+        state.opensearch = reads.clone();
+        let app = route_group("/v1").router.with_state(state);
+        let mut request = Request::builder()
+            .uri("/v1/free-games/search?offerType=DYNAMIC_BUNDLE&country=US")
+            .body(Body::empty())
+            .unwrap();
+        request.extensions_mut().insert(V1RequestContext {
+            request_id: "req_dyn_bundle_fg".into(),
+            key: None,
+        });
+        let response =
+            egdata_api_test_support::capture_response(app.oneshot(request).await.unwrap()).await;
+        assert_eq!(response["status"], 200);
+        assert_eq!(response["body"]["data"], json!([]));
+        reads.assert_finished();
     }
 }

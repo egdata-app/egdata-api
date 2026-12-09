@@ -1021,7 +1021,7 @@ fn offer_type_rank(offer_type: Option<&str>) -> u8 {
         "DLC" => 1,
         "ADD_ON" => 2,
         "EDITION" => 3,
-        "BUNDLE" => 4,
+        "BUNDLE" | "DYNAMIC_BUNDLE" => 4,
         "CONSUMABLE" => 5,
         _ => 99,
     }
@@ -1877,6 +1877,7 @@ mod tests {
         assert!(catalog_date(Some(&json!(true))).is_none());
         assert_eq!(offer_type_rank(Some("ADD_ON")), 2);
         assert_eq!(offer_type_rank(Some("BUNDLE")), 4);
+        assert_eq!(offer_type_rank(Some("DYNAMIC_BUNDLE")), 4);
         assert_eq!(offer_type_rank(Some("CONSUMABLE")), 5);
         assert_eq!(offer_type_rank(Some("OTHER")), 99);
     }

@@ -274,7 +274,7 @@ fn offer_precedence(offer: &Value) -> (usize, std::cmp::Reverse<i64>) {
     let rank = match offer["offerType"].as_str() {
         Some("BASE_GAME") => 0,
         Some("EDITION") => 1,
-        Some("BUNDLE") => 2,
+        Some("BUNDLE" | "DYNAMIC_BUNDLE") => 2,
         Some("DLC") => 3,
         Some("ADD_ON" | "ADDON") => 4,
         Some("PASS") => 5,
@@ -595,6 +595,7 @@ mod tests {
             "BASE_GAME",
             "EDITION",
             "BUNDLE",
+            "DYNAMIC_BUNDLE",
             "DLC",
             "ADD_ON",
             "PASS",
@@ -606,7 +607,7 @@ mod tests {
             .iter()
             .map(|ty| offer_precedence(&json!({"offerType": ty, "creationDate": 1000})).0)
             .collect();
-        assert_eq!(ranks, vec![0, 1, 2, 3, 4, 5, 6, 7, 99]);
+        assert_eq!(ranks, vec![0, 1, 2, 2, 3, 4, 5, 6, 7, 99]);
 
         let store = Arc::new(MockSandboxStore::default());
         let services = GraphqlServices::new(store.clone(), store.clone(), store.clone());

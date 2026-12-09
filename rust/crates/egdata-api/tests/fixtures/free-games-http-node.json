@@ -2764,7 +2764,7 @@
             "parameter": "offerType",
             "pointer": "/offerType",
             "code": "INVALID_VALUE",
-            "message": "Invalid option: expected one of \"IN_GAME_PURCHASE\"|\"BASE_GAME\"|\"EXPERIENCE\"|\"UNLOCKABLE\"|\"ADD_ON\"|\"Bundle\"|\"CONSUMABLE\"|\"WALLET\"|\"OTHERS\"|\"DEMO\"|\"DLC\"|\"VIRTUAL_CURRENCY\"|\"BUNDLE\"|\"DIGITAL_EXTRA\"|\"EDITION\""
+            "message": "Invalid option: expected one of \"IN_GAME_PURCHASE\"|\"BASE_GAME\"|\"EXPERIENCE\"|\"UNLOCKABLE\"|\"ADD_ON\"|\"Bundle\"|\"CONSUMABLE\"|\"WALLET\"|\"OTHERS\"|\"DEMO\"|\"DLC\"|\"VIRTUAL_CURRENCY\"|\"BUNDLE\"|\"DYNAMIC_BUNDLE\"|\"DIGITAL_EXTRA\"|\"EDITION\""
           },
           {
             "parameter": "sortBy",

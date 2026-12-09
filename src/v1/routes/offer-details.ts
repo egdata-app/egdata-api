@@ -1100,7 +1100,11 @@ app.get("/offers/:id/bundle", async (c) => {
     DYNAMIC_TTL_SECONDS,
     async () => {
       const offer = await requireOffer(id);
-      if (offer.offerType !== "BUNDLE" && offer.offerType !== "Bundle") {
+      if (
+        offer.offerType !== "BUNDLE" &&
+        offer.offerType !== "Bundle" &&
+        offer.offerType !== "DYNAMIC_BUNDLE"
+      ) {
         throw notFound("BUNDLE_NOT_FOUND", "This offer is not a bundle.");
       }
       const bundle = (await Bundles.findOne({

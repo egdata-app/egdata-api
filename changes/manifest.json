@@ -3848,6 +3848,136 @@
   "records": [
     {
       "record": {
+        "id": "dynamic-bundle-support",
+        "recordedDate": "2026-12-09",
+        "title": "Support DYNAMIC_BUNDLE offer type across bundle, free-games search, catalog hydration, bulk item-offer, and sandbox hub endpoints",
+        "endpoints": [
+          {
+            "apiVersion": "v1",
+            "operationId": "getOfferBundle",
+            "method": "GET",
+            "path": "/v1/offers/{id}/bundle",
+            "type": "changed",
+            "compatibility": "compatible",
+            "before": "GET /v1/offers/{id}/bundle only accepted offers with offerType \"BUNDLE\" or \"Bundle\" and returned 404 BUNDLE_NOT_FOUND for \"DYNAMIC_BUNDLE\" offers.",
+            "after": "GET /v1/offers/{id}/bundle also accepts offers with offerType \"DYNAMIC_BUNDLE\" and returns their bundle members and pricing.",
+            "clientAction": "None"
+          },
+          {
+            "apiVersion": "legacy",
+            "operationId": "getOfferBundle",
+            "method": "GET",
+            "path": "/offers/{id}/bundle",
+            "type": "changed",
+            "compatibility": "compatible",
+            "before": "GET /offers/{id}/bundle only accepted offers with offerType \"BUNDLE\" or \"Bundle\" and returned 404 \"Selected offer is not a bundle\" for \"DYNAMIC_BUNDLE\" offers.",
+            "after": "GET /offers/{id}/bundle also accepts offers with offerType \"DYNAMIC_BUNDLE\" and returns their bundle members and pricing.",
+            "clientAction": "None"
+          },
+          {
+            "apiVersion": "v1",
+            "operationId": "searchFreeGames",
+            "method": "GET",
+            "path": "/v1/free-games/search",
+            "type": "changed",
+            "compatibility": "compatible",
+            "before": "GET /v1/free-games/search rejected offerType=DYNAMIC_BUNDLE with 400 INVALID_VALUE and omitted DYNAMIC_BUNDLE from its OpenAPI offerType enum.",
+            "after": "GET /v1/free-games/search accepts offerType=DYNAMIC_BUNDLE in query validation and documents DYNAMIC_BUNDLE in the OpenAPI contract.",
+            "clientAction": "None"
+          },
+          {
+            "apiVersion": "v1",
+            "operationId": "getOffersForItemsBulk",
+            "method": "POST",
+            "path": "/v1/items/bulk/offers",
+            "type": "changed",
+            "compatibility": "compatible",
+            "before": "POST /v1/items/bulk/offers fell back to rank 99 for \"DYNAMIC_BUNDLE\" offers when choosing the primary offer for an item.",
+            "after": "POST /v1/items/bulk/offers ranks \"DYNAMIC_BUNDLE\" equal to \"BUNDLE\" (rank 4) when choosing the primary offer for an item.",
+            "clientAction": "None"
+          },
+          {
+            "apiVersion": "legacy",
+            "operationId": "getOffersForItemsBulk",
+            "method": "POST",
+            "path": "/items/bulk/offers",
+            "type": "changed",
+            "compatibility": "compatible",
+            "before": "POST /items/bulk/offers fell back to rank 99 for \"DYNAMIC_BUNDLE\" offers when choosing the primary offer for an item.",
+            "after": "POST /items/bulk/offers ranks \"DYNAMIC_BUNDLE\" equal to \"BUNDLE\" (rank 4) when choosing the primary offer for an item.",
+            "clientAction": "None"
+          },
+          {
+            "apiVersion": "v1",
+            "operationId": "hydrateCatalog",
+            "method": "POST",
+            "path": "/v1/catalog/hydrate",
+            "type": "changed",
+            "compatibility": "compatible",
+            "before": "POST /v1/catalog/hydrate fell back to rank 99 for \"DYNAMIC_BUNDLE\" offers when ranking primary item-offer edges.",
+            "after": "POST /v1/catalog/hydrate ranks \"DYNAMIC_BUNDLE\" equal to \"BUNDLE\" (rank 4) when ranking primary item-offer edges.",
+            "clientAction": "None"
+          },
+          {
+            "apiVersion": "legacy",
+            "operationId": "hydrateCatalogGraph",
+            "method": "POST",
+            "path": "/catalog/hydrate",
+            "type": "changed",
+            "compatibility": "compatible",
+            "before": "POST /catalog/hydrate fell back to rank 99 for \"DYNAMIC_BUNDLE\" offers when ranking primary item-offer edges.",
+            "after": "POST /catalog/hydrate ranks \"DYNAMIC_BUNDLE\" equal to \"BUNDLE\" (rank 4) when ranking primary item-offer edges.",
+            "clientAction": "None"
+          },
+          {
+            "apiVersion": "legacy",
+            "operationId": "legacyPost_graphql_fac042a8",
+            "method": "POST",
+            "path": "/graphql",
+            "type": "changed",
+            "compatibility": "compatible",
+            "before": "POST /graphql SandboxHub featured offer sorting fell back to rank 99 for \"DYNAMIC_BUNDLE\" offers.",
+            "after": "POST /graphql SandboxHub featured offer sorting ranks \"DYNAMIC_BUNDLE\" equal to \"BUNDLE\" (rank 2).",
+            "clientAction": "None",
+            "schemaFields": [
+              "Query.sandboxHub",
+              "SandboxHub.offers"
+            ]
+          },
+          {
+            "apiVersion": "legacy",
+            "operationId": "legacyGet_graphql_220e6fb1",
+            "method": "GET",
+            "path": "/graphql",
+            "type": "changed",
+            "compatibility": "compatible",
+            "before": "GET /graphql SandboxHub featured offer sorting fell back to rank 99 for \"DYNAMIC_BUNDLE\" offers.",
+            "after": "GET /graphql SandboxHub featured offer sorting ranks \"DYNAMIC_BUNDLE\" equal to \"BUNDLE\" (rank 2).",
+            "clientAction": "None",
+            "schemaFields": [
+              "Query.sandboxHub",
+              "SandboxHub.offers"
+            ]
+          }
+        ],
+        "verification": [
+          "cd rust && rustfmt --edition 2024 --check crates/egdata-core/src/catalog.rs crates/egdata-core/src/v1/operations.rs crates/egdata-graphql/src/resolvers/sandbox.rs crates/egdata-http-core/src/shared/offers.rs crates/egdata-routes-legacy/src/offer_relations.rs crates/egdata-routes-v1/src/free_games.rs crates/egdata-routes-v1/src/offer_relations.rs",
+          "cd rust && cargo clippy --locked --workspace --all-targets -- -D warnings",
+          "cd rust && cargo test --locked --workspace",
+          "cd rust && cargo run --locked -p egdata-api --bin generate-openapi -- --check --require-handlers",
+          "pnpm build",
+          "pnpm openapi:check",
+          "pnpm docs:build",
+          "pnpm docs:check",
+          "pnpm readme:check",
+          "pnpm release:check --base origin/main"
+        ]
+      },
+      "contentHash": "98118ce8d21be2d3be0eb085034c02c998c9f67708c6cd738f5765f87092142a",
+      "source": "changes/records/dynamic-bundle-support.json"
+    },
+    {
+      "record": {
         "id": "offer-eneba-default-country-v1",
         "recordedDate": "2026-12-09",
         "title": "Default country to US on GET /v1/offers/{id}/eneba",

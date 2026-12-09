@@ -230,6 +230,7 @@ app.post("/bulk/offers", async (c) => {
     ADDON: 2,
     EDITION: 3,
     BUNDLE: 4,
+    DYNAMIC_BUNDLE: 4,
     CONSUMABLE: 5,
   };
 

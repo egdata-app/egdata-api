@@ -178,9 +178,11 @@ fn regional_meta(
     if let Some(limit) = limit {
         meta["limit"] = json!(limit);
     }
-    meta.as_object_mut()
-        .unwrap()
-        .append(egdata_http_core::shared::json::spread(localization).as_object_mut().unwrap());
+    meta.as_object_mut().unwrap().append(
+        egdata_http_core::shared::json::spread(localization)
+            .as_object_mut()
+            .unwrap(),
+    );
     meta
 }
 
@@ -457,7 +459,7 @@ async fn bundle(
         let offer = offer_prices::require_stored(state, id, None).await?;
         if !matches!(
             offer.get("offerType").and_then(stored_text),
-            Some("BUNDLE" | "Bundle")
+            Some("BUNDLE" | "Bundle" | "DYNAMIC_BUNDLE")
         ) {
             return Err(not_found("BUNDLE_NOT_FOUND", "This offer is not a bundle."));
         }
@@ -773,11 +775,138 @@ async fn serialize_related_offer(
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use axum::{body::Body, http::Request};
+    use egdata_api_oracle::RecordedReads;
+    use egdata_api_test_support::{capture_response, test_app_state};
+    use egdata_http_core::{state::ApiConfig, v1_helpers::V1RequestContext};
+    use std::sync::Arc;
+    use tower::ServiceExt;
+
     #[tokio::test]
     async fn offer_relations_http_node_oracle() {
         egdata_api_oracle::replay_mongo_oracle(include_str!(
             "../../egdata-api/tests/fixtures/offer-relations-http-node.json"
         ))
         .await;
+    }
+
+    #[tokio::test]
+    async fn bundle_accepts_dynamic_bundle_offer_type() {
+        let case = json!({
+            "name": "v1-bundle-dynamic-bundle",
+            "trace": [
+                {
+                    "call": {
+                        "method": "get",
+                        "key": "v1:offer-details.bundle:id=\"dyn-bundle\":locale=\"en-US\":region=\"US\""
+                    },
+                    "result": null
+                },
+                {
+                    "call": {
+                        "collection": "offers",
+                        "method": "one",
+                        "query": { "id": { "$eq": "dyn-bundle" } },
+                        "options": {}
+                    },
+                    "result": {
+                        "_id": "doc-dyn-bundle",
+                        "id": "dyn-bundle",
+                        "namespace": "ns-dyn",
+                        "title": "Dynamic Bundle",
+                        "description": "Dynamic Bundle Description",
+                        "offerType": "DYNAMIC_BUNDLE",
+                        "keyImages": [],
+                        "tags": [],
+                        "items": [],
+                        "customAttributes": [],
+                        "categories": []
+                    }
+                },
+                {
+                    "call": {
+                        "collection": "bundles",
+                        "method": "one",
+                        "query": { "_id": "dyn-bundle" },
+                        "options": {}
+                    },
+                    "result": {
+                        "_id": "dyn-bundle",
+                        "offers": []
+                    }
+                },
+                {
+                    "call": {
+                        "collection": "pricev2",
+                        "method": "one",
+                        "query": { "offerId": { "$eq": "dyn-bundle" }, "region": { "$eq": "US" } },
+                        "options": { "sort": { "updatedAt": -1 } }
+                    },
+                    "result": null
+                },
+                {
+                    "call": {
+                        "collection": "offers",
+                        "method": "many",
+                        "query": { "id": { "$in": [] } },
+                        "options": {}
+                    },
+                    "result": []
+                },
+                {
+                    "call": {
+                        "method": "set",
+                        "key": "v1:offer-details.bundle:id=\"dyn-bundle\":locale=\"en-US\":region=\"US\"",
+                        "payload": {
+                            "offers": [],
+                            "bundlePrice": null,
+                            "totalPrice": {
+                                "offerId": "dyn-bundle",
+                                "region": "US",
+                                "currencyCode": "USD",
+                                "precision": 2,
+                                "originalPrice": 0,
+                                "discountPrice": 0,
+                                "price": {
+                                    "discount": 0,
+                                    "discountPrice": 0,
+                                    "originalPrice": 0,
+                                    "basePayoutPrice": 0,
+                                    "currencyCode": "USD",
+                                    "basePayoutCurrencyCode": "USD",
+                                    "payoutCurrencyExchangeRate": 1,
+                                    "precision": 2
+                                },
+                                "country": "US",
+                                "namespace": "ns-dyn",
+                                "updatedAt": null,
+                                "appliedRules": []
+                            },
+                            "localization": {}
+                        },
+                        "ttl": 60
+                    },
+                    "result": null
+                }
+            ]
+        });
+        let reads = Arc::new(RecordedReads::from_case(&case));
+        let mut state = test_app_state(ApiConfig::default());
+        state.mongo = reads.clone();
+        state.cache = reads.clone();
+        let app = route_group("/v1").router.with_state(state);
+        let mut request = Request::builder()
+            .uri("/v1/offers/dyn-bundle/bundle")
+            .body(Body::empty())
+            .unwrap();
+        request.extensions_mut().insert(V1RequestContext {
+            request_id: "req_dyn_bundle".into(),
+            key: None,
+        });
+        let response = capture_response(app.oneshot(request).await.unwrap()).await;
+        assert_eq!(response["status"], 200);
+        assert_eq!(response["body"]["data"]["offers"], json!([]));
+        reads.assert_finished();
     }
 }
