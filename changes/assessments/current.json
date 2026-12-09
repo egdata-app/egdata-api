@@ -1,15 +1,23 @@
 {
-  "baseCommit": "f50f3b7d23eaadf3a7f82d4c8b41a51a44cadda1",
-  "diffHash": "6c314035d79235a400e60674dd4f8b0b90fa08b8376079766217a1bd67aa7beb",
+  "baseCommit": "776811a87e990ef0a4a4cb6aff95e7bbdf553397",
+  "diffHash": "5ae893d69ca01f3f87f3a8d9aac49cb224cc7bc3c2e0cf2372e278d71dc823d8",
   "operations": [
     {
       "endpoint": "v1:getOfferEneba",
       "impact": "public",
-      "reason": "GET /v1/offers/{id}/eneba now defaults the omitted country query parameter to US via canonical_country, matching the published OpenAPI country parameter schema and filtering activatable Eneba keys for US, recorded in offer-eneba-default-country-v1.",
+      "reason": "GET /v1/offers/{id}/eneba now resolves the requested country's active Epic pricing currency, converts listing priceAmount/priceCurrency and lowestPrice using stored EUR FX rates in eneba_fx_rates (falling back to USD when unsupported, or EUR when rates are unavailable), preserves priceAmountEur and lowestPriceEur, and reports currency in data and meta, recorded in offer-eneba-localized-currency-v1.",
       "records": [
-        "offer-eneba-default-country-v1"
+        "offer-eneba-localized-currency-v1"
       ]
     }
   ],
-  "unknownFiles": []
+  "unknownFiles": [
+    {
+      "file": "rust/crates/egdata-core/src/v1/operations.rs",
+      "reason": "Updated only the v1:getOfferEneba OpenAPI operation description to document localized currency conversion and USD fallback, recorded in offer-eneba-localized-currency-v1.",
+      "endpoints": [
+        "v1:getOfferEneba"
+      ]
+    }
+  ]
 }

@@ -613,7 +613,7 @@ fn offer_details_operations() -> Vec<V1OperationMetadata> {
             .params(vec![offer_id()])
             .leg(&["/offers/{id}/igdb"]),
         op("getOfferEneba", V1HttpMethod::Get, "/v1/offers/{id}/eneba", "Offer Eneba PC keys", &["Offer Details"], V1Scope::OffersRead, V1AuthMode::Key)
-            .desc("Returns approved in-stock Eneba PC key listings matched to this Epic offer, optionally filtered by activation country and PC platform, with localized affiliate URLs when configured.")
+            .desc("Returns approved in-stock Eneba PC key listings matched to this Epic offer, optionally filtered by activation country and PC platform, with localized affiliate URLs and localized currency conversion (falling back to USD when unsupported).")
             .params(vec![
                 offer_id(),
                 country_parameter(),
