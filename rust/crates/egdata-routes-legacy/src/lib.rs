@@ -323,3 +323,229 @@ async fn legacy_challenge_http_node_oracle() {
         assert_eq!(actual, case["response"], "{}", case["name"]);
     }
 }
+
+#[cfg(test)]
+#[tokio::test]
+async fn legacy_search_routes_support_scry_and_shadow_modes() {
+    use crate::state::{ApiConfig, SearchBackend};
+    use async_trait::async_trait;
+    use egdata_api_test_support::{capture_response, test_app_state};
+    use egdata_core::error::CoreError;
+    use egdata_core::ports::{OpenSearchPort, ScryPort};
+    use std::sync::{Arc, Mutex};
+    use tower::ServiceExt;
+
+    #[derive(Default)]
+    struct MockScry {
+        calls: Mutex<Vec<String>>,
+    }
+
+    #[async_trait]
+    impl ScryPort for MockScry {
+        async fn search_offers(&self, _: &Value) -> Result<Value, CoreError> {
+            self.calls.lock().unwrap().push("offers".into());
+            Ok(serde_json::json!({
+                "total": 1,
+                "hits": [{"id": "o1", "title": "Fortnite"}],
+                "hasMore": false,
+                "facets": {
+                    "offerType": [{"key": "BASE_GAME", "docCount": 1}],
+                    "priceStats": {"count": 1, "min": 0, "max": 0, "avg": 0.0, "sum": 0}
+                },
+                "tookMs": 2
+            }))
+        }
+        async fn search_facets(&self, _: &Value) -> Result<Value, CoreError> {
+            Ok(serde_json::json!({ "facets": {}, "tookMs": 0 }))
+        }
+        async fn autocomplete(&self, _: &str, _: usize, _: &str, _: &str) -> Result<Value, CoreError> {
+            Ok(serde_json::json!({ "hits": [] }))
+        }
+        async fn multisearch_offers(&self, _: &Value) -> Result<Value, CoreError> {
+            self.calls.lock().unwrap().push("ms_offers".into());
+            Ok(serde_json::json!({
+                "total": 1,
+                "hits": [{"id": "o1", "title": "Fortnite"}],
+                "tookMs": 1
+            }))
+        }
+        async fn multisearch_items(&self, _: &Value) -> Result<Value, CoreError> {
+            self.calls.lock().unwrap().push("ms_items".into());
+            Ok(serde_json::json!({
+                "total": 1,
+                "hits": [{"id": "i1", "customAttributes": {"FolderName": {"value": "game"}}}],
+                "tookMs": 1
+            }))
+        }
+        async fn multisearch_sellers(&self, _: &Value) -> Result<Value, CoreError> {
+            self.calls.lock().unwrap().push("ms_sellers".into());
+            Ok(serde_json::json!({
+                "total": 1,
+                "hits": [{"id": "s1", "name": "Epic", "seller": {"_id": "s1", "name": "Epic"}}],
+                "tookMs": 1
+            }))
+        }
+        async fn search_free_games(&self, _: &Value) -> Result<Value, CoreError> {
+            self.calls.lock().unwrap().push("free_games".into());
+            Ok(serde_json::json!({
+                "total": 1,
+                "hits": [{"id": "fg1", "title": "Free Game"}],
+                "tookMs": 1
+            }))
+        }
+        async fn search_hardware(&self, _: &Value) -> Result<Value, CoreError> {
+            Ok(serde_json::json!({ "hits": [] }))
+        }
+        async fn search_semantic(&self, _: &Value) -> Result<Value, CoreError> {
+            Ok(serde_json::json!({ "hits": [] }))
+        }
+        async fn search_changelog(&self, _: &Value) -> Result<Value, CoreError> {
+            self.calls.lock().unwrap().push("changelog".into());
+            Ok(serde_json::json!({
+                "total": 1,
+                "hits": [{"_id": "cl1"}],
+                "tookMs": 1
+            }))
+        }
+    }
+
+    struct MockOpenSearch;
+
+    #[async_trait]
+    impl OpenSearchPort for MockOpenSearch {
+        async fn search(&self, index: &str, _: &Value) -> Result<Value, CoreError> {
+            if index == "egdata.items" {
+                Ok(serde_json::json!({
+                    "took": 2,
+                    "hits": { "total": { "value": 1 }, "hits": [{ "_id": "i1", "_source": { "id": "i1", "customAttributes": null } }] }
+                }))
+            } else if index == "egdata.changelog" {
+                Ok(serde_json::json!({
+                    "took": 3,
+                    "hits": { "total": { "value": 1 }, "hits": [{ "_id": "cl1", "_source": { "metadata": { "contextType": "offer", "contextId": "o1" } } }] }
+                }))
+            } else {
+                Ok(serde_json::json!({
+                    "took": 4,
+                    "hits": { "total": { "value": 1 }, "hits": [{ "_id": "o1", "_source": { "id": "o1", "prices": { "US": {} } } }] },
+                    "aggregations": { "sellers": { "buckets": [{ "key": "s1", "doc_count": 1 }] } }
+                }))
+            }
+        }
+    }
+
+    // 1) Primary Scry mode across legacy routes
+    let scry = Arc::new(MockScry::default());
+    let mut state = test_app_state(ApiConfig {
+        search_backend: SearchBackend::Scry,
+        ..Default::default()
+    });
+    state.scry = scry.clone();
+    let app = egdata_api::runtime::application(state);
+
+    let v2_res = capture_response(
+        app.clone()
+            .oneshot(
+                Request::get("/search/v2/search?facets=full&title=fort&limit=5")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(v2_res["status"], 200);
+    assert_eq!(v2_res["body"]["offers"][0]["id"], "o1");
+    assert_eq!(v2_res["body"]["aggregations"]["price_stats"]["count"], 1);
+
+    let ms_offers = capture_response(
+        app.clone()
+            .oneshot(
+                Request::get("/multisearch/offers?query=fort&onSale=true&priceMin=100&priceMax=5000")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(ms_offers["status"], 200);
+    assert_eq!(ms_offers["body"]["hits"][0]["id"], "o1");
+
+    let ms_items = capture_response(
+        app.clone()
+            .oneshot(
+                Request::get("/multisearch/items?query=item&type=EXECUTABLE")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(ms_items["status"], 200);
+    assert_eq!(ms_items["body"]["hits"][0]["id"], "i1");
+
+    let ms_sellers = capture_response(
+        app.clone()
+            .oneshot(
+                Request::get("/multisearch/sellers?query=epic")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(ms_sellers["status"], 200);
+    assert_eq!(ms_sellers["body"]["hits"][0]["_id"], "s1");
+
+    let fg_res = capture_response(
+        app.oneshot(
+            Request::get("/free-games/search?tags=Action&categories=games&limit=5&page=1")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap(),
+    )
+    .await;
+    assert_eq!(fg_res["status"], 200);
+    assert_eq!(fg_res["body"]["elements"][0]["id"], "fg1");
+
+    // 2) Shadow mode across legacy routes fires background Scry comparisons
+    let shadow_scry = Arc::new(MockScry::default());
+    let mut shadow_state = test_app_state(ApiConfig {
+        search_backend: SearchBackend::Shadow,
+        scry_shadow_sample_rate: 1.0,
+        scry_shadow_timeout_ms: 500,
+        ..Default::default()
+    });
+    shadow_state.scry = shadow_scry.clone();
+    shadow_state.opensearch = Arc::new(MockOpenSearch);
+    let shadow_app = egdata_api::runtime::application(shadow_state);
+
+    for path in [
+        "/search/v2/search?facets=full&title=fort&limit=5",
+        "/multisearch/offers?query=fort",
+        "/multisearch/items?query=item",
+        "/multisearch/sellers?query=epic",
+        "/free-games/search?limit=5&page=1",
+        "/search/changelog?query=price&page=1",
+    ] {
+        let res = shadow_app
+            .clone()
+            .oneshot(Request::get(path).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK, "failed on {path}");
+    }
+    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    let recorded = shadow_scry.calls.lock().unwrap().clone();
+    for expected in ["offers", "ms_offers", "ms_items", "ms_sellers", "free_games", "changelog"] {
+        assert!(
+            recorded.iter().any(|c| c == expected),
+            "expected shadow call {expected}, got {recorded:?}"
+        );
+    }
+}

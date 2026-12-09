@@ -6,7 +6,7 @@ use super::{
     },
     input::{SearchParams, get_params, parsed, post_params},
 };
-use crate::state::AppState;
+use crate::state::{AppState, SearchBackend};
 use axum::{
     body::{Body, Bytes},
     extract::State,
@@ -17,6 +17,10 @@ use egdata_core::{
     countries::active_region_for_country,
     localization::{get_localized_cache_ttl_seconds, locale_cache_segment, parse_locale},
     v1::{query::SearchV2Input, serialization::node_json, trim_js_whitespace},
+};
+use egdata_http_core::shared::scry_adapter::{
+    ShadowSummary, build_offer_search_request, extract_top_ids_from_hits, require_scry_hits,
+    scry_facets_to_opensearch, spawn_shadow_compare,
 };
 use egdata_http_core::shared::search::{offer_filters, text_matches};
 use egdata_http_core::shared::system::localize_offers;
@@ -162,8 +166,13 @@ async fn handle(
     let aggs = aggregations(facets, &region);
     let (page, limit) = (q.page, q.limit);
     let signature = json!({"region":region,"facets":facets,"expand":expand,"must":must,"filter":filter,"sort":sort,"aggregations":aggs,"page":page,"limit":limit});
+    let prefix = if s.config.search_backend == SearchBackend::Scry {
+        "scry:search:v2"
+    } else {
+        "search:v2"
+    };
     let key = format!(
-        "search:v2:{:x}:{}",
+        "{prefix}:{:x}:{}",
         Sha256::digest(node_json(&signature).as_bytes()),
         locale_cache_segment(&locale)
     );
@@ -173,6 +182,77 @@ async fn handle(
             .and_then(Value::as_object_mut)
             .ok_or(Error::Internal)?;
         meta.insert("cached".into(), json!(true));
+        return Ok(search_response(&result));
+    }
+    let scry_req = (page == 1).then(|| {
+        let mut normalized = serde_json::to_value(&q)
+            .ok()
+            .and_then(|v| v.as_object().cloned())
+            .unwrap_or_default();
+        let fields = if expand { "full" } else { "card" };
+        // SearchV2Input serializes sortBy in camelCase; ensure strings match OfferSearchRequest.
+        if let Some(sort_val) = normalized.get("sortBy").and_then(Value::as_str).map(str::to_owned)
+            && sort_val.is_empty()
+        {
+            normalized.remove("sortBy");
+        }
+        build_offer_search_request(
+            &normalized,
+            q.sort_by.map(|f| f.as_str()),
+            q.sort_dir.map(|d| d.as_str()).unwrap_or("desc"),
+            facets,
+            fields,
+            &region,
+            &locale,
+            limit as u32,
+            None,
+            (s.now)().timestamp_millis(),
+        )
+    });
+    if s.config.search_backend == SearchBackend::Scry
+        && let Some(ref req) = scry_req
+    {
+        let scry_resp = s.scry.search_offers(req).await.map_err(|_| Error::Internal)?;
+        let offers = require_scry_hits(&scry_resp)
+            .ok_or(Error::Internal)?
+            .clone();
+        let mut response_aggs = json!({});
+        if let Some(a) = aggs.as_ref().and_then(Value::as_object)
+            && let Some(scry_facets) = scry_resp.get("facets")
+        {
+            let mut os_facets = scry_facets_to_opensearch(scry_facets);
+            if let Some(stats) = os_facets
+                .as_object_mut()
+                .and_then(|obj| obj.remove("priceStats"))
+            {
+                os_facets["price_stats"] = stats;
+            }
+            for k in a.keys() {
+                if let Some(v) = os_facets.get(k) {
+                    response_aggs[k] = v.clone();
+                }
+            }
+        }
+        let mut result = json!({});
+        if let Some(total_val) = scry_resp.get("total").filter(|v| v.is_number()) {
+            result["total"] = total_val.clone();
+        }
+        result["offers"] = json!(offers);
+        result["page"] = json!(page);
+        result["limit"] = json!(limit);
+        result["aggregations"] = response_aggs;
+        result["meta"] = json!({
+            "ms": scry_resp.get("tookMs").and_then(Value::as_u64).unwrap_or(0),
+            "timed_out": false,
+            "cached": false,
+        });
+        store(
+            s,
+            &key,
+            &result,
+            get_localized_cache_ttl_seconds(&result, 3600),
+        )
+        .await?;
         return Ok(search_response(&result));
     }
     let from: Value = serde_json::from_str(&egdata_core::v1::query::format_js_number(
@@ -230,6 +310,23 @@ async fn handle(
     }
     meta["cached"] = json!(false);
     result["meta"] = meta;
+    if s.config.search_backend == SearchBackend::Shadow
+        && let Some(req) = scry_req
+    {
+        let scry = s.scry.clone();
+        let summary = ShadowSummary {
+            total: result.get("total").and_then(Value::as_u64),
+            took_ms: os.get("took").and_then(Value::as_u64).unwrap_or(0),
+            top_ids: extract_top_ids_from_hits(&offers, 10),
+        };
+        spawn_shadow_compare(
+            "legacy.search.v2",
+            s.config.scry_shadow_sample_rate,
+            s.config.scry_shadow_timeout_ms,
+            summary,
+            async move { scry.search_offers(&req).await },
+        );
+    }
     store(
         s,
         &key,

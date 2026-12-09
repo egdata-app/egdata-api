@@ -1,11 +1,132 @@
 {
-  "baseCommit": "a44ee4ecb6983e824ff435edbdac5dcde2a06c52",
-  "diffHash": "fc49e390d3e25f4f308a7b536cd40b83125a7b5828bf4dfbed9c582fa94ca757",
-  "operations": [],
+  "baseCommit": "c96da946adb25526bcba6485e0b992cbf97e0659",
+  "diffHash": "db9a8388651acf0a025ba556f511d4b175afce2ba9d5ccd84b09df24055f78bf",
+  "operations": [
+    {
+      "endpoint": "legacy:countSavedSearchResults",
+      "impact": "none",
+      "reason": "Wiring Scry and shadow mode into legacy search handlers (SEARCH_BACKEND defaulting to opensearch) in shared route modules does not alter this operation's handler logic, response payload, status codes, headers, or caching.",
+      "records": []
+    },
+    {
+      "endpoint": "legacy:createAbuseChallenge",
+      "impact": "none",
+      "reason": "Adding a Scry/shadow test in egdata-routes-legacy/src/lib.rs does not alter this operation's handler logic, validation, response payload, status codes, headers, or caching.",
+      "records": []
+    },
+    {
+      "endpoint": "legacy:getFreeGames",
+      "impact": "none",
+      "reason": "Wiring Scry and shadow mode into /free-games/search (SEARCH_BACKEND defaulting to opensearch) does not alter this operation's handler logic, response payload, status codes, headers, or caching.",
+      "records": []
+    },
+    {
+      "endpoint": "legacy:getFreeGamesStats",
+      "impact": "none",
+      "reason": "Wiring Scry and shadow mode into /free-games/search (SEARCH_BACKEND defaulting to opensearch) does not alter this operation's handler logic, response payload, status codes, headers, or caching.",
+      "records": []
+    },
+    {
+      "endpoint": "legacy:legacyGet_multisearch_229582ca",
+      "impact": "none",
+      "reason": "Wiring Scry and shadow mode into /multisearch/* sibling handlers does not alter this root health endpoint's handler logic, response payload, or status codes.",
+      "records": []
+    },
+    {
+      "endpoint": "legacy:legacyGet_multisearch_items_6adf1480",
+      "impact": "none",
+      "reason": "SEARCH_BACKEND defaults to opensearch, and the internal Scry/shadow path in egdata-routes-legacy preserves identical request validation, response shape, status codes, headers, and caching.",
+      "records": []
+    },
+    {
+      "endpoint": "legacy:legacyGet_multisearch_offers_f0c29182",
+      "impact": "none",
+      "reason": "SEARCH_BACKEND defaults to opensearch, and the internal Scry/shadow path in egdata-routes-legacy preserves identical request validation, response shape, status codes, headers, and caching.",
+      "records": []
+    },
+    {
+      "endpoint": "legacy:legacyGet_multisearch_sellers_c239406a",
+      "impact": "none",
+      "reason": "SEARCH_BACKEND defaults to opensearch, and the internal Scry/shadow path in egdata-routes-legacy preserves identical request validation, response shape, status codes, headers, and caching.",
+      "records": []
+    },
+    {
+      "endpoint": "legacy:listFreeGamesHistory",
+      "impact": "none",
+      "reason": "Wiring Scry and shadow mode into /free-games/search (SEARCH_BACKEND defaulting to opensearch) does not alter this operation's handler logic, response payload, status codes, headers, or caching.",
+      "records": []
+    },
+    {
+      "endpoint": "legacy:listFreeGamesSellers",
+      "impact": "none",
+      "reason": "Wiring Scry and shadow mode into /free-games/search (SEARCH_BACKEND defaulting to opensearch) does not alter this operation's handler logic, response payload, status codes, headers, or caching.",
+      "records": []
+    },
+    {
+      "endpoint": "legacy:listMobileFreeGames",
+      "impact": "none",
+      "reason": "Wiring Scry and shadow mode into /free-games/search (SEARCH_BACKEND defaulting to opensearch) does not alter this operation's handler logic, response payload, status codes, headers, or caching.",
+      "records": []
+    },
+    {
+      "endpoint": "legacy:searchChangelog",
+      "impact": "none",
+      "reason": "SEARCH_BACKEND defaults to opensearch, and the internal shadow comparison path in GET /search/changelog executes asynchronously without modifying the OpenSearch response or headers.",
+      "records": []
+    },
+    {
+      "endpoint": "legacy:searchFreeGames",
+      "impact": "none",
+      "reason": "SEARCH_BACKEND defaults to opensearch, and the internal Scry/shadow path in GET /free-games/search preserves identical request validation, response shape, cache TTLs, and headers.",
+      "records": []
+    },
+    {
+      "endpoint": "legacy:searchOffersV2",
+      "impact": "none",
+      "reason": "SEARCH_BACKEND defaults to opensearch, and POST /search/v2/search redirects to GET /search/v2/search with identical query validation, headers, and status codes.",
+      "records": []
+    },
+    {
+      "endpoint": "legacy:searchOffersV2Get",
+      "impact": "none",
+      "reason": "SEARCH_BACKEND defaults to opensearch, and the internal Scry/shadow path in GET /search/v2/search preserves identical request validation, response shape, aggregations, status codes, and headers.",
+      "records": []
+    },
+    {
+      "endpoint": "legacy:searchOffersWithNaturalLanguage",
+      "impact": "none",
+      "reason": "Wiring shadow comparison into GET /search/changelog inside search/extra.rs does not alter this operation's handler logic, response payload, status codes, or caching.",
+      "records": []
+    },
+    {
+      "endpoint": "v1:getV1OpenApi",
+      "impact": "none",
+      "reason": "Moving shared internal scry_adapter helpers from egdata-routes-v1 to egdata-http-core preserves identical OpenAPI output and runtime behavior.",
+      "records": []
+    }
+  ],
   "unknownFiles": [
     {
-      "file": "rust/crates/egdata-api/src/main.rs",
-      "reason": "Updates the binary tracing env filter in rust/crates/egdata-api/src/main.rs to allow scry_shadow=info events on stderr, with no public HTTP or GraphQL API impact.",
+      "file": "rust/crates/egdata-http-core/src/shared/mod.rs",
+      "reason": "Exposes the relocated internal shared scry_adapter helper module from egdata-http-core without altering any public API contract.",
+      "endpoints": []
+    },
+    {
+      "file": "rust/crates/egdata-http-core/src/shared/scry_adapter.rs",
+      "reason": "Moves existing internal Scry request/response translation and shadow comparison helpers from egdata-routes-v1 to egdata-http-core without changing public API behavior.",
+      "endpoints": []
+    },
+    {
+      "file": "rust/crates/egdata-routes-legacy/src/search/v2.rs",
+      "reason": "Wires legacy GET /search/v2/search into Scry and non-blocking shadow comparison modes (defaulting to opensearch) while preserving the public response shape and OpenSearch cache keys.",
+      "endpoints": [
+        "legacy:searchOffersV2",
+        "legacy:searchOffersV2Get"
+      ]
+    },
+    {
+      "file": "rust/crates/egdata-routes-v1/src/scry_adapter.rs",
+      "reason": "Removed after relocating the internal scry_adapter module into egdata-http-core and re-exporting it from egdata-routes-v1/src/lib.rs.",
       "endpoints": []
     }
   ]

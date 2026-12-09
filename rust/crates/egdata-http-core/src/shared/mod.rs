@@ -14,5 +14,6 @@ pub mod offer_regional_price;
 pub mod offers;
 pub mod og;
 pub mod profiles;
+pub mod scry_adapter;
 pub mod search;
 pub mod system;
