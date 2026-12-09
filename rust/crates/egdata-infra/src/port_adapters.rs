@@ -19,8 +19,8 @@ use egdata_core::ports::{
     EpicStorePort, GaPort, GaTrackEvent, JobApiJobType as CoreJobApiJobType, JobApiPort,
     MeiliSearchPort, MeiliSearchQuery, MeiliSearchResult, MongoFindOptions, MongoStorePort,
     OgImageFormat as CoreOgImageFormat, OgRendererPort, OpenSearchPort, PowCohortStorePort,
-    PowCohortUpdate, RateLimitHit, RateLimitStorePort, ResponseCachePort, SessionVerifierPort,
-    TelegramPort, UpstreamHttpPort, UpstreamHttpRequest, UpstreamHttpResponse,
+    PowCohortUpdate, RateLimitHit, RateLimitStorePort, ResponseCachePort, ScryPort,
+    SessionVerifierPort, TelegramPort, UpstreamHttpPort, UpstreamHttpRequest, UpstreamHttpResponse,
     VectorizeOfferMatch as CoreVectorizeOfferMatch, VectorizePort, VerifiedSession, WebPushPort,
 };
 
@@ -47,7 +47,7 @@ use crate::redis_store::{
     RedisCohortStore, RedisRateLimitStore, RedisRiskStore, RedisStoreError, RedisSummaryStore,
     RedisTrialStore, ResponseCache, SummaryRow, next_unique_id,
 };
-use crate::search_clients::{MeilisearchClient, OpenSearchClient, VectorizeClient};
+use crate::search_clients::{MeilisearchClient, OpenSearchClient, ScryClient, VectorizeClient};
 
 fn internal_error(error: impl std::fmt::Display) -> CoreError {
     CoreError::Internal(error.to_string())
@@ -715,6 +715,75 @@ impl OpenSearchPort for OpenSearchClient {
 }
 
 #[async_trait]
+impl ScryPort for ScryClient {
+    async fn search_offers(&self, body: &Value) -> Result<Value, CoreError> {
+        self.post_json("v1/search/offers", body)
+            .await
+            .map_err(internal_error)
+    }
+    async fn search_facets(&self, body: &Value) -> Result<Value, CoreError> {
+        self.post_json("v1/search/facets", body)
+            .await
+            .map_err(internal_error)
+    }
+    async fn autocomplete(
+        &self,
+        query: &str,
+        limit: usize,
+        locale: &str,
+        region: &str,
+    ) -> Result<Value, CoreError> {
+        let limit_str = limit.to_string();
+        self.get_json(
+            "v1/autocomplete",
+            &[
+                ("query", query),
+                ("limit", &limit_str),
+                ("locale", locale),
+                ("region", region),
+            ],
+        )
+        .await
+        .map_err(internal_error)
+    }
+    async fn multisearch_offers(&self, body: &Value) -> Result<Value, CoreError> {
+        self.post_json("v1/multisearch/offers", body)
+            .await
+            .map_err(internal_error)
+    }
+    async fn multisearch_items(&self, body: &Value) -> Result<Value, CoreError> {
+        self.post_json("v1/multisearch/items", body)
+            .await
+            .map_err(internal_error)
+    }
+    async fn multisearch_sellers(&self, body: &Value) -> Result<Value, CoreError> {
+        self.post_json("v1/multisearch/sellers", body)
+            .await
+            .map_err(internal_error)
+    }
+    async fn search_free_games(&self, body: &Value) -> Result<Value, CoreError> {
+        self.post_json("v1/search/free-games", body)
+            .await
+            .map_err(internal_error)
+    }
+    async fn search_hardware(&self, body: &Value) -> Result<Value, CoreError> {
+        self.post_json("v1/search/hardware", body)
+            .await
+            .map_err(internal_error)
+    }
+    async fn search_semantic(&self, body: &Value) -> Result<Value, CoreError> {
+        self.post_json("v1/search/semantic", body)
+            .await
+            .map_err(internal_error)
+    }
+    async fn search_changelog(&self, body: &Value) -> Result<Value, CoreError> {
+        self.post_json("v1/search/changelog", body)
+            .await
+            .map_err(internal_error)
+    }
+}
+
+#[async_trait]
 impl VectorizePort for VectorizeClient {
     async fn query_natural_language(
         &self,
@@ -733,6 +802,14 @@ impl VectorizePort for VectorizeClient {
                 metadata: m.metadata.map(|map| map.into_iter().collect()),
             })
             .collect())
+    }
+
+    async fn embed_query(&self, query: &str) -> Result<Vec<f32>, CoreError> {
+        let embedding = self
+            .generate_embedding(query)
+            .await
+            .map_err(vectorize_core_error)?;
+        Ok(embedding.into_iter().map(|v| v as f32).collect())
     }
 }
 

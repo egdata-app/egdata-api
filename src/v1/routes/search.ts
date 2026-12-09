@@ -4,7 +4,17 @@ import { z } from "zod";
 import { opensearch } from "../../clients/opensearch.js";
 import sharedRedis from "../../clients/redis.js";
 import {
+  extractTopIdsFromHits,
+  getScryClient,
+  getSearchBackend,
+  mapScryFacetsToOpenSearch,
+  maybeShadowCompare,
+  scryChangelogCursorToTuple,
+  tupleToScryChangelogCursor,
+} from "../../clients/scry.js";
+import {
   CloudflareVectorizeError,
+  embedQuery,
   queryOffersWithNaturalLanguage,
   VectorizeConfigurationError,
 } from "../../clients/vectorize.js";
@@ -489,7 +499,57 @@ function buildAggregations(
   return aggregations;
 }
 
+function toScryOfferRequest(
+  input: SearchInput,
+  searchAfter?: Array<string | number | null>,
+): Record<string, unknown> {
+  return {
+    ...(input.title ? { title: input.title } : {}),
+    ...(input.offerType ? { offerType: input.offerType } : {}),
+    ...(input.tags?.length ? { tags: input.tags } : {}),
+    ...(input.categories?.length ? { categories: input.categories } : {}),
+    ...(input.customAttributes?.length
+      ? { customAttributes: input.customAttributes }
+      : {}),
+    ...(input.technologies?.length ? { technologies: input.technologies } : {}),
+    ...(input.seller ? { seller: input.seller } : {}),
+    ...(input.developerDisplayName
+      ? { developerDisplayName: input.developerDisplayName }
+      : {}),
+    ...(input.publisherDisplayName
+      ? { publisherDisplayName: input.publisherDisplayName }
+      : {}),
+    ...(input.refundType ? { refundType: input.refundType } : {}),
+    ...(input.isCodeRedemptionOnly !== undefined
+      ? { isCodeRedemptionOnly: input.isCodeRedemptionOnly }
+      : {}),
+    ...(input.excludeBlockchain !== undefined
+      ? { excludeBlockchain: input.excludeBlockchain }
+      : {}),
+    ...(input.onSale !== undefined ? { onSale: input.onSale } : {}),
+    ...(input.pastGiveaways !== undefined
+      ? { pastGiveaways: input.pastGiveaways }
+      : {}),
+    ...(input.isLowestPrice !== undefined
+      ? { isLowestPrice: input.isLowestPrice }
+      : {}),
+    ...(input.isLowestPriceEver !== undefined
+      ? { isLowestPriceEver: input.isLowestPriceEver }
+      : {}),
+    ...(input.price ? { price: input.price } : {}),
+    ...(input.sortBy ? { sortBy: input.sortBy } : {}),
+    sortDir: input.sortDir ?? "desc",
+    facets: input.facets,
+    fields: input.fields ?? "full",
+    region: input.region,
+    locale: input.locale,
+    limit: input.limit,
+    ...(searchAfter ? { searchAfter } : {}),
+  };
+}
+
 async function runSearch(input: SearchInput) {
+  const backend = getSearchBackend();
   const { must, filter } = buildQuery(input);
   const sort = buildSort(input);
   const binding = {
@@ -516,6 +576,44 @@ async function runSearch(input: SearchInput) {
     const searchAfter = input.cursor
       ? decodeCursor(input.cursor, binding)
       : undefined;
+    const scryReq = toScryOfferRequest(input, searchAfter);
+
+    if (backend === "scry") {
+      let scryResp: Record<string, any>;
+      try {
+        scryResp = await getScryClient().searchOffers(scryReq);
+      } catch {
+        throw new ProblemError({
+          status: 503,
+          code: "SEARCH_UNAVAILABLE",
+          detail:
+            "Offer search is temporarily unavailable. Please retry shortly.",
+          headers: { "Retry-After": "1" },
+        });
+      }
+      const hits = Array.isArray(scryResp.hits) ? scryResp.hits : [];
+      const hasMore = Boolean(scryResp.hasMore);
+      const nextSort = Array.isArray(scryResp.nextSearchAfter)
+        ? (scryResp.nextSearchAfter as Array<string | number | null>)
+        : null;
+      return {
+        offers: hits,
+        pagination: pageMeta(
+          input.limit,
+          hasMore,
+          hasMore && nextSort ? encodeCursor(binding, nextSort) : null,
+          Number(scryResp.total ?? 0),
+        ),
+        facets:
+          input.facets === "none"
+            ? {}
+            : mapScryFacetsToOpenSearch(scryResp.facets),
+        result: {
+          tookMs: Number(scryResp.tookMs ?? 0),
+          timedOut: false,
+        },
+      };
+    }
 
     let response: any;
     try {
@@ -561,11 +659,24 @@ async function runSearch(input: SearchInput) {
     const total = openSearchTotalHits(response.body.hits.total);
     const lastHit = items.at(-1);
     const lastSort = lastHit?.sort;
+    const offers = localized.map((offer) => {
+      const serialized = serializeOffer(offer, { price: offer.price });
+      return input.fields === "card" ? toOfferCard(serialized) : serialized;
+    });
+    const tookMs = Number(response.body.took ?? 0);
+    if (backend === "shadow") {
+      maybeShadowCompare(
+        "search.offers",
+        {
+          total: typeof total === "number" ? total : null,
+          tookMs,
+          topIds: extractTopIdsFromHits(offers, 10),
+        },
+        (timeoutMs) => getScryClient().searchOffers(scryReq, timeoutMs),
+      );
+    }
     return {
-      offers: localized.map((offer) => {
-        const serialized = serializeOffer(offer, { price: offer.price });
-        return input.fields === "card" ? toOfferCard(serialized) : serialized;
-      }),
+      offers,
       pagination: pageMeta(
         input.limit,
         hasMore,
@@ -576,7 +687,7 @@ async function runSearch(input: SearchInput) {
       ),
       facets: serializeValue(response.body.aggregations ?? {}),
       result: {
-        tookMs: response.body.took ?? 0,
+        tookMs,
         timedOut: Boolean(response.body.timed_out),
       },
     };
@@ -783,6 +894,33 @@ app.get("/search/facets", async (c) => {
   });
 
   const result = await cached(cacheKey, 60, async () => {
+    const backend = getSearchBackend();
+    const scryReq = {
+      ...toScryOfferRequest({ ...input, facets: "full" }),
+      sections,
+    };
+    if (backend === "scry") {
+      let scryResp: Record<string, any>;
+      try {
+        scryResp = await getScryClient().searchFacets(scryReq);
+      } catch {
+        throw new ProblemError({
+          status: 503,
+          code: "SEARCH_UNAVAILABLE",
+          detail:
+            "Offer search is temporarily unavailable. Please retry shortly.",
+          headers: { "Retry-After": "1" },
+        });
+      }
+      return {
+        facets: serializeValue(mapScryFacetsToOpenSearch(scryResp.facets)),
+        result: {
+          tookMs: Number(scryResp.tookMs ?? 0),
+          timedOut: false,
+        },
+      };
+    }
+
     let response: any;
     try {
       response = await searchOpenSearch({
@@ -803,10 +941,18 @@ app.get("/search/facets", async (c) => {
         headers: { "Retry-After": "1" },
       });
     }
+    const tookMs = Number(response.body.took ?? 0);
+    if (backend === "shadow") {
+      maybeShadowCompare(
+        "search.facets",
+        { total: null, tookMs, topIds: [] },
+        (timeoutMs) => getScryClient().searchFacets(scryReq, timeoutMs),
+      );
+    }
     return {
       facets: serializeValue(response.body.aggregations ?? {}),
       result: {
-        tookMs: response.body.took ?? 0,
+        tookMs,
         timedOut: Boolean(response.body.timed_out),
       },
     };
@@ -1035,7 +1181,78 @@ app.get("/search/changelog", async (c) => {
     limit,
   };
 
-  if (!query.query?.trim()) {
+  const backend = getSearchBackend();
+  const isEmptyQuery = !query.query?.trim();
+
+  if (backend === "scry") {
+    const runScryChangelog = async () => {
+      const last = cursor ? decodeCursor(cursor, binding) : null;
+      const scryCursor = tupleToScryChangelogCursor(last);
+      let scryResp: Record<string, any>;
+      try {
+        scryResp = await getScryClient().searchChangelog({
+          ...(query.query?.trim() ? { query: query.query.trim() } : {}),
+          ...(query.type ? { type: query.type } : {}),
+          ...(query.id ? { id: query.id } : {}),
+          excludeTypes: ["file", "achievements"],
+          limit,
+          ...(scryCursor ? { searchAfter: scryCursor } : {}),
+        });
+      } catch {
+        throw new ProblemError({
+          status: 503,
+          code: "SEARCH_UNAVAILABLE",
+          detail:
+            "Changelog search is temporarily unavailable. Please retry shortly.",
+          headers: { "Retry-After": "1" },
+        });
+      }
+      const hits = Array.isArray(scryResp.hits) ? scryResp.hits : [];
+      const hasMore = Boolean(scryResp.hasMore);
+      const nextTuple = hasMore
+        ? scryChangelogCursorToTuple(scryResp.nextSearchAfter)
+        : null;
+      return {
+        hits,
+        pagination: pageMeta(
+          limit,
+          hasMore,
+          nextTuple ? encodeCursor(binding, nextTuple) : null,
+          Number(scryResp.total ?? 0),
+        ),
+        tookMs: Number(scryResp.tookMs ?? 0),
+      };
+    };
+
+    if (isEmptyQuery) {
+      const page = await cached(
+        v1CacheKey("search.changelog", {
+          id: query.id ?? null,
+          type: query.type ?? null,
+          limit,
+          cursor,
+        }),
+        60,
+        runScryChangelog,
+      );
+      return jsonSuccess(c, page.hits, {
+        pagination: page.pagination,
+        query: "",
+      });
+    }
+
+    const page = await runScryChangelog();
+    return jsonSuccess(c, page.hits, {
+      pagination: page.pagination,
+      query: query.query,
+      result: {
+        tookMs: page.tookMs,
+        timedOut: false,
+      },
+    });
+  }
+
+  if (isEmptyQuery) {
     const page = await cached(
       v1CacheKey("search.changelog", {
         id: query.id ?? null,
@@ -1082,8 +1299,31 @@ app.get("/search/changelog", async (c) => {
         ]);
         const { items, hasMore } = trimPage(rows, limit);
         const lastRow = items.at(-1) as Record<string, any> | undefined;
+        const hits = items.map((row) => serializeValue(row));
+        if (backend === "shadow") {
+          const scryCursor = tupleToScryChangelogCursor(last);
+          maybeShadowCompare(
+            "search.changelog.empty",
+            {
+              total: typeof total === "number" ? total : null,
+              tookMs: 0,
+              topIds: extractTopIdsFromHits(hits, 10),
+            },
+            (timeoutMs) =>
+              getScryClient().searchChangelog(
+                {
+                  ...(query.type ? { type: query.type } : {}),
+                  ...(query.id ? { id: query.id } : {}),
+                  excludeTypes: ["file", "achievements"],
+                  limit,
+                  ...(scryCursor ? { searchAfter: scryCursor } : {}),
+                },
+                timeoutMs,
+              ),
+          );
+        }
         return {
-          hits: items.map((row) => serializeValue(row)),
+          hits,
           pagination: pageMeta(
             limit,
             hasMore,
@@ -1176,11 +1416,35 @@ app.get("/search/changelog", async (c) => {
       total,
     ),
   };
+  const tookMs = Number(response.body.took ?? 0);
+  if (backend === "shadow") {
+    const scryCursor = tupleToScryChangelogCursor(searchAfter);
+    maybeShadowCompare(
+      "search.changelog",
+      {
+        total: typeof total === "number" ? total : null,
+        tookMs,
+        topIds: extractTopIdsFromHits(page.hits, 10),
+      },
+      (timeoutMs) =>
+        getScryClient().searchChangelog(
+          {
+            query: query.query,
+            ...(query.type ? { type: query.type } : {}),
+            ...(query.id ? { id: query.id } : {}),
+            excludeTypes: ["file", "achievements"],
+            limit,
+            ...(scryCursor ? { searchAfter: scryCursor } : {}),
+          },
+          timeoutMs,
+        ),
+    );
+  }
   return jsonSuccess(c, page.hits, {
     pagination: page.pagination,
     query: query.query,
     result: {
-      tookMs: response.body.took ?? 0,
+      tookMs,
       timedOut: Boolean(response.body.timed_out),
     },
   });
@@ -1206,7 +1470,35 @@ app.post("/search/natural-language", async (c) => {
   }
 
   const { query: text, topK = 10 } = parsed.data;
+  const backend = getSearchBackend();
   try {
+    if (backend === "scry") {
+      const vector = await embedQuery(text);
+      try {
+        const scryResp = await getScryClient().searchSemantic({
+          vector,
+          query: text,
+          topK,
+          region: "US",
+          locale,
+          fields: "full",
+        });
+        if (Array.isArray(scryResp.hits) && scryResp.hits.length > 0) {
+          const scryMatches = scryResp.hits.map((hit: Record<string, any>) => ({
+            score: hit.score,
+            offer: hit.offer,
+          }));
+          return jsonSuccess(c, scryMatches, {
+            query: text,
+            count: scryMatches.length,
+            locale,
+          });
+        }
+      } catch {
+        // Fall through to Vectorize + Mongo if Scry semantic vectors are not seeded yet.
+      }
+    }
+
     const vectorMatches = await queryOffersWithNaturalLanguage(text, topK);
     const vectorObjectIds = vectorMatches
       .map((match) => match.id)
@@ -1250,6 +1542,30 @@ app.post("/search/natural-language", async (c) => {
       score: entry.score,
       offer: serializeOffer(localized[index]),
     }));
+    if (backend === "shadow") {
+      maybeShadowCompare(
+        "search.natural-language",
+        {
+          total: matches.length,
+          tookMs: 0,
+          topIds: extractTopIdsFromHits(matches, 10),
+        },
+        async (timeoutMs) => {
+          const vector = await embedQuery(text);
+          return getScryClient().searchSemantic(
+            {
+              vector,
+              query: text,
+              topK,
+              region: "US",
+              locale,
+              fields: "full",
+            },
+            timeoutMs,
+          );
+        },
+      );
+    }
     return jsonSuccess(c, matches, {
       query: text,
       count: matches.length,

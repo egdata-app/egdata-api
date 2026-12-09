@@ -1,765 +1,276 @@
 {
-  "baseCommit": "8fbf9b7eafb57581bdfe8b9744c184de904d61b1",
-  "diffHash": "2b2e0215bc777210f4f3377d9e41f41c7617fd0d0336bcfc4d2c157569b2f6a0",
+  "baseCommit": "5e67c9534869c4673cc5d7b2bb62d517c595cc17",
+  "diffHash": "5b9a2a8f720a63a868f8344af02fdef08c3040765230fc8795ce51b70872d0d9",
   "operations": [
     {
-      "endpoint": "legacy:autocompleteOffers",
+      "endpoint": "legacy:countSavedSearchResults",
       "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
+      "reason": "Adding the internal Scry search backend adapter (SEARCH_BACKEND=opensearch|scry|shadow, defaulting to opensearch) in shared route modules does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
       "records": []
     },
     {
-      "endpoint": "legacy:getChangelistEntry",
+      "endpoint": "legacy:getSavedSearchQuery",
       "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
+      "reason": "Adding the internal Scry search backend adapter (SEARCH_BACKEND=opensearch|scry|shadow, defaulting to opensearch) in shared route modules does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
       "records": []
     },
     {
-      "endpoint": "legacy:getHealth",
+      "endpoint": "legacy:legacyGet_search_82dab022",
       "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
+      "reason": "Adding the internal Scry search backend adapter (SEARCH_BACKEND=opensearch|scry|shadow, defaulting to opensearch) in shared route modules does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
       "records": []
     },
     {
-      "endpoint": "legacy:getItem",
+      "endpoint": "legacy:listSearchDevelopers",
       "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
+      "reason": "Adding the internal Scry search backend adapter (SEARCH_BACKEND=opensearch|scry|shadow, defaulting to opensearch) in shared route modules does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
       "records": []
     },
     {
-      "endpoint": "legacy:getItemAssets",
+      "endpoint": "legacy:listSearchOfferTypes",
       "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
+      "reason": "Adding the internal Scry search backend adapter (SEARCH_BACKEND=opensearch|scry|shadow, defaulting to opensearch) in shared route modules does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
       "records": []
     },
     {
-      "endpoint": "legacy:getItemBuilds",
+      "endpoint": "legacy:listSearchPublishers",
       "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
+      "reason": "Adding the internal Scry search backend adapter (SEARCH_BACKEND=opensearch|scry|shadow, defaulting to opensearch) in shared route modules does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
       "records": []
     },
     {
-      "endpoint": "legacy:getItemChangelog",
+      "endpoint": "legacy:listSearchTags",
       "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
+      "reason": "Adding the internal Scry search backend adapter (SEARCH_BACKEND=opensearch|scry|shadow, defaulting to opensearch) in shared route modules does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
       "records": []
     },
     {
-      "endpoint": "legacy:getItemOffer",
+      "endpoint": "legacy:searchChangelog",
       "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
+      "reason": "SEARCH_BACKEND defaults to opensearch, and the internal Scry adapter/shadow path (SEARCH_BACKEND=scry|shadow) preserves identical public request validation, response payloads, signed cursor format, status codes, headers, caching, and authentication.",
       "records": []
     },
     {
-      "endpoint": "legacy:getItemsBulk",
+      "endpoint": "legacy:searchOffersLegacy",
       "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
+      "reason": "SEARCH_BACKEND defaults to opensearch, and the internal Scry adapter/shadow path (SEARCH_BACKEND=scry|shadow) preserves identical public request validation, response payloads, signed cursor format, status codes, headers, caching, and authentication.",
       "records": []
     },
     {
-      "endpoint": "legacy:getOfferAgeRating",
+      "endpoint": "legacy:searchOffersV2",
       "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
+      "reason": "SEARCH_BACKEND defaults to opensearch, and the internal Scry adapter/shadow path (SEARCH_BACKEND=scry|shadow) preserves identical public request validation, response payloads, signed cursor format, status codes, headers, caching, and authentication.",
       "records": []
     },
     {
-      "endpoint": "legacy:getOfferBundle",
-      "impact": "public",
-      "reason": "GET /offers/{id}/bundle now accepts offerType DYNAMIC_BUNDLE alongside BUNDLE and Bundle, recorded in dynamic-bundle-support.",
-      "records": [
-        "dynamic-bundle-support"
-      ]
-    },
-    {
-      "endpoint": "legacy:getOfferChangelogStats",
+      "endpoint": "legacy:searchOffersV2Get",
       "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
+      "reason": "SEARCH_BACKEND defaults to opensearch, and the internal Scry adapter/shadow path (SEARCH_BACKEND=scry|shadow) preserves identical public request validation, response payloads, signed cursor format, status codes, headers, caching, and authentication.",
       "records": []
     },
     {
-      "endpoint": "legacy:getOfferCollectionPosition",
+      "endpoint": "legacy:searchOffersWithNaturalLanguage",
       "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:getOfferFeatures",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:getOfferHowLongToBeat",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:getOfferIgdb",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:getOfferMappings",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:getOfferMedia",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:getOfferOverview",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:getOfferPolls",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:getOfferPrepurchaseAlternative",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:getOfferRatings",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:getOfferRegularAlternative",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:getOfferTopPositions",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:getOffersForItemsBulk",
-      "impact": "public",
-      "reason": "POST /items/bulk/offers now ranks DYNAMIC_BUNDLE equal to BUNDLE (rank 4) when selecting primary offers for items, recorded in dynamic-bundle-support.",
-      "records": [
-        "dynamic-bundle-support"
-      ]
-    },
-    {
-      "endpoint": "legacy:getRegionForCountry",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:hydrateCatalogGraph",
-      "impact": "public",
-      "reason": "POST /catalog/hydrate now ranks DYNAMIC_BUNDLE equal to BUNDLE (rank 4) when selecting primary item-offer edges, recorded in dynamic-bundle-support.",
-      "records": [
-        "dynamic-bundle-support"
-      ]
-    },
-    {
-      "endpoint": "legacy:legacyGet__c767025d",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:legacyGet_base_game_namespace__43947330",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:legacyGet_changelog_038722cc",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:legacyGet_doc_f5f543a0",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:legacyGet_graphql_220e6fb1",
-      "impact": "public",
-      "reason": "GET /graphql SandboxHub featured offer sorting now ranks DYNAMIC_BUNDLE equal to BUNDLE (rank 2), recorded in dynamic-bundle-support.",
-      "records": [
-        "dynamic-bundle-support"
-      ]
-    },
-    {
-      "endpoint": "legacy:legacyGet_items_from_offer_id__f652bc56",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:legacyGet_items_sitemap_xml_57b8dd19",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:legacyGet_items_sitemap_xml_e6f8185b",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:legacyGet_offer_by_slug_slug__5aadfed6",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:legacyGet_open_api_json_d5453718",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:legacyGet_ping_f7c2b7c6",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:legacyGet_promotions_sitemap_xml_3578dc8e",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:legacyGet_robots_txt_deae90bd",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:legacyGet_sitemap_xml_efe3322f",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:legacyGet_tags_803dea8c",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:legacyGet_ui_64976efd",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:legacyOptions_ping_9143aa8e",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:legacyPost_graphql_fac042a8",
-      "impact": "public",
-      "reason": "POST /graphql SandboxHub featured offer sorting now ranks DYNAMIC_BUNDLE equal to BUNDLE (rank 2), recorded in dynamic-bundle-support.",
-      "records": [
-        "dynamic-bundle-support"
-      ]
-    },
-    {
-      "endpoint": "legacy:legacyPost_ping_4242a078",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listActiveSales",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listBundlesContainingOffer",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listChangelist",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listCountries",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listFeaturedGames",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listItems",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listLatestGames",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listOfferAchievements",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listOfferAssets",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listOfferBuilds",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listOfferChangelog",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listOfferCollectionOffers",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listOfferDetailGenres",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listOfferFranchises",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listOfferGiveaways",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listOfferItems",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listOfferSuggestions",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listOfferTechnologies",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listRegions",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listRelatedOffers",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listSaleOffers",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
+      "reason": "SEARCH_BACKEND defaults to opensearch, and the internal Scry adapter/shadow path (SEARCH_BACKEND=scry|shadow) preserves identical public request validation, response payloads, signed cursor format, status codes, headers, caching, and authentication.",
       "records": []
     },
     {
       "endpoint": "v1:getFreeGamesStats",
       "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
+      "reason": "Adding the internal Scry search backend adapter (SEARCH_BACKEND=opensearch|scry|shadow, defaulting to opensearch) in shared route modules does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
       "records": []
     },
     {
-      "endpoint": "v1:getItem",
+      "endpoint": "v1:getHardware",
       "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
+      "reason": "Adding the internal Scry search backend adapter (SEARCH_BACKEND=opensearch|scry|shadow, defaulting to opensearch) in shared route modules does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
       "records": []
     },
     {
-      "endpoint": "v1:getItemAssets",
+      "endpoint": "v1:getSearchQuery",
       "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
+      "reason": "Adding the internal Scry search backend adapter (SEARCH_BACKEND=opensearch|scry|shadow, defaulting to opensearch) in shared route modules does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
       "records": []
     },
     {
-      "endpoint": "v1:getItemBuilds",
+      "endpoint": "v1:getSearchQueryCount",
       "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
+      "reason": "Adding the internal Scry search backend adapter (SEARCH_BACKEND=opensearch|scry|shadow, defaulting to opensearch) in shared route modules does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
       "records": []
     },
     {
-      "endpoint": "v1:getItemChangelog",
+      "endpoint": "v1:getV1OpenApi",
       "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getItemOffer",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getItemsBulk",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferAchievements",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferAgeRating",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferAssets",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferBuilds",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferBundle",
-      "impact": "public",
-      "reason": "GET /v1/offers/{id}/bundle now accepts offerType DYNAMIC_BUNDLE alongside BUNDLE and Bundle, recorded in dynamic-bundle-support.",
-      "records": [
-        "dynamic-bundle-support"
-      ]
-    },
-    {
-      "endpoint": "v1:getOfferChangelogStats",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferCollection",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferCollectionEntry",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferFeatures",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferFranchises",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferGenres",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferGiveaways",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferHasPrepurchase",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferHasRegular",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferHltb",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferIgdb",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferItems",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferMappings",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferMedia",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferOverview",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferPolls",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferPrice",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferPriceFairness",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferPriceStats",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferRatings",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferRegionalPrice",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferRequirements",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferReviewsSummary",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferSuggestions",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferTechnologies",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferTops",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOffersForItemsBulk",
-      "impact": "public",
-      "reason": "POST /v1/items/bulk/offers now ranks DYNAMIC_BUNDLE equal to BUNDLE (rank 4) when selecting primary offers for items, recorded in dynamic-bundle-support.",
-      "records": [
-        "dynamic-bundle-support"
-      ]
-    },
-    {
-      "endpoint": "v1:getRelatedOffers",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:hydrateCatalog",
-      "impact": "public",
-      "reason": "POST /v1/catalog/hydrate now ranks DYNAMIC_BUNDLE equal to BUNDLE (rank 4) when selecting primary item-offer edges, recorded in dynamic-bundle-support.",
-      "records": [
-        "dynamic-bundle-support"
-      ]
-    },
-    {
-      "endpoint": "v1:listBundlesContainingOffer",
-      "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
+      "reason": "Adding the internal Scry search backend adapter (SEARCH_BACKEND=opensearch|scry|shadow, defaulting to opensearch) in shared route modules does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
       "records": []
     },
     {
       "endpoint": "v1:listFreeGameSellers",
       "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
+      "reason": "Adding the internal Scry search backend adapter (SEARCH_BACKEND=opensearch|scry|shadow, defaulting to opensearch) in shared route modules does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
       "records": []
     },
     {
       "endpoint": "v1:listFreeGames",
       "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
+      "reason": "Adding the internal Scry search backend adapter (SEARCH_BACKEND=opensearch|scry|shadow, defaulting to opensearch) in shared route modules does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
       "records": []
     },
     {
       "endpoint": "v1:listFreeGamesHistory",
       "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
+      "reason": "Adding the internal Scry search backend adapter (SEARCH_BACKEND=opensearch|scry|shadow, defaulting to opensearch) in shared route modules does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
       "records": []
     },
     {
-      "endpoint": "v1:listItems",
+      "endpoint": "v1:listHardware",
       "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
+      "reason": "Adding the internal Scry search backend adapter (SEARCH_BACKEND=opensearch|scry|shadow, defaulting to opensearch) in shared route modules does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
+      "records": []
+    },
+    {
+      "endpoint": "v1:listHardwareItems",
+      "impact": "none",
+      "reason": "Adding the internal Scry search backend adapter (SEARCH_BACKEND=opensearch|scry|shadow, defaulting to opensearch) in shared route modules does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
+      "records": []
+    },
+    {
+      "endpoint": "v1:listHardwareOffers",
+      "impact": "none",
+      "reason": "SEARCH_BACKEND defaults to opensearch, and the internal Scry adapter/shadow path (SEARCH_BACKEND=scry|shadow) preserves identical public request validation, response payloads, signed cursor format, status codes, headers, caching, and authentication.",
       "records": []
     },
     {
       "endpoint": "v1:listMobileFreeGames",
       "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
+      "reason": "Adding the internal Scry search backend adapter (SEARCH_BACKEND=opensearch|scry|shadow, defaulting to opensearch) in shared route modules does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
       "records": []
     },
     {
-      "endpoint": "v1:listOfferChangelog",
+      "endpoint": "v1:listSearchDevelopers",
       "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
+      "reason": "Adding the internal Scry search backend adapter (SEARCH_BACKEND=opensearch|scry|shadow, defaulting to opensearch) in shared route modules does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
       "records": []
     },
     {
-      "endpoint": "v1:listOfferPriceHistory",
+      "endpoint": "v1:listSearchOfferTypes",
       "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
+      "reason": "Adding the internal Scry search backend adapter (SEARCH_BACKEND=opensearch|scry|shadow, defaulting to opensearch) in shared route modules does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
       "records": []
     },
     {
-      "endpoint": "v1:listOfferReviews",
+      "endpoint": "v1:listSearchPublishers",
       "impact": "none",
-      "reason": "Adding DYNAMIC_BUNDLE to bundle offerType checks, free-games search offerType validation, and item-offer/sandboxHub precedence rankings does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
+      "reason": "Adding the internal Scry search backend adapter (SEARCH_BACKEND=opensearch|scry|shadow, defaulting to opensearch) in shared route modules does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
+      "records": []
+    },
+    {
+      "endpoint": "v1:listSearchTags",
+      "impact": "none",
+      "reason": "Adding the internal Scry search backend adapter (SEARCH_BACKEND=opensearch|scry|shadow, defaulting to opensearch) in shared route modules does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
+      "records": []
+    },
+    {
+      "endpoint": "v1:multisearchItems",
+      "impact": "none",
+      "reason": "SEARCH_BACKEND defaults to opensearch, and the internal Scry adapter/shadow path (SEARCH_BACKEND=scry|shadow) preserves identical public request validation, response payloads, signed cursor format, status codes, headers, caching, and authentication.",
+      "records": []
+    },
+    {
+      "endpoint": "v1:multisearchOffers",
+      "impact": "none",
+      "reason": "SEARCH_BACKEND defaults to opensearch, and the internal Scry adapter/shadow path (SEARCH_BACKEND=scry|shadow) preserves identical public request validation, response payloads, signed cursor format, status codes, headers, caching, and authentication.",
+      "records": []
+    },
+    {
+      "endpoint": "v1:multisearchSellers",
+      "impact": "none",
+      "reason": "SEARCH_BACKEND defaults to opensearch, and the internal Scry adapter/shadow path (SEARCH_BACKEND=scry|shadow) preserves identical public request validation, response payloads, signed cursor format, status codes, headers, caching, and authentication.",
+      "records": []
+    },
+    {
+      "endpoint": "v1:naturalLanguageSearch",
+      "impact": "none",
+      "reason": "SEARCH_BACKEND defaults to opensearch, and the internal Scry adapter/shadow path (SEARCH_BACKEND=scry|shadow) preserves identical public request validation, response payloads, signed cursor format, status codes, headers, caching, and authentication.",
+      "records": []
+    },
+    {
+      "endpoint": "v1:searchChangelog",
+      "impact": "none",
+      "reason": "SEARCH_BACKEND defaults to opensearch, and the internal Scry adapter/shadow path (SEARCH_BACKEND=scry|shadow) preserves identical public request validation, response payloads, signed cursor format, status codes, headers, caching, and authentication.",
       "records": []
     },
     {
       "endpoint": "v1:searchFreeGames",
-      "impact": "public",
-      "reason": "GET /v1/free-games/search now accepts offerType=DYNAMIC_BUNDLE in query validation and OpenAPI metadata, recorded in dynamic-bundle-support.",
-      "records": [
-        "dynamic-bundle-support"
-      ]
+      "impact": "none",
+      "reason": "SEARCH_BACKEND defaults to opensearch, and the internal Scry adapter/shadow path (SEARCH_BACKEND=scry|shadow) preserves identical public request validation, response payloads, signed cursor format, status codes, headers, caching, and authentication.",
+      "records": []
+    },
+    {
+      "endpoint": "v1:searchOfferFacets",
+      "impact": "none",
+      "reason": "SEARCH_BACKEND defaults to opensearch, and the internal Scry adapter/shadow path (SEARCH_BACKEND=scry|shadow) preserves identical public request validation, response payloads, signed cursor format, status codes, headers, caching, and authentication.",
+      "records": []
+    },
+    {
+      "endpoint": "v1:searchOffers",
+      "impact": "none",
+      "reason": "SEARCH_BACKEND defaults to opensearch, and the internal Scry adapter/shadow path (SEARCH_BACKEND=scry|shadow) preserves identical public request validation, response payloads, signed cursor format, status codes, headers, caching, and authentication.",
+      "records": []
+    },
+    {
+      "endpoint": "v1:searchOffersRedirect",
+      "impact": "none",
+      "reason": "Adding the internal Scry search backend adapter (SEARCH_BACKEND=opensearch|scry|shadow, defaulting to opensearch) in shared route modules does not alter this operation's handler logic, query validation, response payload, status codes, headers, caching, or authentication.",
+      "records": []
     }
   ],
   "unknownFiles": [
     {
-      "file": "rust/crates/egdata-core/src/catalog.rs",
-      "reason": "Updates offer_type_rank to rank DYNAMIC_BUNDLE equal to BUNDLE (4) for catalog hydration primary edge selection, recorded in dynamic-bundle-support.",
-      "endpoints": [
-        "v1:hydrateCatalog",
-        "legacy:hydrateCatalogGraph"
-      ]
+      "file": "rust/Cargo.lock",
+      "reason": "Adds the urlencoding crate dependency lockfile entry required internally by rust/crates/egdata-routes-v1 without altering any public API contract.",
+      "endpoints": []
     },
     {
-      "file": "rust/crates/egdata-core/src/v1/operations.rs",
-      "reason": "Adds DYNAMIC_BUNDLE to the free-games search OpenAPI offerType enum for v1:searchFreeGames, recorded in dynamic-bundle-support.",
-      "endpoints": [
-        "v1:searchFreeGames"
-      ]
+      "file": "rust/crates/egdata-api-state/src/state.rs",
+      "reason": "Adds SearchBackendMode, ScryClientPort wiring, and shadow sampling/timeout configuration fields to internal AppState without altering any public endpoint contract.",
+      "endpoints": []
     },
     {
-      "file": "rust/crates/egdata-graphql/src/resolvers/sandbox.rs",
-      "reason": "Updates offer_precedence to rank DYNAMIC_BUNDLE equal to BUNDLE (2) in SandboxHub featured offers, recorded in dynamic-bundle-support.",
-      "endpoints": [
-        "legacy:legacyPost_graphql_fac042a8",
-        "legacy:legacyGet_graphql_220e6fb1"
-      ]
+      "file": "rust/crates/egdata-api-test-support/src/lib.rs",
+      "reason": "Initializes default opensearch SearchBackendMode and no-op ScryClientPort test stubs in internal Rust test fixtures without affecting public API behavior.",
+      "endpoints": []
     },
     {
-      "file": "rust/crates/egdata-http-core/src/shared/offers.rs",
-      "reason": "Updates item_offer_rank to rank DYNAMIC_BUNDLE equal to BUNDLE (4) for bulk item-offer selection, recorded in dynamic-bundle-support.",
-      "endpoints": [
-        "v1:getOffersForItemsBulk",
-        "legacy:getOffersForItemsBulk"
-      ]
+      "file": "rust/crates/egdata-api/src/runtime_adapters.rs",
+      "reason": "Reads SEARCH_BACKEND, SCRY_URL, and shadow sampling environment variables to wire internal ScryClient instances at startup without altering public endpoints.",
+      "endpoints": []
+    },
+    {
+      "file": "rust/crates/egdata-core/src/ports.rs",
+      "reason": "Defines the internal ScryClientPort trait and SearchBackendMode enum in egdata-core ports with no public HTTP or GraphQL surface changes.",
+      "endpoints": []
+    },
+    {
+      "file": "rust/crates/egdata-infra/src/port_adapters.rs",
+      "reason": "Implements internal ScryClientPort delegation on infra adapter structs for optional Scry search/shadow routing without altering public API behavior.",
+      "endpoints": []
+    },
+    {
+      "file": "rust/crates/egdata-infra/src/search_clients.rs",
+      "reason": "Adds the internal ReqwestScryClient HTTP client implementation for communicating with the internal Scry service; no public endpoints are modified.",
+      "endpoints": []
+    },
+    {
+      "file": "rust/crates/egdata-routes-v1/Cargo.toml",
+      "reason": "Adds the urlencoding crate dependency to egdata-routes-v1 for internal Scry query encoding without altering public endpoint signatures or payloads.",
+      "endpoints": []
+    },
+    {
+      "file": "rust/crates/egdata-routes-v1/src/scry_adapter.rs",
+      "reason": "Implements internal OpenSearch-to-Scry request/response translation and non-blocking shadow comparison helpers while preserving identical public API contracts.",
+      "endpoints": []
     }
   ]
 }
+

@@ -25,6 +25,7 @@ pub mod og;
 pub mod profiles;
 pub mod promotions;
 pub mod radar;
+pub mod scry_adapter;
 pub mod search;
 pub mod ssr_telemetry;
 pub mod system;

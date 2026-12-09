@@ -75,7 +75,23 @@ Invoke-RestMethod 'http://127.0.0.1:4001/v1/offers?limit=1' -Headers $headers
 
 OpenSearch uses `OPENSEARCH_URL` and its configured credentials. Meilisearch,
 Vectorize, Epic, notifications and Job API use the existing adapter environment
-variables. Optional `BLOG_PREVIEW_SECRET` enables uncached draft preview on
+variables.
+
+Search routing can also target the Scry service via:
+
+```txt
+SEARCH_BACKEND=opensearch       # opensearch | scry | shadow (default: opensearch)
+SCRY_URL=http://scry:9205       # required when SEARCH_BACKEND is scry or shadow
+SCRY_PRIMARY_TIMEOUT_MS=1500    # timeout in ms when Scry is the primary backend
+SCRY_SHADOW_SAMPLE_RATE=0.1     # 0.0-1.0 fraction mirrored in shadow mode
+SCRY_SHADOW_TIMEOUT_MS=200      # max duration in ms for background shadow requests
+```
+
+When `SEARCH_BACKEND` is `scry` or `shadow`, `SCRY_URL` is required; if `SCRY_URL`
+is omitted or invalid at startup, the API substitutes an unavailable Scry adapter
+and Scry-backed requests return `503 SEARCH_UNAVAILABLE`.
+
+Optional `BLOG_PREVIEW_SECRET` enables uncached draft preview on
 `GET /v1/blog/{slug}?preview=<secret>`. Session verification uses `NEON_CONNECTION_URI` and opens a Postgres
 connection on the first session lookup. For cookie signing, Better Auth and Rust
 use the first key in the comma-separated `BETTER_AUTH_SECRETS` list

@@ -7,7 +7,7 @@ use async_trait::async_trait;
 use egdata_core::{
     error::CoreError,
     ports::{
-        AcceptedJobSubmission, DiscordPort, JobApiJobType, JobApiPort, OpenSearchPort,
+        AcceptedJobSubmission, DiscordPort, JobApiJobType, JobApiPort, OpenSearchPort, ScryPort,
         SessionVerifierPort, VectorizeOfferMatch, VectorizePort, VerifiedSession, WebPushPort,
     },
 };
@@ -26,8 +26,8 @@ use egdata_infra::{
         RedisTrialStore, ResponseCache, ResponseCacheConfig, shared_redis_from_env,
     },
     search_clients::{
-        MeilisearchClient, MeilisearchConfig, OpenSearchClient, OpenSearchConfig, VectorizeClient,
-        VectorizeConfig,
+        MeilisearchClient, MeilisearchConfig, OpenSearchClient, OpenSearchConfig, ScryClient,
+        ScryConfig, VectorizeClient, VectorizeConfig,
     },
 };
 
@@ -54,6 +54,45 @@ impl SessionVerifierPort for UnconfiguredSessionVerifier {
 #[async_trait]
 impl OpenSearchPort for Unavailable {
     async fn search(&self, _: &str, _: &serde_json::Value) -> Result<serde_json::Value, CoreError> {
+        Err(self.error())
+    }
+}
+#[async_trait]
+impl ScryPort for Unavailable {
+    async fn search_offers(&self, _: &serde_json::Value) -> Result<serde_json::Value, CoreError> {
+        Err(self.error())
+    }
+    async fn search_facets(&self, _: &serde_json::Value) -> Result<serde_json::Value, CoreError> {
+        Err(self.error())
+    }
+    async fn autocomplete(
+        &self,
+        _: &str,
+        _: usize,
+        _: &str,
+        _: &str,
+    ) -> Result<serde_json::Value, CoreError> {
+        Err(self.error())
+    }
+    async fn multisearch_offers(&self, _: &serde_json::Value) -> Result<serde_json::Value, CoreError> {
+        Err(self.error())
+    }
+    async fn multisearch_items(&self, _: &serde_json::Value) -> Result<serde_json::Value, CoreError> {
+        Err(self.error())
+    }
+    async fn multisearch_sellers(&self, _: &serde_json::Value) -> Result<serde_json::Value, CoreError> {
+        Err(self.error())
+    }
+    async fn search_free_games(&self, _: &serde_json::Value) -> Result<serde_json::Value, CoreError> {
+        Err(self.error())
+    }
+    async fn search_hardware(&self, _: &serde_json::Value) -> Result<serde_json::Value, CoreError> {
+        Err(self.error())
+    }
+    async fn search_semantic(&self, _: &serde_json::Value) -> Result<serde_json::Value, CoreError> {
+        Err(self.error())
+    }
+    async fn search_changelog(&self, _: &serde_json::Value) -> Result<serde_json::Value, CoreError> {
         Err(self.error())
     }
 }
@@ -194,6 +233,9 @@ pub(crate) async fn build_state_for_listener(
     let opensearch = OpenSearchConfig::from_env_lookup(&get)
         .ok()
         .map(OpenSearchClient::new);
+    let scry = ScryConfig::from_env_lookup(&get)
+        .ok()
+        .and_then(|cfg| ScryClient::new(cfg).ok());
     let vectorize = VectorizeConfig::from_env_lookup(&get)
         .ok()
         .and_then(|cfg| VectorizeClient::new(cfg).ok());
@@ -246,6 +288,9 @@ pub(crate) async fn build_state_for_listener(
                     service: "OpenSearch",
                 })
             }),
+        scry: scry
+            .map(|x| Arc::new(x) as Arc<dyn ScryPort>)
+            .unwrap_or_else(|| Arc::new(Unavailable { service: "Scry" })),
         vectorize: vectorize
             .map(|x| Arc::new(x) as Arc<dyn VectorizePort>)
             .unwrap_or_else(|| {

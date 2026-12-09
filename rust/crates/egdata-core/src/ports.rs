@@ -315,6 +315,27 @@ pub trait OpenSearchPort: Send + Sync {
     async fn search(&self, index: &str, body: &Value) -> Result<Value, CoreError>;
 }
 
+/// Scry in-memory search & changelog engine port.
+#[async_trait]
+pub trait ScryPort: Send + Sync {
+    async fn search_offers(&self, body: &Value) -> Result<Value, CoreError>;
+    async fn search_facets(&self, body: &Value) -> Result<Value, CoreError>;
+    async fn autocomplete(
+        &self,
+        query: &str,
+        limit: usize,
+        locale: &str,
+        region: &str,
+    ) -> Result<Value, CoreError>;
+    async fn multisearch_offers(&self, body: &Value) -> Result<Value, CoreError>;
+    async fn multisearch_items(&self, body: &Value) -> Result<Value, CoreError>;
+    async fn multisearch_sellers(&self, body: &Value) -> Result<Value, CoreError>;
+    async fn search_free_games(&self, body: &Value) -> Result<Value, CoreError>;
+    async fn search_hardware(&self, body: &Value) -> Result<Value, CoreError>;
+    async fn search_semantic(&self, body: &Value) -> Result<Value, CoreError>;
+    async fn search_changelog(&self, body: &Value) -> Result<Value, CoreError>;
+}
+
 /// Matched offer returned by Cloudflare Vectorize natural-language search.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct VectorizeOfferMatch {
@@ -332,6 +353,12 @@ pub trait VectorizePort: Send + Sync {
         query: &str,
         top_k: usize,
     ) -> Result<Vec<VectorizeOfferMatch>, CoreError>;
+
+    async fn embed_query(&self, _query: &str) -> Result<Vec<f32>, CoreError> {
+        Err(CoreError::Internal(
+            "Vectorize embedding is not implemented".into(),
+        ))
+    }
 }
 
 /// Epic Games Store upstream GraphQL client port.

@@ -39,12 +39,17 @@ use super::{
     item_serialization::stored_item,
     offer_price_history::stored_date,
     offers::ordered,
+    scry_adapter::{
+        ShadowSummary, backend_cache_namespace, build_hardware_search_request,
+        extract_top_ids_from_hits, require_scry_hits, require_scry_next_cursor_array,
+        spawn_shadow_compare,
+    },
     system::{
         cursor_date_bson, cursor_scalar_bson, fetch_prices_by_offer_id, internal_error,
         localize_offers,
     },
 };
-use crate::state::AppState;
+use crate::state::{AppState, SearchBackend};
 
 const HARDWARE_EXISTS_TTL: u64 = 300;
 const HARDWARE_MISSING_TTL: u64 = 60;
@@ -986,9 +991,10 @@ async fn offers_impl(
             "hasScore": has_score,
         });
 
+        let cache_ns = backend_cache_namespace("hardware.offers", state.config.search_backend);
         cached_json(
             state,
-            "hardware.offers",
+            &cache_ns,
             cache_parts,
             HARDWARE_RELATIONS_TTL,
             || async {
@@ -1004,6 +1010,75 @@ async fn offers_impl(
                         )
                     })
                     .transpose()?;
+                let scry_compatible_filter =
+                    offer_types.as_ref().is_none_or(|types| types.len() <= 1);
+                let scry_req = scry_compatible_filter.then(|| {
+                    build_hardware_search_request(
+                        &caps,
+                        effective_tier,
+                        compat_mode,
+                        include_generic,
+                        offer_types
+                            .as_deref()
+                            .and_then(|types| types.first().map(String::as_str)),
+                        title.as_deref(),
+                        sort.as_str(),
+                        &region.region,
+                        &region.locale,
+                        page.limit,
+                        search_after.as_deref(),
+                    )
+                });
+                if state.config.search_backend == SearchBackend::Scry {
+                    let Some(ref req) = scry_req else {
+                        return Err(service_unavailable(
+                            "SEARCH_UNAVAILABLE",
+                            "Multiple offerType filters are not supported when SEARCH_BACKEND=scry.",
+                        ));
+                    };
+                    let scry_resp = state.scry.search_hardware(req).await.map_err(|_| {
+                        service_unavailable(
+                            "SEARCH_UNAVAILABLE",
+                            "The hardware compatibility search index is temporarily unavailable.",
+                        )
+                    })?;
+                    let offers = require_scry_hits(&scry_resp)
+                        .ok_or_else(|| {
+                            service_unavailable(
+                                "SEARCH_UNAVAILABLE",
+                                "The hardware compatibility search index is temporarily unavailable.",
+                            )
+                        })?
+                        .clone();
+                    let total = scry_resp.get("total").cloned().unwrap_or(json!(0));
+                    let has_more = scry_resp
+                        .get("hasMore")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false);
+                    let next = require_scry_next_cursor_array(&scry_resp, has_more)
+                        .map_err(|_| {
+                            service_unavailable(
+                                "SEARCH_UNAVAILABLE",
+                                "The hardware compatibility search index is temporarily unavailable.",
+                            )
+                        })?
+                        .map(|sort_values| {
+                            encode_search_cursor(
+                                &bind,
+                                sort_values,
+                                state.config.v1_cursor_secret.as_deref(),
+                                (state.now)().timestamp_millis(),
+                                &[],
+                            )
+                        })
+                        .transpose()?;
+                    return Ok(json!({
+                        "offers": offers,
+                        "pagination": page_meta(page.limit, has_more, next).with_total(total),
+                        "localization": localization_meta(offers.first()),
+                        "compatibility": compatibility,
+                    }));
+                }
                 let mut os_filters = build_hardware_compatibility_filters(
                     &caps,
                     effective_tier,
@@ -1077,6 +1152,23 @@ async fn offers_impl(
                     None
                 };
                 if page_hits.is_empty() {
+                    if state.config.search_backend == SearchBackend::Shadow
+                        && let Some(req) = scry_req
+                    {
+                        let scry = state.scry.clone();
+                        let summary = ShadowSummary {
+                            total: total.as_u64(),
+                            took_ms: response["took"].as_u64().unwrap_or(0),
+                            top_ids: Vec::new(),
+                        };
+                        spawn_shadow_compare(
+                            "hardware.offers",
+                            state.config.scry_shadow_sample_rate,
+                            state.config.scry_shadow_timeout_ms,
+                            summary,
+                            async move { scry.search_hardware(&req).await },
+                        );
+                    }
                     return Ok(json!({
                         "offers": [],
                         "pagination": page_meta(page.limit, false, None).with_total(total),
@@ -1111,6 +1203,23 @@ async fn offers_impl(
                     .iter()
                     .map(|offer| serialize_json_offer(offer, offer.get("price"), true))
                     .collect();
+                if state.config.search_backend == SearchBackend::Shadow
+                    && let Some(req) = scry_req
+                {
+                    let scry = state.scry.clone();
+                    let summary = ShadowSummary {
+                        total: total.as_u64(),
+                        took_ms: response["took"].as_u64().unwrap_or(0),
+                        top_ids: extract_top_ids_from_hits(&offers, 10),
+                    };
+                    spawn_shadow_compare(
+                        "hardware.offers",
+                        state.config.scry_shadow_sample_rate,
+                        state.config.scry_shadow_timeout_ms,
+                        summary,
+                        async move { scry.search_hardware(&req).await },
+                    );
+                }
                 Ok(json!({
                     "offers": offers,
                     "pagination": page_meta(page.limit, has_more, next).with_total(total),
