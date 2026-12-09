@@ -1,4 +1,4 @@
-//! Static metadata registry for all 166 `/v1` API operations.
+//! Static metadata registry for all 167 `/v1` API operations.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -612,6 +612,22 @@ fn offer_details_operations() -> Vec<V1OperationMetadata> {
         op("getOfferIgdb", V1HttpMethod::Get, "/v1/offers/{id}/igdb", "Offer IGDB data", &["Offer Details"], V1Scope::OffersRead, V1AuthMode::Key)
             .params(vec![offer_id()])
             .leg(&["/offers/{id}/igdb"]),
+        op("getOfferEneba", V1HttpMethod::Get, "/v1/offers/{id}/eneba", "Offer Eneba PC keys", &["Offer Details"], V1Scope::OffersRead, V1AuthMode::Key)
+            .desc("Returns approved in-stock Eneba PC key listings matched to this Epic offer, optionally filtered by activation country and PC platform, with localized affiliate URLs when configured.")
+            .params(vec![
+                offer_id(),
+                country_parameter(),
+                locale_parameter(),
+                query_parameter(
+                    "platform",
+                    "Filter matched Eneba keys to a single PC platform.",
+                    json!({
+                        "type": "string",
+                        "enum": ["epic", "steam", "gog", "ubisoft", "ea", "windows", "rockstar", "battlenet", "bethesda", "zenimax", "other_pc"]
+                    }),
+                    Some(false),
+                ),
+            ]),
         op("getOfferOverview", V1HttpMethod::Get, "/v1/offers/{id}/overview", "Offer overview", &["Offer Details"], V1Scope::OffersRead, V1AuthMode::Key)
             .desc("Combines the localized offer, current price, media, IGDB data, features, age rating, giveaways, poll, genres, and technologies in a single response.")
             .params(offer_with_regional())
@@ -1893,11 +1909,11 @@ fn blog_operations() -> Vec<V1OperationMetadata> {
     ]
 }
 
-/// Returns the complete static slice of all 166 `/v1` operations.
+/// Returns the complete static slice of all 167 `/v1` operations.
 pub fn v1_operations() -> &'static [V1OperationMetadata] {
     static OPERATIONS: OnceLock<Vec<V1OperationMetadata>> = OnceLock::new();
     OPERATIONS.get_or_init(|| {
-        let mut ops = Vec::with_capacity(166);
+        let mut ops = Vec::with_capacity(167);
         ops.extend(system_operations());
         ops.extend(catalog_operations());
         ops.extend(offers_operations());
@@ -1974,13 +1990,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_all_166_operations_registered_and_unique() {
+    fn test_all_167_operations_registered_and_unique() {
         let all = v1_operations();
-        assert_eq!(all.len(), 166);
+        assert_eq!(all.len(), 167);
 
         let public = v1_public_operations();
-        // 6 XML + 4 Image = 10 excluded -> 156 public operations
-        assert_eq!(public.len(), 156);
+        // 6 XML + 4 Image = 10 excluded -> 157 public operations
+        assert_eq!(public.len(), 157);
 
         let legacy_map = v1_operations_by_legacy_path();
         assert_eq!(
