@@ -4,7 +4,7 @@
 async fn main() -> std::process::ExitCode {
     use clap::Parser;
     tracing_subscriber::fmt()
-        .with_env_filter("egdata_api=info")
+        .with_env_filter("egdata_api=info,scry_shadow=info")
         .with_writer(std::io::stderr)
         .with_target(false)
         .init();
