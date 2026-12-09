@@ -72,6 +72,20 @@ VECTORIZE_INDEX_NAME=egdata-offers
 
 `VECTORIZE_INDEX_NAME` is optional and defaults to `egdata-offers`. The endpoint uses the same `@cf/baai/bge-base-en-v1.5` embeddings as the backend indexing job.
 
+Search backend routing and Scry shadow testing are controlled by:
+
+```txt
+SEARCH_BACKEND=opensearch
+SCRY_URL=http://scry:9205
+SCRY_PRIMARY_TIMEOUT_MS=1500
+SCRY_SHADOW_SAMPLE_RATE=0.1
+SCRY_SHADOW_TIMEOUT_MS=200
+```
+
+- `SEARCH_BACKEND` selects `opensearch` (default), `scry`, or `shadow` (serves OpenSearch while mirroring sampled queries to Scry).
+- `SCRY_URL` is required when `SEARCH_BACKEND` is `scry` or `shadow` (missing or invalid values leave the Scry client unavailable and return `503` on Scry-backed requests).
+- `SCRY_PRIMARY_TIMEOUT_MS` defaults to `1500`, `SCRY_SHADOW_SAMPLE_RATE` defaults to `0.1`, and `SCRY_SHADOW_TIMEOUT_MS` defaults to `200`.
+
 ## Bandwidth Controls
 
 Text responses are gzip-compressed at the origin. Public GET responses also emit

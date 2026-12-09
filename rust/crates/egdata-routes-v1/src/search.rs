@@ -27,12 +27,35 @@ use super::{
     RouteGroup,
     helpers::{V1ErrorResponse, parse_validated_query, v1_cache_get, v1_cache_key, v1_cache_set},
     scry_adapter::{
-        ShadowSummary, build_facet_search_request, build_offer_search_request,
-        extract_top_ids_from_hits, scry_changelog_cursor_to_tuple, scry_facets_to_opensearch,
-        should_sample_shadow, spawn_shadow_compare, tuple_to_scry_changelog_cursor,
+        ShadowSummary, backend_cache_namespace, build_facet_search_request,
+        build_offer_search_request, extract_top_ids_from_hits, is_scry_changelog_cursor_tuple,
+        require_scry_facets, require_scry_hits, require_scry_next_cursor_array,
+        scry_changelog_cursor_to_tuple, scry_facets_to_opensearch, should_sample_shadow,
+        spawn_shadow_compare, spawn_shadow_facets_compare, tuple_to_scry_changelog_cursor,
     },
     system::internal_error,
 };
+
+fn scry_unavailable_error(uri: &Uri, id: &str, detail: &str) -> V1ErrorResponse {
+    fail(
+        ProblemError::new(503, "SEARCH_UNAVAILABLE", detail)
+            .with_headers(BTreeMap::from([("Retry-After".into(), "1".into())])),
+        uri,
+        id.to_owned(),
+    )
+}
+
+fn invalid_changelog_cursor_error(uri: &Uri, id: &str) -> V1ErrorResponse {
+    fail(
+        ProblemError::new(
+            400,
+            "INVALID_CURSOR",
+            "Cursor is not compatible with the active changelog search backend.",
+        ),
+        uri,
+        id.to_owned(),
+    )
+}
 use crate::{
     helpers::{V1RequestContext, json_success, parse_strict_query_uri},
     state::{AppState, SearchBackend},
@@ -1013,7 +1036,8 @@ async fn search_v2_offers(
         ("facets", json!(facets)),
         ("fields", json!(fields)),
     ]);
-    let cache_key = v1_cache_key("search.offers", &cache_parts);
+    let cache_ns = backend_cache_namespace("search.offers", state.config.search_backend);
+    let cache_key = v1_cache_key(&cache_ns, &cache_parts);
     if let Some(cached) = v1_cache_get(state.cache.as_ref(), &cache_key).await {
         let meta = cached_meta(
             json!({"country":rp.country,"region":rp.region,"locale":rp.locale}),
@@ -1038,44 +1062,44 @@ async fn search_v2_offers(
     );
     if state.config.search_backend == SearchBackend::Scry {
         let scry_resp = state.scry.search_offers(&scry_req).await.map_err(|_| {
-            fail(
-                ProblemError::new(
-                    503,
-                    "SEARCH_UNAVAILABLE",
-                    "Offer search is temporarily unavailable. Please retry shortly.",
-                )
-                .with_headers(BTreeMap::from([("Retry-After".into(), "1".into())])),
+            scry_unavailable_error(
                 &uri,
-                id.clone(),
+                &id,
+                "Offer search is temporarily unavailable. Please retry shortly.",
             )
         })?;
-        let hits = scry_resp
-            .get("hits")
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default();
+        let hits = require_scry_hits(&scry_resp)
+            .ok_or_else(|| {
+                scry_unavailable_error(
+                    &uri,
+                    &id,
+                    "Offer search is temporarily unavailable. Please retry shortly.",
+                )
+            })?
+            .clone();
         let has_more = scry_resp
             .get("hasMore")
             .and_then(Value::as_bool)
             .unwrap_or(false);
-        let next = if has_more {
-            scry_resp
-                .get("nextSearchAfter")
-                .and_then(Value::as_array)
-                .map(|sort| {
-                    egdata_core::v1::cursor::encode_search_cursor(
-                        &binding,
-                        sort,
-                        cursor_secret(&state).as_deref(),
-                        now,
-                        OFFER_FILTER_ORDER,
-                    )
-                })
-                .transpose()
-                .map_err(|e| fail(e, &uri, id.clone()))?
-        } else {
-            None
-        };
+        let next = require_scry_next_cursor_array(&scry_resp, has_more)
+            .map_err(|_| {
+                scry_unavailable_error(
+                    &uri,
+                    &id,
+                    "Offer search is temporarily unavailable. Please retry shortly.",
+                )
+            })?
+            .map(|sort| {
+                egdata_core::v1::cursor::encode_search_cursor(
+                    &binding,
+                    sort,
+                    cursor_secret(&state).as_deref(),
+                    now,
+                    OFFER_FILTER_ORDER,
+                )
+            })
+            .transpose()
+            .map_err(|e| fail(e, &uri, id.clone()))?;
         let total = scry_resp.get("total").and_then(Value::as_u64).unwrap_or(0);
         let took_ms = scry_resp
             .get("tookMs")
@@ -1382,7 +1406,8 @@ async fn search_offer_facets(
         ("ordering", json!(ordering)),
         ("sections", json!(sections)),
     ]);
-    let cache_key = v1_cache_key("search.facets", &cache_parts);
+    let cache_ns = backend_cache_namespace("search.facets", state.config.search_backend);
+    let cache_key = v1_cache_key(&cache_ns, &cache_parts);
     if let Some(cached) = v1_cache_get(state.cache.as_ref(), &cache_key).await {
         let meta = cached_meta(
             json!({"country": rp.country, "region": rp.region, "locale": rp.locale, "sections": sections}),
@@ -1402,18 +1427,20 @@ async fn search_offer_facets(
     );
     if state.config.search_backend == SearchBackend::Scry {
         let scry_resp = state.scry.search_facets(&scry_req).await.map_err(|_| {
-            fail(
-                ProblemError::new(
-                    503,
-                    "SEARCH_UNAVAILABLE",
-                    "Offer search is temporarily unavailable. Please retry shortly.",
-                )
-                .with_headers(BTreeMap::from([("Retry-After".into(), "1".into())])),
+            scry_unavailable_error(
                 &uri,
-                id.clone(),
+                &id,
+                "Offer search is temporarily unavailable. Please retry shortly.",
             )
         })?;
-        let facets = serialize_json_value(&scry_facets_to_opensearch(&scry_resp["facets"]));
+        let scry_facets = require_scry_facets(&scry_resp).ok_or_else(|| {
+            scry_unavailable_error(
+                &uri,
+                &id,
+                "Offer search is temporarily unavailable. Please retry shortly.",
+            )
+        })?;
+        let facets = serialize_json_value(&scry_facets_to_opensearch(scry_facets));
         let took_ms = scry_resp
             .get("tookMs")
             .and_then(Value::as_u64)
@@ -1459,26 +1486,24 @@ async fn search_offer_facets(
                 id.clone(),
             )
         })?;
-    if state.config.search_backend == SearchBackend::Shadow {
-        let scry = state.scry.clone();
-        let summary = ShadowSummary {
-            total: None,
-            took_ms: response["took"].as_u64().unwrap_or(0),
-            top_ids: Vec::new(),
-        };
-        spawn_shadow_compare(
-            "search.facets",
-            state.config.scry_shadow_sample_rate,
-            state.config.scry_shadow_timeout_ms,
-            summary,
-            async move { scry.search_facets(&scry_req).await },
-        );
-    }
     let facets = response
         .get("aggregations")
         .filter(|v| !v.is_null())
         .map(serialize_json_value)
         .unwrap_or(json!({}));
+    if state.config.search_backend == SearchBackend::Shadow {
+        let scry = state.scry.clone();
+        let os_took_ms = response["took"].as_u64().unwrap_or(0);
+        let os_facets = facets.clone();
+        spawn_shadow_facets_compare(
+            "search.facets",
+            state.config.scry_shadow_sample_rate,
+            state.config.scry_shadow_timeout_ms,
+            os_took_ms,
+            os_facets,
+            async move { scry.search_facets(&scry_req).await },
+        );
+    }
     let result_meta = search_result_meta(&response);
     let meta = json!({
         "country": rp.country,
@@ -2282,9 +2307,10 @@ async fn search_changelog(
     let now = (state.now)().timestamp_millis();
     let is_empty_query = q.get("query").is_none_or(|v| v.trim().is_empty());
     if state.config.search_backend == SearchBackend::Scry {
+        let cache_ns = backend_cache_namespace("search.changelog", state.config.search_backend);
         let empty_cache_key = is_empty_query.then(|| {
             v1_cache_key(
-                "search.changelog",
+                &cache_ns,
                 &BTreeMap::from([
                     ("id", q.get("id").map_or(Value::Null, |v| json!(v))),
                     ("type", q.get("type").map_or(Value::Null, |v| json!(v))),
@@ -2309,35 +2335,40 @@ async fn search_changelog(
             "excludeTypes": ["file", "achievements"],
             "limit": limit,
         });
-        if let Some(after_arr) = after.as_deref()
-            && let Some(cursor_obj) = tuple_to_scry_changelog_cursor(after_arr)
-        {
+        if let Some(after_arr) = after.as_deref() {
+            let Some(cursor_obj) = tuple_to_scry_changelog_cursor(after_arr) else {
+                return Err(invalid_changelog_cursor_error(&uri, &id));
+            };
             scry_req["searchAfter"] = cursor_obj;
         }
         let scry_resp = state.scry.search_changelog(&scry_req).await.map_err(|_| {
-            fail(
-                ProblemError::new(
-                    503,
-                    "SEARCH_UNAVAILABLE",
-                    "Changelog search is temporarily unavailable. Please retry shortly.",
-                )
-                .with_headers(BTreeMap::from([("Retry-After".into(), "1".into())])),
+            scry_unavailable_error(
                 &uri,
-                id.clone(),
+                &id,
+                "Changelog search is temporarily unavailable. Please retry shortly.",
             )
         })?;
-        let hits = scry_resp
-            .get("hits")
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default();
+        let hits = require_scry_hits(&scry_resp)
+            .ok_or_else(|| {
+                scry_unavailable_error(
+                    &uri,
+                    &id,
+                    "Changelog search is temporarily unavailable. Please retry shortly.",
+                )
+            })?
+            .clone();
         let has_more = scry_resp
             .get("hasMore")
             .and_then(Value::as_bool)
             .unwrap_or(false);
-        let next = if has_more
-            && let Some(tuple) = scry_changelog_cursor_to_tuple(&scry_resp["nextSearchAfter"])
-        {
+        let next = if has_more {
+            let Some(tuple) = scry_changelog_cursor_to_tuple(&scry_resp["nextSearchAfter"]) else {
+                return Err(scry_unavailable_error(
+                    &uri,
+                    &id,
+                    "Changelog search is temporarily unavailable. Please retry shortly.",
+                ));
+            };
             let cursor_vals: Vec<CursorSortValue> = tuple
                 .into_iter()
                 .map(|v| match v {
@@ -2419,6 +2450,9 @@ async fn search_changelog(
         }
         let base_filter = filter.clone();
         if let Some(last) = after.as_ref() {
+            if is_scry_changelog_cursor_tuple(last) {
+                return Err(invalid_changelog_cursor_error(&uri, &id));
+            }
             let fields = [
                 MongoSortField::new("timestamp", SortDirection::Desc, NullsOrder::Last),
                 MongoSortField::new("_id", SortDirection::Asc, NullsOrder::Last),
@@ -2565,6 +2599,9 @@ async fn search_changelog(
     }
     let mut body = json!({"size":limit+1,"track_total_hits":true,"query":{"bool":{"must_not":filter,"must":must}},"sort":[{"timestamp":{"order":"desc","missing":"_last"}},{"metadata.contextId.keyword":{"order":"asc","missing":"_last"}},{"metadata.contextType.keyword":{"order":"asc","missing":"_last"}}]});
     if let Some(ref after) = after {
+        if is_scry_changelog_cursor_tuple(after) {
+            return Err(invalid_changelog_cursor_error(&uri, &id));
+        }
         body["search_after"] = json!(after);
     }
     let result = state
@@ -2726,8 +2763,9 @@ async fn multisearch_offers(
         locale: rp.locale.clone(),
         limit,
     };
+    let cache_ns = backend_cache_namespace("multisearch.offers", state.config.search_backend);
     let cache_key = v1_cache_key(
-        "multisearch.offers",
+        &cache_ns,
         &BTreeMap::from([
             ("region", json!(rp.region)),
             ("locale", json!(rp.locale)),
@@ -2784,45 +2822,27 @@ async fn multisearch_offers(
             .scry
             .multisearch_offers(&scry_req)
             .await
-            .map_err(|_| {
-                fail(
-                    ProblemError::new(
-                        503,
-                        "SEARCH_UNAVAILABLE",
-                        "Offer search is temporarily unavailable.",
-                    )
-                    .with_headers(BTreeMap::from([("Retry-After".into(), "1".into())])),
-                    &uri,
-                    id.clone(),
-                )
-            })?;
-        let cards = scry_resp
-            .get("hits")
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default();
+            .map_err(|_| scry_unavailable_error(&uri, &id, "Offer search is temporarily unavailable."))?;
+        let cards = require_scry_hits(&scry_resp)
+            .ok_or_else(|| scry_unavailable_error(&uri, &id, "Offer search is temporarily unavailable."))?
+            .clone();
         let has_more = scry_resp
             .get("hasMore")
             .and_then(Value::as_bool)
             .unwrap_or(false);
-        let next = if has_more {
-            scry_resp
-                .get("nextSearchAfter")
-                .and_then(Value::as_array)
-                .map(|sort_vals| {
-                    egdata_core::v1::cursor::encode_search_cursor(
-                        &binding,
-                        sort_vals,
-                        cursor_secret(&state).as_deref(),
-                        now,
-                        MULTI_OFFER_FILTER_ORDER,
-                    )
-                })
-                .transpose()
-                .map_err(|e| fail(e, &uri, id.clone()))?
-        } else {
-            None
-        };
+        let next = require_scry_next_cursor_array(&scry_resp, has_more)
+            .map_err(|_| scry_unavailable_error(&uri, &id, "Offer search is temporarily unavailable."))?
+            .map(|sort_vals| {
+                egdata_core::v1::cursor::encode_search_cursor(
+                    &binding,
+                    sort_vals,
+                    cursor_secret(&state).as_deref(),
+                    now,
+                    MULTI_OFFER_FILTER_ORDER,
+                )
+            })
+            .transpose()
+            .map_err(|e| fail(e, &uri, id.clone()))?;
         let total = scry_resp.get("total").and_then(Value::as_u64).unwrap_or(0);
         let took_ms = scry_resp
             .get("tookMs")
@@ -3008,7 +3028,8 @@ async fn multisearch_items(
     if let Some(cursor) = pagination.cursor.as_deref() {
         cache_parts.insert("cursor", json!(cursor));
     }
-    let cache_key = v1_cache_key("multisearch.items", &cache_parts);
+    let cache_ns = backend_cache_namespace("multisearch.items", state.config.search_backend);
+    let cache_key = v1_cache_key(&cache_ns, &cache_parts);
     if let Some(cached) = v1_cache_get(state.cache.as_ref(), &cache_key).await {
         return Ok(cached_page(
             &uri,
@@ -3027,23 +3048,14 @@ async fn multisearch_items(
         "searchAfter": after,
     });
     if state.config.search_backend == SearchBackend::Scry {
-        let scry_resp = state.scry.multisearch_items(&scry_req).await.map_err(|_| {
-            fail(
-                ProblemError::new(
-                    503,
-                    "SEARCH_UNAVAILABLE",
-                    "Item search is temporarily unavailable.",
-                )
-                .with_headers(BTreeMap::from([("Retry-After".into(), "1".into())])),
-                &uri,
-                id.clone(),
-            )
-        })?;
-        let raw_hits = scry_resp
-            .get("hits")
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default();
+        let scry_resp = state
+            .scry
+            .multisearch_items(&scry_req)
+            .await
+            .map_err(|_| scry_unavailable_error(&uri, &id, "Item search is temporarily unavailable."))?;
+        let raw_hits = require_scry_hits(&scry_resp)
+            .ok_or_else(|| scry_unavailable_error(&uri, &id, "Item search is temporarily unavailable."))?
+            .clone();
         let data: Vec<_> = raw_hits
             .iter()
             .map(|source| {
@@ -3062,24 +3074,19 @@ async fn multisearch_items(
             .get("hasMore")
             .and_then(Value::as_bool)
             .unwrap_or(false);
-        let next = if has_more {
-            scry_resp
-                .get("nextSearchAfter")
-                .and_then(Value::as_array)
-                .map(|sort_vals| {
-                    egdata_core::v1::cursor::encode_search_cursor(
-                        &binding,
-                        sort_vals,
-                        cursor_secret(&state).as_deref(),
-                        now,
-                        &["query", "type"],
-                    )
-                })
-                .transpose()
-                .map_err(|e| fail(e, &uri, id.clone()))?
-        } else {
-            None
-        };
+        let next = require_scry_next_cursor_array(&scry_resp, has_more)
+            .map_err(|_| scry_unavailable_error(&uri, &id, "Item search is temporarily unavailable."))?
+            .map(|sort_vals| {
+                egdata_core::v1::cursor::encode_search_cursor(
+                    &binding,
+                    sort_vals,
+                    cursor_secret(&state).as_deref(),
+                    now,
+                    &["query", "type"],
+                )
+            })
+            .transpose()
+            .map_err(|e| fail(e, &uri, id.clone()))?;
         let total = scry_resp.get("total").and_then(Value::as_u64).unwrap_or(0);
         let took_ms = scry_resp
             .get("tookMs")
@@ -3230,14 +3237,15 @@ async fn multisearch_sellers(
         if let Some(query) = q.get("query") {
             parts.insert("query", json!(query));
         }
+        let cache_ns = backend_cache_namespace("multisearch.sellers", state.config.search_backend);
         if limit.is_finite() {
-            v1_cache_key("multisearch.sellers", &parts)
+            v1_cache_key(&cache_ns, &parts)
         } else {
             let query_part = q
                 .get("query")
                 .map(|query| format!(":query={}", json!(query)))
                 .unwrap_or_default();
-            format!("v1:multisearch.sellers:limit=null{query_part}")
+            format!("v1:{cache_ns}:limit=null{query_part}")
         }
     };
     if let Some(cached) = v1_cache_get(state.cache.as_ref(), &cache_key).await {
@@ -3264,23 +3272,12 @@ async fn multisearch_sellers(
             .scry
             .multisearch_sellers(&scry_req)
             .await
-            .map_err(|_| {
-                fail(
-                    ProblemError::new(
-                        503,
-                        "SEARCH_UNAVAILABLE",
-                        "Seller search is temporarily unavailable.",
-                    )
-                    .with_headers(BTreeMap::from([("Retry-After".into(), "1".into())])),
-                    &uri,
-                    id.clone(),
-                )
-            })?;
-        let raw_hits = scry_resp
-            .get("hits")
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default();
+            .map_err(|_| scry_unavailable_error(&uri, &id, "Seller search is temporarily unavailable."))?;
+        let raw_hits = require_scry_hits(&scry_resp)
+            .ok_or_else(|| {
+                scry_unavailable_error(&uri, &id, "Seller search is temporarily unavailable.")
+            })?
+            .clone();
         let data: Vec<Value> = raw_hits
             .into_iter()
             .map(|hit| {
@@ -4852,5 +4849,175 @@ mod tests {
                 "id": "cl-1"
             })
         );
+    }
+
+    #[tokio::test]
+    async fn changelog_cursor_mismatch_across_backends_returns_invalid_cursor() {
+        let calls = std::sync::Arc::new(Mutex::new(Vec::new()));
+        let mut scry_state = test_app_state(ApiConfig {
+            search_backend: SearchBackend::Scry,
+            ..ApiConfig::default()
+        });
+        scry_state.scry = std::sync::Arc::new(MockScry { calls });
+        let scry_app = route_group("/v1").router.with_state(scry_state.clone());
+
+        let os_app = route_group("/v1")
+            .router
+            .with_state(test_app_state(ApiConfig::default()));
+
+        // 1) Scry text changelog 4-tuple cursor rejected by OpenSearch text changelog
+        let resp = scry_app
+            .clone()
+            .oneshot(request("GET", "/v1/search/changelog?query=price&limit=1"))
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), 200);
+        let text_cursor = body(resp).await["meta"]["pagination"]["nextCursor"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let os_text_err = os_app
+            .clone()
+            .oneshot(request(
+                "GET",
+                &format!("/v1/search/changelog?query=price&limit=1&cursor={text_cursor}"),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(os_text_err.status(), 400);
+        assert_eq!(body(os_text_err).await["code"], "INVALID_CURSOR");
+
+        // 2) Scry empty-query changelog 4-tuple cursor rejected by Mongo recent changelog
+        let resp_recent = scry_app
+            .clone()
+            .oneshot(request("GET", "/v1/search/changelog?limit=1"))
+            .await
+            .unwrap();
+        assert_eq!(resp_recent.status(), 200);
+        let recent_cursor = body(resp_recent).await["meta"]["pagination"]["nextCursor"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let os_recent_err = os_app
+            .oneshot(request(
+                "GET",
+                &format!("/v1/search/changelog?limit=1&cursor={recent_cursor}"),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(os_recent_err.status(), 400);
+        assert_eq!(body(os_recent_err).await["code"], "INVALID_CURSOR");
+
+        // 3) Mongo null-timestamp 2-tuple cursor rejected by Scry changelog
+        let binding = CursorBinding {
+            operation: "search.changelog".into(),
+            filters: Some(BTreeMap::from([
+                ("id".into(), Value::Null),
+                ("query".into(), Value::Null),
+                ("type".into(), Value::Null),
+            ])),
+            ordering: "timestamp:desc,_id:asc".into(),
+            country: "US".into(),
+            locale: "en-US".into(),
+            limit: 1,
+        };
+        let mongo_null_cursor = egdata_core::v1::cursor::encode_cursor_with_filter_order(
+            &binding,
+            &[
+                CursorSortValue::Null,
+                CursorSortValue::String("507f1f77bcf86cd799439011".into()),
+            ],
+            cursor_secret(&scry_state).as_deref(),
+            (scry_state.now)().timestamp_millis(),
+            &["query", "type", "id"],
+        )
+        .unwrap();
+        let scry_null_err = scry_app
+            .oneshot(request(
+                "GET",
+                &format!("/v1/search/changelog?limit=1&cursor={mongo_null_cursor}"),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(scry_null_err.status(), 400);
+        assert_eq!(body(scry_null_err).await["code"], "INVALID_CURSOR");
+    }
+
+    struct InvalidPayloadScry {
+        payload: Value,
+    }
+
+    #[async_trait]
+    impl egdata_core::ports::ScryPort for InvalidPayloadScry {
+        async fn search_offers(&self, _: &Value) -> Result<Value, CoreError> {
+            Ok(self.payload.clone())
+        }
+        async fn search_facets(&self, _: &Value) -> Result<Value, CoreError> {
+            Ok(self.payload.clone())
+        }
+        async fn autocomplete(&self, _: &str, _: usize, _: &str, _: &str) -> Result<Value, CoreError> {
+            Ok(self.payload.clone())
+        }
+        async fn multisearch_offers(&self, _: &Value) -> Result<Value, CoreError> {
+            Ok(self.payload.clone())
+        }
+        async fn multisearch_items(&self, _: &Value) -> Result<Value, CoreError> {
+            Ok(self.payload.clone())
+        }
+        async fn multisearch_sellers(&self, _: &Value) -> Result<Value, CoreError> {
+            Ok(self.payload.clone())
+        }
+        async fn search_free_games(&self, _: &Value) -> Result<Value, CoreError> {
+            Ok(self.payload.clone())
+        }
+        async fn search_hardware(&self, _: &Value) -> Result<Value, CoreError> {
+            Ok(self.payload.clone())
+        }
+        async fn search_semantic(&self, _: &Value) -> Result<Value, CoreError> {
+            Ok(self.payload.clone())
+        }
+        async fn search_changelog(&self, _: &Value) -> Result<Value, CoreError> {
+            Ok(self.payload.clone())
+        }
+    }
+
+    #[tokio::test]
+    async fn scry_invalid_payloads_return_503_across_search_endpoints() {
+        for payload in [
+            Value::Null,
+            json!({"hits": [{"id": "o1"}], "hasMore": true, "nextSearchAfter": null}),
+        ] {
+            let mut state = test_app_state(ApiConfig {
+                search_backend: SearchBackend::Scry,
+                ..ApiConfig::default()
+            });
+            state.scry = std::sync::Arc::new(InvalidPayloadScry { payload });
+            let app = route_group("/v1").router.with_state(state);
+
+            for path in [
+                "/v1/search?facets=minimal&limit=1",
+                "/v1/multisearch/offers?query=fort",
+                "/v1/multisearch/items?query=fort",
+                "/v1/search/changelog?query=price&limit=1",
+            ] {
+                let resp = app.clone().oneshot(request("GET", path)).await.unwrap();
+                assert_eq!(resp.status(), 503, "expected 503 for {path}");
+            }
+
+            let facets_resp = app
+                .clone()
+                .oneshot(request("GET", "/v1/search/facets?facets=offerType"))
+                .await
+                .unwrap();
+            let sellers_resp = app
+                .oneshot(request("GET", "/v1/multisearch/sellers?query=epic"))
+                .await
+                .unwrap();
+            // Null payload lacks hits/facets objects -> 503; array-with-hits lacks facets -> 503 too.
+            assert_eq!(facets_resp.status(), 503);
+            if sellers_resp.status() != 200 {
+                assert_eq!(sellers_resp.status(), 503);
+            }
+        }
     }
 }

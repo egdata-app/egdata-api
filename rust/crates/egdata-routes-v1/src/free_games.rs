@@ -34,7 +34,8 @@ use super::{
     },
     offers::checked_ordered,
     scry_adapter::{
-        ShadowSummary, build_free_games_search_request, extract_top_ids_from_hits,
+        ShadowSummary, backend_cache_namespace, build_free_games_search_request,
+        extract_top_ids_from_hits, require_scry_hits, require_scry_next_cursor_array,
         spawn_shadow_compare,
     },
     system::{doc_to_json, docs_to_json, internal_error, localize_offers, stored_string_key},
@@ -811,8 +812,9 @@ async fn search(
         region,
         paging.limit,
     );
+    let cache_ns = backend_cache_namespace("free-games.search", state.config.search_backend);
     let key = v1_cache_key(
-        "free-games.search",
+        &cache_ns,
         &cache_parts(&[
             ("region", json!(region.region)),
             ("locale", json!(region.locale)),
@@ -852,11 +854,14 @@ async fn search(
                         "The free-game search index is temporarily unavailable.",
                     )
                 })?;
-            let data = scry_resp
-                .get("hits")
-                .and_then(Value::as_array)
-                .cloned()
-                .unwrap_or_default();
+            let data = require_scry_hits(&scry_resp)
+                .ok_or_else(|| {
+                    service_unavailable(
+                        "SEARCH_UNAVAILABLE",
+                        "The free-game search index is temporarily unavailable.",
+                    )
+                })?
+                .clone();
             let total_value = scry_resp.get("total").cloned().unwrap_or(json!(0));
             let has_more = scry_resp
                 .get("hasMore")
@@ -866,24 +871,24 @@ async fn search(
                 .get("tookMs")
                 .and_then(Value::as_u64)
                 .unwrap_or(0);
-            let token = if has_more {
-                scry_resp
-                    .get("nextSearchAfter")
-                    .and_then(Value::as_array)
-                    .map(|sort| {
-                        let tuple = sort.iter().map(sort_value).collect::<Vec<_>>();
-                        encode_cursor_with_filter_order(
-                            &binding,
-                            &tuple,
-                            state.config.v1_cursor_secret.as_deref(),
-                            (state.now)().timestamp_millis(),
-                            &["title", "offerType", "tags", "categories"],
-                        )
-                    })
-                    .transpose()?
-            } else {
-                None
-            };
+            let token = require_scry_next_cursor_array(&scry_resp, has_more)
+                .map_err(|_| {
+                    service_unavailable(
+                        "SEARCH_UNAVAILABLE",
+                        "The free-game search index is temporarily unavailable.",
+                    )
+                })?
+                .map(|sort| {
+                    let tuple = sort.iter().map(sort_value).collect::<Vec<_>>();
+                    encode_cursor_with_filter_order(
+                        &binding,
+                        &tuple,
+                        state.config.v1_cursor_secret.as_deref(),
+                        (state.now)().timestamp_millis(),
+                        &["title", "offerType", "tags", "categories"],
+                    )
+                })
+                .transpose()?;
             return Ok(json!({
                 "data": data,
                 "pagination": page_meta(paging.limit, has_more, token).with_total(total_value.clone()),

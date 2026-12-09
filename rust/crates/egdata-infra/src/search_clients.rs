@@ -611,8 +611,12 @@ impl ScryClient {
                 body: String::from_utf8_lossy(bytes).into_owned(),
             });
         }
-        if bytes.is_empty() {
-            return Ok(Value::Null);
+        if status == reqwest::StatusCode::NO_CONTENT || bytes.is_empty() {
+            return Err(SearchClientError::HttpStatus {
+                service: "Scry",
+                status: status.as_u16(),
+                body: "Empty response body from Scry".into(),
+            });
         }
         Ok(parse_response_json(bytes)?)
     }
@@ -1283,5 +1287,67 @@ mod tests {
             dead.generate_embedding("hi").await.unwrap_err().to_string(),
             "Workers AI embedding generation request failed."
         );
+    }
+
+    #[tokio::test]
+    async fn scry_client_rejects_empty_and_handles_json_responses() {
+        let (base, server) = spawn_http_server(4, |method, path, _body, _| {
+            if method == "POST" && path == "/v1/search/offers" {
+                (200, r#"{"total":1,"hits":[{"id":"o1"}]}"#.into())
+            } else if method == "GET" && path.starts_with("/v1/autocomplete") {
+                (200, r#"{"hits":[]}"#.into())
+            } else if method == "POST" && path == "/v1/search/empty" {
+                (204, String::new())
+            } else {
+                (503, "unavailable".into())
+            }
+        })
+        .await;
+
+        let client = ScryClient::new(ScryConfig {
+            base_url: base,
+            timeout_ms: 2_000,
+        })
+        .unwrap();
+
+        let offers = client
+            .post_json("/v1/search/offers", &json!({"limit": 1}))
+            .await
+            .unwrap();
+        assert_eq!(offers["total"], 1);
+
+        let ac = client
+            .get_json("/v1/autocomplete", &[("query", "fort")])
+            .await
+            .unwrap();
+        assert_eq!(ac["hits"], json!([]));
+
+        let err_204 = client
+            .post_json("/v1/search/empty", &json!({}))
+            .await
+            .unwrap_err();
+        assert!(matches!(
+            err_204,
+            SearchClientError::HttpStatus {
+                service: "Scry",
+                status: 204,
+                ..
+            }
+        ));
+
+        let err_503 = client
+            .post_json("/v1/search/down", &json!({}))
+            .await
+            .unwrap_err();
+        assert!(matches!(
+            err_503,
+            SearchClientError::HttpStatus {
+                service: "Scry",
+                status: 503,
+                ..
+            }
+        ));
+
+        server.await.unwrap();
     }
 }

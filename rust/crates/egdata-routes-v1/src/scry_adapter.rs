@@ -1,7 +1,7 @@
 //! Adapters translating `/v1` search, hardware, free-games, and changelog requests/responses
 //! to Scry and performing asynchronous shadow comparison when `SEARCH_BACKEND=shadow`.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::future::Future;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -10,6 +10,40 @@ use egdata_core::hardware::{
     CompatibilityMode, HardwareCapabilities, RequirementTier,
 };
 use serde_json::{Map, Value, json};
+
+use crate::state::SearchBackend;
+
+/// Returns a distinct Redis cache namespace for Scry primary reads/writes while
+/// keeping OpenSearch and Shadow keys unchanged.
+pub fn backend_cache_namespace(base: &str, backend: SearchBackend) -> String {
+    if backend == SearchBackend::Scry {
+        format!("scry.{base}")
+    } else {
+        base.to_owned()
+    }
+}
+
+pub fn require_scry_hits(resp: &Value) -> Option<&Vec<Value>> {
+    resp.get("hits").and_then(Value::as_array)
+}
+
+pub fn require_scry_facets(resp: &Value) -> Option<&Value> {
+    resp.get("facets").filter(|v| v.is_object())
+}
+
+pub fn require_scry_next_cursor_array(
+    resp: &Value,
+    has_more: bool,
+) -> Result<Option<&Vec<Value>>, &'static str> {
+    if !has_more {
+        return Ok(None);
+    }
+    resp.get("nextSearchAfter")
+        .and_then(Value::as_array)
+        .filter(|arr| !arr.is_empty())
+        .map(Some)
+        .ok_or("missing nextSearchAfter")
+}
 
 static SHADOW_PRNG_STATE: AtomicU64 = AtomicU64::new(0x9E37_79B9_7F4A_7C15);
 
@@ -152,6 +186,125 @@ pub fn spawn_shadow_compare<F>(
     });
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FacetShadowMetrics {
+    pub facets_match: bool,
+    pub mismatched_sections: Vec<&'static str>,
+    pub os_took_ms: u64,
+    pub scry_took_ms: u64,
+}
+
+fn normalized_bucket_counts(section: &Value) -> BTreeMap<String, u64> {
+    let mut counts = BTreeMap::new();
+    let Some(buckets) = section.get("buckets").and_then(Value::as_array) else {
+        return counts;
+    };
+    for bucket in buckets {
+        let Some(key) = bucket.get("key").and_then(Value::as_str) else {
+            continue;
+        };
+        let count = bucket
+            .get("doc_count")
+            .or_else(|| bucket.get("docCount"))
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        counts.insert(key.to_owned(), count);
+    }
+    counts
+}
+
+pub fn compute_facet_shadow_metrics(
+    os_facets: &Value,
+    scry_resp: &Value,
+    os_took_ms: u64,
+) -> FacetShadowMetrics {
+    let scry_os = scry_resp
+        .get("facets")
+        .map(scry_facets_to_opensearch)
+        .unwrap_or_else(|| json!({}));
+    let mut mismatched = Vec::new();
+    for field in [
+        "offerType",
+        "technologies",
+        "tags",
+        "developer",
+        "publisher",
+        "seller",
+    ] {
+        let os_has = os_facets.get(field).is_some();
+        let scry_has = scry_os.get(field).is_some();
+        if !os_has && !scry_has {
+            continue;
+        }
+        let os_counts = os_facets
+            .get(field)
+            .map(normalized_bucket_counts)
+            .unwrap_or_default();
+        let scry_counts = scry_os
+            .get(field)
+            .map(normalized_bucket_counts)
+            .unwrap_or_default();
+        if os_counts != scry_counts {
+            mismatched.push(field);
+        }
+    }
+    FacetShadowMetrics {
+        facets_match: mismatched.is_empty(),
+        mismatched_sections: mismatched,
+        os_took_ms,
+        scry_took_ms: extract_scry_took_ms(scry_resp),
+    }
+}
+
+/// Fires a non-blocking shadow Scry facet comparison and logs bucket parity.
+pub fn spawn_shadow_facets_compare<F>(
+    route: &'static str,
+    sample_rate: f64,
+    timeout_ms: u64,
+    os_took_ms: u64,
+    os_facets: Value,
+    fut: F,
+) where
+    F: Future<Output = Result<Value, egdata_core::error::CoreError>> + Send + 'static,
+{
+    if !should_sample_shadow(sample_rate) {
+        return;
+    }
+    let timeout = Duration::from_millis(timeout_ms.max(1));
+    tokio::spawn(async move {
+        match tokio::time::timeout(timeout, fut).await {
+            Ok(Ok(scry_resp)) => {
+                let metrics = compute_facet_shadow_metrics(&os_facets, &scry_resp, os_took_ms);
+                tracing::info!(
+                    target: "scry_shadow",
+                    route,
+                    facets_match = metrics.facets_match,
+                    mismatched_sections = ?metrics.mismatched_sections,
+                    os_took_ms = metrics.os_took_ms,
+                    scry_took_ms = metrics.scry_took_ms,
+                    "scry shadow facet comparison"
+                );
+            }
+            Ok(Err(err)) => {
+                tracing::warn!(
+                    target: "scry_shadow",
+                    route,
+                    error = %err,
+                    "scry shadow facet request failed"
+                );
+            }
+            Err(_) => {
+                tracing::warn!(
+                    target: "scry_shadow",
+                    route,
+                    timeout_ms = timeout.as_millis() as u64,
+                    "scry shadow facet request timed out"
+                );
+            }
+        }
+    });
+}
+
 /// Translates Scry's `FacetResults` JSON into OpenSearch's `{ buckets: [{ key, doc_count }] }` + `priceStats`.
 pub fn scry_facets_to_opensearch(facets: &Value) -> Value {
     let Some(obj) = facets.as_object() else {
@@ -186,6 +339,16 @@ pub fn scry_facets_to_opensearch(facets: &Value) -> Value {
         out.insert("priceStats".to_owned(), stats.clone());
     }
     Value::Object(out)
+}
+
+/// Returns true if a decoded cursor tuple matches Scry's 4-element changelog format
+/// `[timestampMs, contextId, contextType, id]`.
+pub fn is_scry_changelog_cursor_tuple(tuple: &[Value]) -> bool {
+    tuple.len() == 4
+        && tuple[0].as_i64().is_some()
+        && tuple[1].is_string()
+        && tuple[2].is_string()
+        && tuple[3].is_string()
 }
 
 /// Converts Scry `ChangelogCursor { timestamp, contextId, contextType, id }` into a 4-tuple
@@ -503,6 +666,8 @@ mod tests {
                 json!("log-999")
             ]
         );
+        assert!(is_scry_changelog_cursor_tuple(&tuple));
+        assert!(!is_scry_changelog_cursor_tuple(&[json!("2026-01-01T00:00:00Z"), json!("id")]));
         let decoded = tuple_to_scry_changelog_cursor(&tuple).unwrap();
         assert_eq!(decoded, scry_cursor);
     }
@@ -543,5 +708,61 @@ mod tests {
             assert!(should_sample_shadow(1.0));
             assert!(should_sample_shadow(2.0));
         }
+    }
+
+    #[test]
+    fn validates_scry_payload_shapes_and_namespaces() {
+        assert_eq!(
+            backend_cache_namespace("search.offers", SearchBackend::Scry),
+            "scry.search.offers"
+        );
+        assert_eq!(
+            backend_cache_namespace("search.offers", SearchBackend::Opensearch),
+            "search.offers"
+        );
+        assert_eq!(
+            backend_cache_namespace("search.offers", SearchBackend::Shadow),
+            "search.offers"
+        );
+
+        assert!(require_scry_hits(&Value::Null).is_none());
+        assert_eq!(require_scry_hits(&json!({"hits": []})).unwrap().len(), 0);
+        assert!(require_scry_facets(&Value::Null).is_none());
+        assert!(require_scry_facets(&json!({"facets": {}})).is_some());
+
+        assert_eq!(
+            require_scry_next_cursor_array(&json!({}), false).unwrap(),
+            None
+        );
+        assert!(require_scry_next_cursor_array(&json!({"nextSearchAfter": null}), true).is_err());
+        assert!(require_scry_next_cursor_array(&json!({"nextSearchAfter": []}), true).is_err());
+        assert_eq!(
+            require_scry_next_cursor_array(&json!({"nextSearchAfter": ["o1"]}), true)
+                .unwrap()
+                .unwrap(),
+            &vec![json!("o1")]
+        );
+    }
+
+    #[test]
+    fn compares_facet_bucket_counts_in_shadow_mode() {
+        let os_facets = json!({
+            "offerType": {"buckets": [{"key": "BASE_GAME", "doc_count": 2}]}
+        });
+        let scry_match = json!({
+            "tookMs": 3,
+            "facets": {"offerType": [{"key": "BASE_GAME", "docCount": 2}]}
+        });
+        let m_eq = compute_facet_shadow_metrics(&os_facets, &scry_match, 12);
+        assert!(m_eq.facets_match);
+        assert!(m_eq.mismatched_sections.is_empty());
+
+        let scry_diff = json!({
+            "tookMs": 4,
+            "facets": {"offerType": [{"key": "BASE_GAME", "docCount": 5}]}
+        });
+        let m_diff = compute_facet_shadow_metrics(&os_facets, &scry_diff, 12);
+        assert!(!m_diff.facets_match);
+        assert_eq!(m_diff.mismatched_sections, vec!["offerType"]);
     }
 }
