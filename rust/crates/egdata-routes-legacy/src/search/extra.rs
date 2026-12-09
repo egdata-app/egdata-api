@@ -5,7 +5,7 @@ use super::super::{
     common::*,
     system::{query, selected_country},
 };
-use crate::state::AppState;
+use crate::state::{AppState, SearchBackend};
 use axum::{
     body::Bytes,
     extract::{Path, State},
@@ -20,6 +20,7 @@ use egdata_core::{
     ports::{MongoFindOptions, VectorizeOfferMatch},
     v1::{serialization::js_string, trim_js_whitespace},
 };
+use egdata_http_core::shared::scry_adapter::{ShadowSummary, spawn_shadow_compare};
 use egdata_infra::bson_json::bson_doc_to_js_json;
 use futures::future::join_all;
 use serde_json::{Map, Value, json};
@@ -463,6 +464,32 @@ async fn changelog(State(s): State<AppState>, uri: Uri) -> Result<Response> {
         })
         .unwrap_or(0);
     let took = response.get("took").cloned();
+    if s.config.search_backend == SearchBackend::Shadow && page == 1 {
+        let scry = s.scry.clone();
+        let scry_req = json!({
+            "query": query_str,
+            "type": context_type.as_deref().filter(|v| !v.is_empty()),
+            "id": id.as_deref().filter(|v| !v.is_empty()),
+            "excludeTypes": ["file", "achievements"],
+            "limit": limit,
+        });
+        let summary = ShadowSummary {
+            total: Some(estimated_total_hits),
+            took_ms: took.as_ref().and_then(Value::as_u64).unwrap_or(0),
+            top_ids: hits
+                .iter()
+                .take(10)
+                .filter_map(|h| h.get("_id").and_then(Value::as_str).map(str::to_owned))
+                .collect(),
+        };
+        spawn_shadow_compare(
+            "legacy.search.changelog",
+            s.config.scry_shadow_sample_rate,
+            s.config.scry_shadow_timeout_ms,
+            summary,
+            async move { scry.search_changelog(&scry_req).await },
+        );
+    }
     let sample_len = related_context_ids.len().min(10);
 
     if estimated_total_hits == 0 && !related_context_ids.is_empty() {

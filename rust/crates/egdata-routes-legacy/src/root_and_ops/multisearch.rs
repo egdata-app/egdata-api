@@ -5,7 +5,7 @@ use super::super::{
     common::*,
     system::selected_region,
 };
-use crate::state::AppState;
+use crate::state::{AppState, SearchBackend};
 use axum::{
     extract::State,
     http::{HeaderMap, Uri},
@@ -13,6 +13,10 @@ use axum::{
 };
 use bson::doc;
 use egdata_core::v1::serialization::js_iso_datetime;
+use egdata_http_core::shared::scry_adapter::{
+    ShadowSummary, build_offer_search_request, extract_scry_total, extract_top_ids_from_hits,
+    require_scry_hits, spawn_shadow_compare,
+};
 use egdata_http_core::shared::search::{offer_filters, text_matches};
 use egdata_http_core::shared::system::localize_offers;
 use serde_json::{Value, json};
@@ -192,16 +196,116 @@ async fn offers(State(state): State<AppState>, uri: Uri, headers: HeaderMap) -> 
     }
     let limit = param_number(q.get("limit"), 10.).min(100.);
     let page = param_number(q.get("page"), 1.).max(1.);
+    let scry_req = (page == 1.).then(|| {
+        let mut filter_map = values
+            .as_object()
+            .cloned()
+            .unwrap_or_default();
+        if let Some(r) = range.as_object().filter(|r| !r.is_empty()) {
+            filter_map.insert("price".into(), Value::Object(r.clone()));
+        }
+        for key in ["onSale", "isLowestPrice", "isLowestPriceEver"] {
+            if q.get(key).is_some_and(|v| v == "true") {
+                filter_map.insert(key.into(), json!(true));
+            }
+        }
+        let sort_opt = q.get("sortBy").map(String::as_str).filter(|s| !s.is_empty());
+        let filters_req = build_offer_search_request(
+            &filter_map,
+            sort_opt,
+            order,
+            "none",
+            "full",
+            &region,
+            &locale,
+            limit as u32,
+            None,
+            (state.now)().timestamp_millis(),
+        );
+        json!({
+            "query": (!text.is_empty()).then_some(text),
+            "filters": filters_req,
+        })
+    });
+    if state.config.search_backend == SearchBackend::Scry
+        && let Some(ref req) = scry_req
+    {
+        let scry_resp = state
+            .scry
+            .multisearch_offers(req)
+            .await
+            .map_err(|_| Error::Internal)?;
+        let hits = require_scry_hits(&scry_resp)
+            .ok_or(Error::Internal)?
+            .clone();
+        let took_ms = scry_resp
+            .get("tookMs")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        let scry_total = extract_scry_total(&scry_resp)
+            .map(Value::from)
+            .unwrap_or_else(|| json!(0));
+        return Ok(response(hits, scry_total, &json!({ "took": took_ms }), text));
+    }
     let must = text_matches((!text.is_empty()).then_some(text));
     let body = json!({"from":num((page-1.)*limit),"size":num(limit),"query":{"bool":{"must":must,"filter":filters}},"sort":sort});
     let os = state.opensearch.search("egdata.offers", &body).await?;
     let hits = localize_offers(&state, &raw_hits(&os)?, &locale).await?;
-    Ok(response(hits, total(&os), &os, text))
+    let os_total = total(&os);
+    if state.config.search_backend == SearchBackend::Shadow
+        && let Some(req) = scry_req
+    {
+        let scry = state.scry.clone();
+        let summary = ShadowSummary {
+            total: os_total.as_u64(),
+            took_ms: os.get("took").and_then(Value::as_u64).unwrap_or(0),
+            top_ids: extract_top_ids_from_hits(&hits, 10),
+        };
+        spawn_shadow_compare(
+            "legacy.multisearch.offers",
+            state.config.scry_shadow_sample_rate,
+            state.config.scry_shadow_timeout_ms,
+            summary,
+            async move { scry.multisearch_offers(&req).await },
+        );
+    }
+    Ok(response(hits, os_total, &os, text))
 }
 
 async fn items(State(state): State<AppState>, uri: Uri) -> Result<Response> {
     let q = query(&uri);
     let text = q.get("query").map(String::as_str).unwrap_or("");
+    let scry_req = json!({
+        "query": (!text.is_empty()).then_some(text),
+        "type": q.get("type").filter(|v| !v.is_empty()),
+        "limit": 10,
+    });
+    if state.config.search_backend == SearchBackend::Scry {
+        let scry_resp = state
+            .scry
+            .multisearch_items(&scry_req)
+            .await
+            .map_err(|_| Error::Internal)?;
+        let mut hits = require_scry_hits(&scry_resp)
+            .ok_or(Error::Internal)?
+            .clone();
+        for row in &mut hits {
+            row["customAttributes"] =
+                if egdata_http_core::shared::system::js_truthy(&row["customAttributes"]) {
+                    super::item_attributes(&row["customAttributes"])?
+                } else {
+                    json!({})
+                };
+        }
+        let took_ms = scry_resp
+            .get("tookMs")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        let scry_total = extract_scry_total(&scry_resp)
+            .map(Value::from)
+            .unwrap_or_else(|| json!(0));
+        return Ok(response(hits, scry_total, &json!({ "took": took_ms }), text));
+    }
     let must = if text.is_empty() {
         json!([])
     } else {
@@ -221,12 +325,55 @@ async fn items(State(state): State<AppState>, uri: Uri) -> Result<Response> {
                 json!({})
             };
     }
-    Ok(response(hits, total(&os), &os, text))
+    let os_total = total(&os);
+    if state.config.search_backend == SearchBackend::Shadow {
+        let scry = state.scry.clone();
+        let summary = ShadowSummary {
+            total: os_total.as_u64(),
+            took_ms: os.get("took").and_then(Value::as_u64).unwrap_or(0),
+            top_ids: extract_top_ids_from_hits(&hits, 10),
+        };
+        spawn_shadow_compare(
+            "legacy.multisearch.items",
+            state.config.scry_shadow_sample_rate,
+            state.config.scry_shadow_timeout_ms,
+            summary,
+            async move { scry.multisearch_items(&scry_req).await },
+        );
+    }
+    Ok(response(hits, os_total, &os, text))
 }
 async fn sellers(State(state): State<AppState>, uri: Uri) -> Result<Response> {
     let q = query(&uri);
     let text = q.get("query").map(String::as_str).unwrap_or("");
     let limit = param_number(q.get("limit"), 10.).min(100.);
+    let scry_req = json!({
+        "query": (!text.is_empty()).then_some(text),
+        "limit": num(limit),
+    });
+    if state.config.search_backend == SearchBackend::Scry {
+        let scry_resp = state
+            .scry
+            .multisearch_sellers(&scry_req)
+            .await
+            .map_err(|_| Error::Internal)?;
+        let raw = require_scry_hits(&scry_resp).ok_or(Error::Internal)?;
+        let hits: Vec<Value> = raw
+            .iter()
+            .map(|hit| {
+                hit.get("seller")
+                    .filter(|v| v.is_object())
+                    .cloned()
+                    .unwrap_or_else(|| json!({ "_id": hit["id"], "name": hit["name"] }))
+            })
+            .collect();
+        let took_ms = scry_resp
+            .get("tookMs")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        let scry_total = json!(hits.len());
+        return Ok(response(hits, scry_total, &json!({ "took": took_ms }), text));
+    }
     let filter = if text.is_empty() {
         json!({"match_all":{}})
     } else {
@@ -272,9 +419,28 @@ async fn sellers(State(state): State<AppState>, uri: Uri) -> Result<Response> {
             Ok((egdata_core::v1::serialization::js_string(id), s))
         })
         .collect::<Result<_>>()?;
-    let hits = ids
+    let hits: Vec<Value> = ids
         .iter()
         .filter_map(|id| map.get(id.as_str()?).cloned())
         .collect();
+    if state.config.search_backend == SearchBackend::Shadow {
+        let scry = state.scry.clone();
+        let summary = ShadowSummary {
+            total: Some(ids.len() as u64),
+            took_ms: os.get("took").and_then(Value::as_u64).unwrap_or(0),
+            top_ids: ids
+                .iter()
+                .take(10)
+                .filter_map(|v| v.as_str().map(str::to_owned))
+                .collect(),
+        };
+        spawn_shadow_compare(
+            "legacy.multisearch.sellers",
+            state.config.scry_shadow_sample_rate,
+            state.config.scry_shadow_timeout_ms,
+            summary,
+            async move { scry.multisearch_sellers(&scry_req).await },
+        );
+    }
     Ok(response(hits, json!(ids.len()), &os, text))
 }

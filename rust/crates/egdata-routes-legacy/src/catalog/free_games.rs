@@ -9,9 +9,14 @@ async fn legacy_free_games_http_node_oracle() {
     .await
 }
 use base64::{Engine, engine::general_purpose::STANDARD};
+use crate::state::SearchBackend;
 use egdata_core::ports::MongoAggregateOptions;
 use egdata_http_core::shared::free_games::{
     free_sellers_pipeline, normalize_blacklist, normalized_giveaway, string_property,
+};
+use egdata_http_core::shared::scry_adapter::{
+    ShadowSummary, build_free_games_search_request, extract_scry_total, extract_top_ids_from_hits,
+    require_scry_hits, spawn_shadow_compare,
 };
 use futures::future::try_join_all;
 use std::{collections::HashSet, time::Instant};
@@ -394,8 +399,13 @@ async fn search(State(s): State<AppState>, uri: Uri, headers: HeaderMap) -> Resu
             .or_insert_with(|| v.into_owned().into());
     }
     let number = |v: Option<i64>| v.map(|n| n.to_string()).unwrap_or_else(|| "NaN".into());
+    let prefix = if s.config.search_backend == SearchBackend::Scry {
+        "scry:free-games-search"
+    } else {
+        "free-games-search"
+    };
     let key = format!(
-        "free-games-search:{}:{}:{}:{}",
+        "{prefix}:{}:{}:{}:{}",
         STANDARD.encode(node_json(&Value::Object(raw_query))),
         number(page.limit),
         number(page.page),
@@ -405,9 +415,61 @@ async fn search(State(s): State<AppState>, uri: Uri, headers: HeaderMap) -> Resu
         return Ok(franchise::response(&hit));
     }
     let start = Instant::now();
+    let nonempty = |key: &str| q.get(key).filter(|v| !v.is_empty());
+    let scry_req = page.page.filter(|&p| p == 1).zip(page.limit).map(|(_, lim)| {
+        let tags_vec: Vec<String> = nonempty("tags")
+            .map(|v| v.split(',').filter(|s| !s.is_empty()).map(str::to_owned).collect())
+            .unwrap_or_default();
+        let cats_vec: Vec<String> = nonempty("categories")
+            .map(|v| v.split(',').filter(|s| !s.is_empty()).map(str::to_owned).collect())
+            .unwrap_or_default();
+        build_free_games_search_request(
+            nonempty("title").map(String::as_str),
+            nonempty("offerType").map(String::as_str),
+            &tags_vec,
+            &cats_vec,
+            nonempty("sortBy").map_or("lastModifiedDate", String::as_str),
+            nonempty("sortDir").map_or("desc", String::as_str),
+            &region,
+            &locale,
+            lim.max(1) as u32,
+            None,
+            (s.now)().timestamp_millis(),
+        )
+    });
+    if s.config.search_backend == SearchBackend::Scry
+        && let Some(ref req) = scry_req
+    {
+        let scry_resp = s
+            .scry
+            .search_free_games(req)
+            .await
+            .map_err(|_| Error::Internal)?;
+        let offers = require_scry_hits(&scry_resp)
+            .ok_or(Error::Internal)?
+            .clone();
+        let count = extract_scry_total(&scry_resp)
+            .map(Value::from)
+            .unwrap_or_else(|| json!(0));
+        let result = json!({"elements":offers,"page":page.page,"limit":page.limit,"total":count});
+        store(
+            &s,
+            &key,
+            &result,
+            get_localized_cache_ttl_seconds(&result, 60),
+        )
+        .await?;
+        let mut r = ok(&result);
+        r.headers_mut().insert(
+            "server-timing",
+            format!("db;dur={}", start.elapsed().as_millis())
+                .parse()
+                .unwrap(),
+        );
+        return Ok(r);
+    }
     let mut must = vec![];
     let mut filter = vec![json!({"exists":{"field":"freeEntries"}})];
-    let nonempty = |key: &str| q.get(key).filter(|v| !v.is_empty());
     if let Some(v) = nonempty("title") {
         must.push(json!({"multi_match":{"query":v,"fields":["title^3","description","id"]}}));
     }
@@ -469,6 +531,27 @@ async fn search(State(s): State<AppState>, uri: Uri, headers: HeaderMap) -> Resu
             .unwrap_or_else(|| json!(0))
     };
     let result = json!({"elements":localize_legacy_offers(&s,&rows,&locale,true).await?,"page":page.page,"limit":page.limit,"total":count});
+    if s.config.search_backend == SearchBackend::Shadow
+        && let Some(req) = scry_req
+    {
+        let scry = s.scry.clone();
+        let top_ids = result["elements"]
+            .as_array()
+            .map(|elems| extract_top_ids_from_hits(elems, 10))
+            .unwrap_or_default();
+        let summary = ShadowSummary {
+            total: count.as_u64(),
+            took_ms: response.get("took").and_then(Value::as_u64).unwrap_or(0),
+            top_ids,
+        };
+        spawn_shadow_compare(
+            "legacy.free-games.search",
+            s.config.scry_shadow_sample_rate,
+            s.config.scry_shadow_timeout_ms,
+            summary,
+            async move { scry.search_free_games(&req).await },
+        );
+    }
     store(
         &s,
         &key,
