@@ -503,6 +503,14 @@ export const generatedV1Routes: GeneratedV1Route[] = [
     "scope": "offers:read"
   },
   {
+    "operationId": "getOfferEneba",
+    "path": "/v1/offers/{id}/eneba",
+    "methods": [
+      "GET"
+    ],
+    "scope": "offers:read"
+  },
+  {
     "operationId": "getOfferOverview",
     "path": "/v1/offers/{id}/overview",
     "methods": [

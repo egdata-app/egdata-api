@@ -216,6 +216,7 @@
     "v1-getOfferChangelogStats",
     "v1-getOfferCollection",
     "v1-getOfferCollectionEntry",
+    "v1-getOfferEneba",
     "v1-getOfferEvent",
     "v1-getOfferFeatures",
     "v1-getOfferFranchises",

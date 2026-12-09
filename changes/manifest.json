@@ -2403,6 +2403,17 @@
     },
     {
       "apiVersion": "v1",
+      "operationId": "getOfferEneba",
+      "method": "GET",
+      "path": "/v1/offers/{id}/eneba",
+      "sources": [
+        "src/v1/router.ts",
+        "rust/crates/egdata-routes-v1/src/offer_eneba.rs"
+      ],
+      "status": "active"
+    },
+    {
+      "apiVersion": "v1",
       "operationId": "getOfferEvent",
       "method": "GET",
       "path": "/v1/offers/events/{id}",
@@ -3835,6 +3846,37 @@
     }
   ],
   "records": [
+    {
+      "record": {
+        "id": "offer-eneba-v1",
+        "recordedDate": "2026-12-09",
+        "title": "Add GET /v1/offers/{id}/eneba for Eneba PC key affiliate links",
+        "endpoints": [
+          {
+            "apiVersion": "v1",
+            "operationId": "getOfferEneba",
+            "method": "GET",
+            "path": "/v1/offers/{id}/eneba",
+            "type": "added",
+            "compatibility": "compatible",
+            "before": "No /v1 endpoint existed to serve matched Eneba PC key offers and affiliate links for an Epic offer.",
+            "after": "GET /v1/offers/{id}/eneba returns approved in-stock Eneba PC key listings matched to the offer, filtered by optional country and platform, sorted by PC platform priority and EUR price, with optional localized affiliate URLs via ENEBA_AFFILIATE_ID.",
+            "clientAction": "None"
+          }
+        ],
+        "verification": [
+          "cd rust && cargo fmt --all -- --check",
+          "cd rust && cargo clippy --workspace --all-targets -- -D warnings",
+          "cd rust && cargo test --workspace",
+          "cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers",
+          "pnpm openapi:check",
+          "pnpm docs:check",
+          "pnpm release:check --base origin/main"
+        ]
+      },
+      "contentHash": "480f3689beef2f5046516066203b7744038c115f4486f04ed69ae44d8b166ee0",
+      "source": "changes/records/offer-eneba-v1.json"
+    },
     {
       "record": {
         "id": "hardware-offers-sort-v1",

@@ -69,6 +69,7 @@ pub struct ApiConfig {
     pub v1_public_base_url: String,
     pub v1_cursor_secret: Option<String>,
     pub blog_preview_secret: Option<String>,
+    pub eneba_affiliate_id: Option<String>,
     pub jwt_secret: String,
     pub cookie_secret: String,
     pub anti_abuse_mode: AntiAbuseMode,
@@ -120,6 +121,7 @@ impl Default for ApiConfig {
             v1_public_base_url: DEFAULT_V1_PUBLIC_BASE_URL.into(),
             v1_cursor_secret: Some("egdata-v1-local-cursor-secret-do-not-use-in-production".into()),
             blog_preview_secret: None,
+            eneba_affiliate_id: None,
             jwt_secret: "test-jwt-secret".to_string(),
             cookie_secret: "your-32-char-secret-key".to_string(),
             anti_abuse_mode: AntiAbuseMode::Off,
@@ -235,6 +237,7 @@ impl ApiConfig {
                 .to_owned(),
             v1_cursor_secret,
             blog_preview_secret: get("BLOG_PREVIEW_SECRET"),
+            eneba_affiliate_id: get("ENEBA_AFFILIATE_ID"),
             jwt_secret: get("JWT_SECRET").unwrap_or_default(),
             cookie_secret: get("COOKIE_SECRET")
                 .unwrap_or_else(|| "your-32-char-secret-key".to_string()),
@@ -363,6 +366,9 @@ mod tests {
         assert_eq!(def.port, 4001);
         assert!(!def.rate_limit_enabled);
 
+        assert!(def.blog_preview_secret.is_none());
+        assert!(def.eneba_affiliate_id.is_none());
+
         let mut env = BTreeMap::new();
         env.insert("NODE_ENV".into(), "production".into());
         env.insert("PORT".into(), "4005".into());
@@ -381,6 +387,7 @@ mod tests {
             "BLOG_PREVIEW_SECRET".into(),
             " preview-secret-token ".into(),
         );
+        env.insert("ENEBA_AFFILIATE_ID".into(), " egdata-ref ".into());
         let cfg = ApiConfig::from_env_map(&env).unwrap();
         assert_eq!(cfg.port, 4005);
         assert!(cfg.v1_worker_auth_required);
@@ -391,6 +398,7 @@ mod tests {
             cfg.blog_preview_secret.as_deref(),
             Some("preview-secret-token")
         );
+        assert_eq!(cfg.eneba_affiliate_id.as_deref(), Some("egdata-ref"));
 
         env.insert("NODE_ENV".into(), "development".into());
         env.insert("V1_WORKER_AUTH_REQUIRED".into(), "false".into());
