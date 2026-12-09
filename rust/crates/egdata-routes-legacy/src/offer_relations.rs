@@ -42,6 +42,123 @@ async fn legacy_offer_relations_http_node_oracle() {
     .await;
 }
 
+#[cfg(test)]
+#[tokio::test]
+async fn legacy_bundle_accepts_dynamic_bundle_offer_type() {
+    use axum::{body::Body, http::Request};
+    use egdata_api_oracle::RecordedReads;
+    use egdata_api_test_support::{capture_response, test_app_state};
+    use egdata_http_core::state::ApiConfig;
+    use std::sync::Arc;
+    use tower::ServiceExt;
+
+    let case = json!({
+        "name": "legacy-bundle-dynamic-bundle",
+        "trace": [
+            {
+                "call": {
+                    "method": "get",
+                    "key": "bundle:dyn-bundle:US:locale:en-US:card:v0.2"
+                },
+                "result": null
+            },
+            {
+                "call": {
+                    "collection": "offers",
+                    "method": "one",
+                    "query": { "id": "dyn-bundle" },
+                    "options": {}
+                },
+                "result": {
+                    "id": "dyn-bundle",
+                    "namespace": "ns-dyn",
+                    "offerType": "DYNAMIC_BUNDLE",
+                    "tags": []
+                }
+            },
+            {
+                "call": {
+                    "collection": "pricev2",
+                    "method": "one",
+                    "query": { "offerId": "dyn-bundle", "region": "US" },
+                    "options": {}
+                },
+                "result": null
+            },
+            {
+                "call": {
+                    "collection": "bundles",
+                    "method": "one",
+                    "query": { "_id": "dyn-bundle" },
+                    "options": {}
+                },
+                "result": { "offers": [] }
+            },
+            {
+                "call": {
+                    "collection": "offers",
+                    "method": "many",
+                    "query": { "id": { "$in": [] } },
+                    "options": {}
+                },
+                "result": []
+            },
+            {
+                "call": {
+                    "collection": "pricev2",
+                    "method": "many",
+                    "query": { "offerId": { "$in": [] }, "region": "US" },
+                    "options": {}
+                },
+                "result": []
+            },
+            {
+                "call": {
+                    "method": "set",
+                    "key": "bundle:dyn-bundle:US:locale:en-US:card:v0.2",
+                    "payload": {
+                        "offers": [],
+                        "totalPrice": {
+                            "country": "US",
+                            "offerId": "dyn-bundle",
+                            "region": "US",
+                            "namespace": "epic",
+                            "updatedAt": "2026-11-17T12:00:00.000Z",
+                            "price": {
+                                "discount": 0,
+                                "discountPrice": 0,
+                                "originalPrice": 0,
+                                "basePayoutPrice": 0,
+                                "currencyCode": "USD",
+                                "basePayoutCurrencyCode": "USD",
+                                "payoutCurrencyExchangeRate": 1
+                            },
+                            "appliedRules": []
+                        },
+                        "bundlePrice": null
+                    },
+                    "ttl": 3600
+                },
+                "result": null
+            }
+        ]
+    });
+    let reads = Arc::new(RecordedReads::from_case(&case));
+    let mut state = test_app_state(ApiConfig::default());
+    state.now = || "2026-11-17T12:00:00Z".parse().unwrap();
+    state.mongo = reads.clone();
+    state.cache = reads.clone();
+    let app = crate::router(&state).with_state(state);
+    let request = Request::builder()
+        .uri("/offers/dyn-bundle/bundle")
+        .body(Body::empty())
+        .unwrap();
+    let response = capture_response(app.oneshot(request).await.unwrap()).await;
+    assert_eq!(response["status"], 200);
+    assert_eq!(response["body"]["offers"], json!([]));
+    reads.assert_finished();
+}
+
 fn minute(value: &Value) -> Response {
     cache_header(ok(value), ONE_MINUTE)
 }
@@ -192,7 +309,10 @@ impl Relation<'_> {
         );
         let offer = offer.map_err(|_| not_found("Offer not found"))?;
         let main_price = main_price.ok().flatten().unwrap_or(Value::Null);
-        if offer["offerType"] != "BUNDLE" && offer["offerType"] != "Bundle" {
+        if offer["offerType"] != "BUNDLE"
+            && offer["offerType"] != "Bundle"
+            && offer["offerType"] != "DYNAMIC_BUNDLE"
+        {
             return Err(not_found("Selected offer is not a bundle"));
         }
         let bundle = one(self.state, "bundles", doc! {"_id":bson(&offer["id"])})

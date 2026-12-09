@@ -5,6 +5,18 @@ description: History for POST /graphql
 
 `POST /graphql` — active. Recorded dates are not deployment dates.
 
+## 2026-12-09 — Support DYNAMIC_BUNDLE offer type across bundle, free-games search, catalog hydration, bulk item-offer, and sandbox hub endpoints
+
+Record: [dynamic-bundle-support](https://github.com/egdata-app/egdata-api/blob/main/changes/records/dynamic-bundle-support.json).
+
+- **legacy POST /graphql** (legacyPost_graphql_fac042a8; changed; compatible)
+  - Before: POST /graphql SandboxHub featured offer sorting fell back to rank 99 for "DYNAMIC_BUNDLE" offers.
+  - After: POST /graphql SandboxHub featured offer sorting ranks "DYNAMIC_BUNDLE" equal to "BUNDLE" (rank 2).
+  - Client action: None
+  - Schema fields: Query.sandboxHub, SandboxHub.offers
+
+Verification: cd rust && rustfmt --edition 2024 --check crates/egdata-core/src/catalog.rs crates/egdata-core/src/v1/operations.rs crates/egdata-graphql/src/resolvers/sandbox.rs crates/egdata-http-core/src/shared/offers.rs crates/egdata-routes-legacy/src/offer_relations.rs crates/egdata-routes-v1/src/free_games.rs crates/egdata-routes-v1/src/offer_relations.rs; cd rust && cargo clippy --locked --workspace --all-targets -- -D warnings; cd rust && cargo test --locked --workspace; cd rust && cargo run --locked -p egdata-api --bin generate-openapi -- --check --require-handlers; pnpm build; pnpm openapi:check; pnpm docs:build; pnpm docs:check; pnpm readme:check; pnpm release:check --base origin/main.
+
 ## 2026-12-01 — Add standalone EG and NG USD price regions and IARC v10 age ratings for SA and TW
 
 Record: [egypt-nigeria-regions-and-iarc-v10-ratings](https://github.com/egdata-app/egdata-api/blob/main/changes/records/egypt-nigeria-regions-and-iarc-v10-ratings.json).

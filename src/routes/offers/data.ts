@@ -1366,7 +1366,12 @@ app.get("/bundle", async (c) => {
 
   const { offerType } = offer;
 
-  if (!offerType || (offerType !== "BUNDLE" && offerType !== "Bundle")) {
+  if (
+    !offerType ||
+    (offerType !== "BUNDLE" &&
+      offerType !== "Bundle" &&
+      offerType !== "DYNAMIC_BUNDLE")
+  ) {
     c.status(404);
     return c.json({
       message: "Selected offer is not a bundle",

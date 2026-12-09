@@ -1123,6 +1123,7 @@ const _offerTypeRanks: {
   ADD_ON: 2,
   EDITION: 3,
   BUNDLE: 4,
+  DYNAMIC_BUNDLE: 4,
   Bundle: 5,
   IN_GAME_PURCHASE: 6,
   VIRTUAL_CURRENCY: 7,

@@ -41,6 +41,7 @@ const offerTypeRank: Record<string, number> = {
   BASE_GAME: 0,
   EDITION: 1,
   BUNDLE: 2,
+  DYNAMIC_BUNDLE: 2,
   DLC: 3,
   ADD_ON: 4,
   ADDON: 4,

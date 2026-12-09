@@ -71,7 +71,7 @@ pub fn item_offer_rank(doc: &bson::Document) -> u8 {
         "DLC" => 1,
         "ADD_ON" | "ADDON" => 2,
         "EDITION" => 3,
-        "BUNDLE" => 4,
+        "BUNDLE" | "DYNAMIC_BUNDLE" => 4,
         "CONSUMABLE" => 5,
         _ => 99,
     };
@@ -115,4 +115,26 @@ pub fn offer_identifier(offer: &Value) -> String {
         .get("id")
         .map(js_string)
         .unwrap_or_else(|| "undefined".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::item_offer_rank;
+    use bson::doc;
+
+    #[test]
+    fn item_offer_rank_treats_dynamic_bundle_as_bundle() {
+        assert_eq!(item_offer_rank(&doc! { "offerType": "BASE_GAME" }), 0);
+        assert_eq!(item_offer_rank(&doc! { "offerType": "DLC" }), 1);
+        assert_eq!(item_offer_rank(&doc! { "offerType": "ADD_ON" }), 2);
+        assert_eq!(item_offer_rank(&doc! { "offerType": "EDITION" }), 3);
+        assert_eq!(item_offer_rank(&doc! { "offerType": "BUNDLE" }), 4);
+        assert_eq!(item_offer_rank(&doc! { "offerType": "DYNAMIC_BUNDLE" }), 4);
+        assert_eq!(
+            item_offer_rank(&doc! { "offerType": "DYNAMIC_BUNDLE", "prePurchase": true }),
+            104
+        );
+        assert_eq!(item_offer_rank(&doc! { "offerType": "CONSUMABLE" }), 5);
+        assert_eq!(item_offer_rank(&doc! { "offerType": "OTHER" }), 99);
+    }
 }

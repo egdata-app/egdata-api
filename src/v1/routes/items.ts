@@ -77,6 +77,7 @@ const OFFER_TYPE_RANK: Record<string, number> = {
   ADDON: 2,
   EDITION: 3,
   BUNDLE: 4,
+  DYNAMIC_BUNDLE: 4,
   CONSUMABLE: 5,
 };
 

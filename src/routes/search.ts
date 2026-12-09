@@ -62,6 +62,7 @@ interface SearchBody {
     | "DLC"
     | "VIRTUAL_CURRENCY"
     | "BUNDLE"
+    | "DYNAMIC_BUNDLE"
     | "DIGITAL_EXTRA"
     | "EDITION";
   tags?: string[];
