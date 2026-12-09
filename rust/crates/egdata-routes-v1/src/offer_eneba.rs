@@ -7,8 +7,12 @@ use axum::{
     response::Response,
 };
 use bson::doc;
-use egdata_core::v1::{
-    ProblemError, ProblemIssue, bad_request, canonical_country, require_id_param, serialize_value,
+use egdata_core::{
+    countries::active_region_by_country,
+    v1::{
+        ProblemError, ProblemIssue, bad_request, canonical_country, require_id_param,
+        serialize_value,
+    },
 };
 use serde_json::{Value, json};
 
@@ -156,6 +160,69 @@ fn build_eneba_url(slug: &str, link_locale: Option<&str>, af_id: Option<&str>) -
     }
 }
 
+#[derive(Clone, Debug, PartialEq)]
+struct CurrencyConversion {
+    currency: String,
+    rate: f64,
+    decimals: u32,
+}
+
+impl CurrencyConversion {
+    fn eur() -> Self {
+        Self {
+            currency: "EUR".to_owned(),
+            rate: 1.0,
+            decimals: 2,
+        }
+    }
+}
+
+fn desired_currency_for_country(country: &str) -> String {
+    active_region_by_country(country)
+        .map(|region| region.currency_code)
+        .unwrap_or_else(|| "USD".to_owned())
+}
+
+fn lookup_fx_entry(fx_doc: &Value, currency: &str) -> Option<CurrencyConversion> {
+    let entry = fx_doc.get("rates")?.get(currency)?;
+    let rate = entry.get("rate").and_then(Value::as_f64)?;
+    if !rate.is_finite() || rate <= 0.0 {
+        return None;
+    }
+    let decimals = entry
+        .get("decimals")
+        .and_then(Value::as_u64)
+        .and_then(|value| u32::try_from(value).ok())
+        .map_or(2, |value| value.min(4));
+    Some(CurrencyConversion {
+        currency: currency.to_owned(),
+        rate,
+        decimals,
+    })
+}
+
+fn resolve_currency_conversion(country: &str, fx_doc: &Value) -> CurrencyConversion {
+    let desired = desired_currency_for_country(country);
+    if desired == "EUR" {
+        return CurrencyConversion::eur();
+    }
+    if let Some(conversion) = lookup_fx_entry(fx_doc, &desired) {
+        return conversion;
+    }
+    if let Some(usd_fallback) = lookup_fx_entry(fx_doc, "USD") {
+        return usd_fallback;
+    }
+    CurrencyConversion::eur()
+}
+
+fn convert_eur_price(eur: f64, conversion: &CurrencyConversion) -> f64 {
+    if conversion.currency == "EUR" {
+        return eur;
+    }
+    let factor = 10_f64.powi(conversion.decimals as i32);
+    (eur * conversion.rate * factor).round() / factor
+}
+
 async fn load_offer_eneba(
     state: &AppState,
     uri: &axum::http::Uri,
@@ -165,6 +232,7 @@ async fn load_offer_eneba(
     let country = canonical_country(query.get("country").map(String::as_str))?;
     let platform = parse_platform(query.get("platform").map(String::as_str))?;
     let link_locale = eneba_link_locale(query.get("locale").map(String::as_str));
+    let desired_currency = desired_currency_for_country(&country);
     let af_id = state
         .config
         .eneba_affiliate_id
@@ -180,6 +248,7 @@ async fn load_offer_eneba(
         ("locale", json!(link_locale)),
         ("platform", json!(platform)),
         ("affiliateConfigured", json!(affiliate_configured)),
+        ("desiredCurrency", json!(desired_currency)),
     ]);
 
     let data = offers::cached(state, "offer-details.eneba", cache_parts, TTL, || async {
@@ -191,6 +260,14 @@ async fn load_offer_eneba(
             None,
         )
         .await?;
+        let fx_doc = if desired_currency == "EUR" {
+            Value::Null
+        } else {
+            offer_prices::one(state, "eneba_fx_rates", doc! { "base": "EUR" }, None)
+                .await
+                .unwrap_or(Value::Null)
+        };
+        let conversion = resolve_currency_conversion(&country, &fx_doc);
 
         Ok(build_payload(
             id,
@@ -198,15 +275,18 @@ async fn load_offer_eneba(
             platform.as_deref(),
             link_locale,
             af_id.as_deref(),
+            &conversion,
             &link_doc,
         ))
     })
     .await?;
 
     let count = data["offers"].as_array().map_or(0, Vec::len);
+    let currency = data["currency"].as_str().unwrap_or("EUR").to_owned();
     let meta = json!({
         "count": count,
         "country": country,
+        "currency": currency,
         "affiliateConfigured": affiliate_configured,
     });
     Ok((data, meta))
@@ -218,6 +298,7 @@ fn build_payload(
     platform_filter: Option<&str>,
     link_locale: Option<&str>,
     af_id: Option<&str>,
+    conversion: &CurrencyConversion,
     link_doc: &Value,
 ) -> Value {
     if link_doc.is_null() {
@@ -225,10 +306,12 @@ fn build_payload(
             "offerId": offer_id,
             "available": false,
             "country": country,
+            "currency": conversion.currency,
             "edition": Value::Null,
             "matchMethod": Value::Null,
             "confidence": Value::Null,
             "availablePlatforms": [],
+            "lowestPrice": Value::Null,
             "lowestPriceEur": Value::Null,
             "bestOffer": Value::Null,
             "offers": [],
@@ -256,11 +339,20 @@ fn build_payload(
         .map(|product| {
             let mut item = serialize_value(product);
             let slug = product.get("slug").and_then(Value::as_str).unwrap_or("");
+            let raw_eur = product.get("priceAmount").and_then(Value::as_f64);
             if let Some(obj) = item.as_object_mut() {
                 obj.insert(
                     "url".into(),
                     Value::String(build_eneba_url(slug, link_locale, af_id)),
                 );
+                if let Some(eur) = raw_eur {
+                    obj.insert("priceAmountEur".into(), json!(eur));
+                    obj.insert(
+                        "priceAmount".into(),
+                        json!(convert_eur_price(eur, conversion)),
+                    );
+                    obj.insert("priceCurrency".into(), json!(conversion.currency));
+                }
             }
             item
         })
@@ -273,11 +365,13 @@ fn build_payload(
             .cmp(&prio_b)
             .then_with(|| {
                 let price_a = a
-                    .get("priceAmount")
+                    .get("priceAmountEur")
+                    .or_else(|| a.get("priceAmount"))
                     .and_then(Value::as_f64)
                     .unwrap_or(f64::INFINITY);
                 let price_b = b
-                    .get("priceAmount")
+                    .get("priceAmountEur")
+                    .or_else(|| b.get("priceAmount"))
                     .and_then(Value::as_f64)
                     .unwrap_or(f64::INFINITY);
                 price_a.total_cmp(&price_b)
@@ -297,7 +391,11 @@ fn build_payload(
         {
             available_platforms.push(plat.to_owned());
         }
-        if let Some(price) = item.get("priceAmount").and_then(Value::as_f64) {
+        if let Some(price) = item
+            .get("priceAmountEur")
+            .or_else(|| item.get("priceAmount"))
+            .and_then(Value::as_f64)
+        {
             lowest_price_eur = Some(match lowest_price_eur {
                 Some(current) => current.min(price),
                 None => price,
@@ -305,6 +403,7 @@ fn build_payload(
         }
     }
 
+    let lowest_price = lowest_price_eur.map(|eur| convert_eur_price(eur, conversion));
     let best_offer = filtered.first().cloned().unwrap_or(Value::Null);
     let available = !filtered.is_empty();
     let updated_at = link_doc
@@ -316,10 +415,12 @@ fn build_payload(
         "offerId": offer_id,
         "available": available,
         "country": country,
+        "currency": conversion.currency,
         "edition": link_doc.get("edition").cloned().unwrap_or(Value::Null),
         "matchMethod": link_doc.get("matchMethod").cloned().unwrap_or(Value::Null),
         "confidence": link_doc.get("confidence").cloned().unwrap_or(Value::Null),
         "availablePlatforms": available_platforms,
+        "lowestPrice": lowest_price,
         "lowestPriceEur": lowest_price_eur,
         "bestOffer": best_offer,
         "offers": filtered,
@@ -348,6 +449,7 @@ mod tests {
     struct MockMongo {
         offer: Option<Document>,
         eneba_link: Option<Document>,
+        fx_rates: Option<Document>,
         fail_collection: Option<&'static str>,
         find_one_calls: Mutex<Vec<String>>,
     }
@@ -370,6 +472,7 @@ mod tests {
             match collection {
                 "offers" => Ok(self.offer.clone()),
                 "eneba_offer_links" => Ok(self.eneba_link.clone()),
+                "eneba_fx_rates" => Ok(self.fx_rates.clone()),
                 _ => Ok(None),
             }
         }
@@ -743,6 +846,94 @@ mod tests {
                 .status(),
             StatusCode::INTERNAL_SERVER_ERROR
         );
+    }
+
+    fn sample_fx_doc() -> Document {
+        doc! {
+            "base": "EUR",
+            "rates": {
+                "EUR": { "rate": 1.0_f64, "decimals": 2 },
+                "USD": { "rate": 1.086136_f64, "decimals": 2 },
+                "JPY": { "rate": 174.70_f64, "decimals": 0 },
+            },
+        }
+    }
+
+    #[tokio::test]
+    async fn converts_prices_using_eneba_fx_rates_and_falls_back_to_usd_or_eur() {
+        let mut link_doc = sample_link_doc();
+        link_doc
+            .get_array_mut("matchedProducts")
+            .unwrap()
+            .push(bson::bson!({
+                "slug": "steam-alan-wake-2-global-extra",
+                "title": "Alan Wake 2 Steam Key GLOBAL",
+                "platform": "steam",
+                "platformLabel": "Steam",
+                "region": "global",
+                "activatableCountries": ["*"],
+                "priceAmount": 10.00_f64,
+                "priceCurrency": "EUR",
+                "imageLink": "https://img/global.jpg",
+                "link": "https://www.eneba.com/steam-alan-wake-2-global-extra",
+                "edition": "standard",
+            }));
+
+        let mongo = Arc::new(MockMongo {
+            offer: Some(doc! { "id": "offer-1" }),
+            eneba_link: Some(link_doc),
+            fx_rates: Some(sample_fx_doc()),
+            ..Default::default()
+        });
+        let app = make_app(mongo, Arc::new(MockCache::default()), None);
+
+        // US -> converts EUR to USD (2 decimals) while preserving lowestPriceEur & priceAmountEur
+        let us_resp = app
+            .clone()
+            .oneshot(req("/v1/offers/offer-1/eneba?country=US"))
+            .await
+            .unwrap();
+        assert_eq!(us_resp.status(), StatusCode::OK);
+        let us_body = read_json(us_resp).await;
+        assert_eq!(us_body["data"]["currency"], "USD");
+        assert_eq!(us_body["meta"]["currency"], "USD");
+        assert_eq!(us_body["data"]["lowestPriceEur"], 10.0);
+        assert_eq!(us_body["data"]["lowestPrice"], 10.86);
+        assert_eq!(us_body["data"]["bestOffer"]["priceCurrency"], "USD");
+        assert_eq!(us_body["data"]["bestOffer"]["priceAmountEur"], 24.99);
+        assert_eq!(us_body["data"]["bestOffer"]["priceAmount"], 27.14);
+
+        // JP -> converts EUR to JPY (0 decimals)
+        let jp_resp = app
+            .clone()
+            .oneshot(req("/v1/offers/offer-1/eneba?country=JP"))
+            .await
+            .unwrap();
+        assert_eq!(jp_resp.status(), StatusCode::OK);
+        let jp_body = read_json(jp_resp).await;
+        assert_eq!(jp_body["data"]["currency"], "JPY");
+        assert_eq!(jp_body["data"]["lowestPrice"], 1747.0);
+
+        // CN (CNY unsupported by Eneba) -> falls back to USD
+        let cn_resp = app
+            .clone()
+            .oneshot(req("/v1/offers/offer-1/eneba?country=CN"))
+            .await
+            .unwrap();
+        assert_eq!(cn_resp.status(), StatusCode::OK);
+        let cn_body = read_json(cn_resp).await;
+        assert_eq!(cn_body["data"]["currency"], "USD");
+        assert_eq!(cn_body["data"]["lowestPrice"], 10.86);
+
+        // ES (EUR region) -> stays EUR without conversion
+        let es_resp = app
+            .oneshot(req("/v1/offers/offer-1/eneba?country=ES"))
+            .await
+            .unwrap();
+        assert_eq!(es_resp.status(), StatusCode::OK);
+        let es_body = read_json(es_resp).await;
+        assert_eq!(es_body["data"]["currency"], "EUR");
+        assert_eq!(es_body["data"]["lowestPrice"], 10.0);
     }
 
     #[test]
