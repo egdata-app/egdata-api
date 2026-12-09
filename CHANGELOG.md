@@ -2,6 +2,17 @@
 
 Generated from validated change records. Recorded dates are not deployment dates.
 
+## 2026-12-09 — Default country to US on GET /v1/offers/&#123;id&#125;/eneba
+
+Record: [offer-eneba-default-country-v1](https://github.com/egdata-app/egdata-api/blob/main/changes/records/offer-eneba-default-country-v1.json); corrects offer-eneba-v1.
+
+- **v1 GET /v1/offers/&#123;id&#125;/eneba** (getOfferEneba; fixed; compatible)
+  - Before: GET /v1/offers/&#123;id&#125;/eneba left country as null and returned keys across all regions when the country query parameter was omitted, despite the OpenAPI parameter schema declaring default US.
+  - After: GET /v1/offers/&#123;id&#125;/eneba defaults the omitted country query parameter to US via canonical_country, filtering activatable keys for US and reporting country: "US" in data and meta.
+  - Client action: None
+
+Verification: cd rust && rustfmt --edition 2024 --check crates/egdata-routes-v1/src/offer_eneba.rs; cd rust && cargo clippy -p egdata-routes-v1 --tests -- -D warnings; cd rust && cargo test -p egdata-routes-v1 offer_eneba; pnpm openapi:check; pnpm docs:check; pnpm release:check --base origin/main.
+
 ## 2026-12-09 — Add GET /v1/offers/&#123;id&#125;/eneba for Eneba PC key affiliate links
 
 Record: [offer-eneba-v1](https://github.com/egdata-app/egdata-api/blob/main/changes/records/offer-eneba-v1.json).
