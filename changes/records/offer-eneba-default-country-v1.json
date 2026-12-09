@@ -1,0 +1,27 @@
+{
+  "id": "offer-eneba-default-country-v1",
+  "recordedDate": "2026-12-09",
+  "title": "Default country to US on GET /v1/offers/{id}/eneba",
+  "corrects": "offer-eneba-v1",
+  "endpoints": [
+    {
+      "apiVersion": "v1",
+      "operationId": "getOfferEneba",
+      "method": "GET",
+      "path": "/v1/offers/{id}/eneba",
+      "type": "fixed",
+      "compatibility": "compatible",
+      "before": "GET /v1/offers/{id}/eneba left country as null and returned keys across all regions when the country query parameter was omitted, despite the OpenAPI parameter schema declaring default US.",
+      "after": "GET /v1/offers/{id}/eneba defaults the omitted country query parameter to US via canonical_country, filtering activatable keys for US and reporting country: \"US\" in data and meta.",
+      "clientAction": "None"
+    }
+  ],
+  "verification": [
+    "cd rust && rustfmt --edition 2024 --check crates/egdata-routes-v1/src/offer_eneba.rs",
+    "cd rust && cargo clippy -p egdata-routes-v1 --tests -- -D warnings",
+    "cd rust && cargo test -p egdata-routes-v1 offer_eneba",
+    "pnpm openapi:check",
+    "pnpm docs:check",
+    "pnpm release:check --base origin/main"
+  ]
+}

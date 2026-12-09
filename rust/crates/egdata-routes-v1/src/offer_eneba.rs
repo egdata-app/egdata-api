@@ -131,10 +131,7 @@ fn platform_priority(platform: &str) -> usize {
         .unwrap_or(VALID_PLATFORMS.len())
 }
 
-fn is_activatable(product: &Value, country: Option<&str>) -> bool {
-    let Some(country_code) = country else {
-        return true;
-    };
+fn is_activatable(product: &Value, country_code: &str) -> bool {
     product
         .get("activatableCountries")
         .and_then(Value::as_array)
@@ -165,10 +162,7 @@ async fn load_offer_eneba(
     id: &str,
 ) -> Result<(Value, Value), ProblemError> {
     let query = parse_strict_query_uri(uri, &["country", "locale", "platform"])?;
-    let country = query
-        .get("country")
-        .map(|raw| canonical_country(Some(raw)))
-        .transpose()?;
+    let country = canonical_country(query.get("country").map(String::as_str))?;
     let platform = parse_platform(query.get("platform").map(String::as_str))?;
     let link_locale = eneba_link_locale(query.get("locale").map(String::as_str));
     let af_id = state
@@ -200,7 +194,7 @@ async fn load_offer_eneba(
 
         Ok(build_payload(
             id,
-            country.as_deref(),
+            &country,
             platform.as_deref(),
             link_locale,
             af_id.as_deref(),
@@ -220,7 +214,7 @@ async fn load_offer_eneba(
 
 fn build_payload(
     offer_id: &str,
-    country: Option<&str>,
+    country: &str,
     platform_filter: Option<&str>,
     link_locale: Option<&str>,
     af_id: Option<&str>,
@@ -609,7 +603,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn handles_unconfigured_affiliate_all_countries_and_empty_matches() {
+    async fn defaults_country_to_us_handles_unconfigured_affiliate_and_empty_matches() {
         let mongo = Arc::new(MockMongo {
             offer: Some(doc! { "id": "offer-1" }),
             eneba_link: Some(sample_link_doc()),
@@ -617,18 +611,21 @@ mod tests {
         });
         let app = make_app(mongo, Arc::new(MockCache::default()), None);
 
-        // Without country or affiliate ID -> returns all 3 offers with clean URLs
-        let all_resp = app
+        // Without country or affiliate ID -> defaults to US (excludes europe-only SKU), clean URLs
+        let us_default_resp = app
             .clone()
             .oneshot(req("/v1/offers/offer-1/eneba"))
             .await
             .unwrap();
-        assert_eq!(all_resp.status(), StatusCode::OK);
-        let all_body = read_json(all_resp).await;
-        assert_eq!(all_body["meta"]["count"], 3);
-        assert_eq!(all_body["meta"]["affiliateConfigured"], false);
+        assert_eq!(us_default_resp.status(), StatusCode::OK);
+        let us_default_body = read_json(us_default_resp).await;
+        assert_eq!(us_default_body["data"]["country"], "US");
+        assert_eq!(us_default_body["meta"]["country"], "US");
+        assert_eq!(us_default_body["meta"]["count"], 2);
+        assert_eq!(us_default_body["data"]["lowestPriceEur"], 18.5);
+        assert_eq!(us_default_body["meta"]["affiliateConfigured"], false);
         assert_eq!(
-            all_body["data"]["bestOffer"]["url"],
+            us_default_body["data"]["bestOffer"]["url"],
             "https://www.eneba.com/epic-games-alan-wake-2-global"
         );
 
@@ -640,11 +637,12 @@ mod tests {
         assert_eq!(none_resp.status(), StatusCode::OK);
         let none_body = read_json(none_resp).await;
         assert_eq!(none_body["data"]["available"], false);
+        assert_eq!(none_body["data"]["country"], "JP");
         assert!(none_body["data"]["bestOffer"].is_null());
         assert_eq!(none_body["data"]["offers"], json!([]));
         assert_eq!(none_body["meta"]["count"], 0);
 
-        // Existing offer without approved eneba_offer_links doc -> 200 available=false
+        // Existing offer without approved eneba_offer_links doc -> 200 available=false, country=US
         let unmatched_app = make_app(
             Arc::new(MockMongo {
                 offer: Some(doc! { "id": "offer-unmatched" }),
@@ -661,6 +659,8 @@ mod tests {
         assert_eq!(unmatched_resp.status(), StatusCode::OK);
         let unmatched_body = read_json(unmatched_resp).await;
         assert_eq!(unmatched_body["data"]["available"], false);
+        assert_eq!(unmatched_body["data"]["country"], "US");
+        assert_eq!(unmatched_body["meta"]["country"], "US");
         assert!(unmatched_body["data"]["edition"].is_null());
         assert_eq!(unmatched_body["meta"]["count"], 0);
     }
