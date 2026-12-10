@@ -418,10 +418,9 @@ async fn search(State(s): State<AppState>, uri: Uri, headers: HeaderMap) -> Resu
     let nonempty = |key: &str| q.get(key).filter(|v| !v.is_empty());
     let scry_req = if s.config.search_backend == SearchBackend::Opensearch {
         None
-    } else if let Some((p, lim)) = page.page.zip(page.limit)
-        && p >= 1
-        && lim >= 0
-    {
+    } else {
+        let p = page.page.unwrap_or(1).max(1);
+        let lim = page.limit.unwrap_or(10).max(0);
         let offset_opt = if lim == 0 {
             Some(0)
         } else {
@@ -452,8 +451,6 @@ async fn search(State(s): State<AppState>, uri: Uri, headers: HeaderMap) -> Resu
             );
             with_scry_offset(req, offset)
         })
-    } else {
-        None
     };
     if s.config.search_backend == SearchBackend::Scry {
         let Some(ref req) = scry_req else {

@@ -585,6 +585,21 @@ async fn legacy_search_routes_support_scry_and_shadow_modes() {
     assert_eq!(fg_zero["body"]["limit"], serde_json::json!(0));
     assert_eq!(fg_zero["body"]["total"], serde_json::json!(1));
 
+    // Unparseable pagination normalizes safely to defaults in Scry mode
+    let fg_nan = capture_response(
+        app.clone()
+            .oneshot(
+                Request::get("/free-games/search?limit=abc")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(fg_nan["status"], 200);
+    assert_eq!(fg_nan["body"]["elements"][0]["id"], "fg1");
+
     // Unrepresentable offset returns 500 in Scry mode rather than wrapping or panicking
     let fg_overflow = app
         .oneshot(
