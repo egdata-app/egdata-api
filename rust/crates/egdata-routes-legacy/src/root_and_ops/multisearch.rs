@@ -15,7 +15,7 @@ use bson::doc;
 use egdata_core::v1::serialization::js_iso_datetime;
 use egdata_http_core::shared::scry_adapter::{
     ShadowSummary, build_offer_search_request, extract_scry_total, extract_top_ids_from_hits,
-    require_scry_hits, spawn_shadow_compare,
+    require_scry_hits, spawn_shadow_compare, with_scry_offset,
 };
 use egdata_http_core::shared::search::{offer_filters, text_matches};
 use egdata_http_core::shared::system::localize_offers;
@@ -196,7 +196,7 @@ async fn offers(State(state): State<AppState>, uri: Uri, headers: HeaderMap) -> 
     }
     let limit = param_number(q.get("limit"), 10.).min(100.);
     let page = param_number(q.get("page"), 1.).max(1.);
-    let scry_req = (page == 1.).then(|| {
+    let scry_req = (page >= 1.).then(|| {
         let mut filter_map = values
             .as_object()
             .cloned()
@@ -210,17 +210,20 @@ async fn offers(State(state): State<AppState>, uri: Uri, headers: HeaderMap) -> 
             }
         }
         let sort_opt = q.get("sortBy").map(String::as_str).filter(|s| !s.is_empty());
-        let filters_req = build_offer_search_request(
-            &filter_map,
-            sort_opt,
-            order,
-            "none",
-            "full",
-            &region,
-            &locale,
-            limit as u32,
-            None,
-            (state.now)().timestamp_millis(),
+        let filters_req = with_scry_offset(
+            build_offer_search_request(
+                &filter_map,
+                sort_opt,
+                order,
+                "none",
+                "full",
+                &region,
+                &locale,
+                limit as u32,
+                None,
+                (state.now)().timestamp_millis(),
+            ),
+            ((page - 1.) * limit).max(0.) as usize,
         );
         json!({
             "query": (!text.is_empty()).then_some(text),

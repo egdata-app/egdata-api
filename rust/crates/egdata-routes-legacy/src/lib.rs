@@ -338,12 +338,17 @@ async fn legacy_search_routes_support_scry_and_shadow_modes() {
     #[derive(Default)]
     struct MockScry {
         calls: Mutex<Vec<String>>,
+        requests: Mutex<Vec<(String, Value)>>,
     }
 
     #[async_trait]
     impl ScryPort for MockScry {
-        async fn search_offers(&self, _: &Value) -> Result<Value, CoreError> {
+        async fn search_offers(&self, req: &Value) -> Result<Value, CoreError> {
             self.calls.lock().unwrap().push("offers".into());
+            self.requests
+                .lock()
+                .unwrap()
+                .push(("offers".into(), req.clone()));
             Ok(serde_json::json!({
                 "total": 1,
                 "hits": [{"id": "o1", "title": "Fortnite"}],
@@ -361,8 +366,12 @@ async fn legacy_search_routes_support_scry_and_shadow_modes() {
         async fn autocomplete(&self, _: &str, _: usize, _: &str, _: &str) -> Result<Value, CoreError> {
             Ok(serde_json::json!({ "hits": [] }))
         }
-        async fn multisearch_offers(&self, _: &Value) -> Result<Value, CoreError> {
+        async fn multisearch_offers(&self, req: &Value) -> Result<Value, CoreError> {
             self.calls.lock().unwrap().push("ms_offers".into());
+            self.requests
+                .lock()
+                .unwrap()
+                .push(("ms_offers".into(), req.clone()));
             Ok(serde_json::json!({
                 "total": 1,
                 "hits": [{"id": "o1", "title": "Fortnite"}],
@@ -385,8 +394,12 @@ async fn legacy_search_routes_support_scry_and_shadow_modes() {
                 "tookMs": 1
             }))
         }
-        async fn search_free_games(&self, _: &Value) -> Result<Value, CoreError> {
+        async fn search_free_games(&self, req: &Value) -> Result<Value, CoreError> {
             self.calls.lock().unwrap().push("free_games".into());
+            self.requests
+                .lock()
+                .unwrap()
+                .push(("free_games".into(), req.clone()));
             Ok(serde_json::json!({
                 "total": 1,
                 "hits": [{"id": "fg1", "title": "Free Game"}],
@@ -501,17 +514,102 @@ async fn legacy_search_routes_support_scry_and_shadow_modes() {
     assert_eq!(ms_sellers["body"]["hits"][0]["_id"], "s1");
 
     let fg_res = capture_response(
-        app.oneshot(
-            Request::get("/free-games/search?tags=Action&categories=games&limit=5&page=1")
-                .body(Body::empty())
-                .unwrap(),
-        )
-        .await
-        .unwrap(),
+        app.clone()
+            .oneshot(
+                Request::get("/free-games/search?tags=Action&categories=games&limit=5&page=1")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
     )
     .await;
     assert_eq!(fg_res["status"], 200);
     assert_eq!(fg_res["body"]["elements"][0]["id"], "fg1");
+
+    // Verify page=2 forwards Scry offset pagination across legacy routes
+    for path in [
+        "/search/v2/search?page=2&limit=5",
+        "/multisearch/offers?query=fort&page=2&limit=5",
+        "/free-games/search?page=2&limit=5",
+    ] {
+        let res = capture_response(
+            app.clone()
+                .oneshot(Request::get(path).body(Body::empty()).unwrap())
+                .await
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(res["status"], 200, "failed on {path}");
+    }
+    let recorded_reqs = scry.requests.lock().unwrap().clone();
+    let v2_p2 = recorded_reqs
+        .iter()
+        .rev()
+        .find(|(kind, _)| kind == "offers")
+        .map(|(_, req)| req)
+        .unwrap();
+    assert_eq!(v2_p2["offset"], serde_json::json!(5));
+    assert_eq!(v2_p2["limit"], serde_json::json!(5));
+    let ms_p2 = recorded_reqs
+        .iter()
+        .rev()
+        .find(|(kind, _)| kind == "ms_offers")
+        .map(|(_, req)| req)
+        .unwrap();
+    assert_eq!(ms_p2["filters"]["offset"], serde_json::json!(5));
+    assert_eq!(ms_p2["filters"]["limit"], serde_json::json!(5));
+    let fg_p2 = recorded_reqs
+        .iter()
+        .rev()
+        .find(|(kind, _)| kind == "free_games")
+        .map(|(_, req)| req)
+        .unwrap();
+    assert_eq!(fg_p2["offset"], serde_json::json!(5));
+    assert_eq!(fg_p2["limit"], serde_json::json!(5));
+
+    // Zero-limit free-games page preserves elements=[] while retaining total and limit=0
+    let fg_zero = capture_response(
+        app.clone()
+            .oneshot(
+                Request::get("/free-games/search?page=2&limit=0")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(fg_zero["status"], 200);
+    assert_eq!(fg_zero["body"]["elements"], serde_json::json!([]));
+    assert_eq!(fg_zero["body"]["limit"], serde_json::json!(0));
+    assert_eq!(fg_zero["body"]["total"], serde_json::json!(1));
+
+    // Unparseable pagination normalizes safely to defaults in Scry mode
+    let fg_nan = capture_response(
+        app.clone()
+            .oneshot(
+                Request::get("/free-games/search?limit=abc")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(fg_nan["status"], 200);
+    assert_eq!(fg_nan["body"]["elements"][0]["id"], "fg1");
+
+    // Unrepresentable offset returns 500 in Scry mode rather than wrapping or panicking
+    let fg_overflow = app
+        .oneshot(
+            Request::get("/free-games/search?page=1844674407370955163&limit=10")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(fg_overflow.status(), StatusCode::INTERNAL_SERVER_ERROR);
 
     // 2) Shadow mode across legacy routes fires background Scry comparisons
     let shadow_scry = Arc::new(MockScry::default());
@@ -531,6 +629,7 @@ async fn legacy_search_routes_support_scry_and_shadow_modes() {
         "/multisearch/items?query=item",
         "/multisearch/sellers?query=epic",
         "/free-games/search?limit=5&page=1",
+        "/free-games/search?page=1844674407370955163&limit=10",
         "/search/changelog?query=price&page=1",
     ] {
         let res = shadow_app
