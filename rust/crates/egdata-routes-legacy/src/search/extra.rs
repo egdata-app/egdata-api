@@ -87,6 +87,8 @@ fn parse_int_or(raw: Option<&str>, default: i64) -> i64 {
     if signed == 0 { default } else { signed }
 }
 
+use egdata_http_core::shared::changelog::normalize_changelog_value;
+
 fn mongo_changelog_hits(docs: Vec<Document>) -> Vec<Value> {
     docs.iter()
         .map(|doc| {
@@ -99,19 +101,6 @@ fn mongo_changelog_hits(docs: Vec<Document>) -> Vec<Value> {
             hit
         })
         .collect()
-}
-
-fn normalize_changelog_value(current: Option<&Value>, raw: Option<&Value>) -> Value {
-    if let Some(val) = current.filter(|v| !v.is_null()) {
-        return val.clone();
-    }
-    match raw {
-        None | Some(Value::Null) => Value::Null,
-        Some(Value::String(s)) => {
-            serde_json::from_str::<Value>(s).unwrap_or_else(|_| Value::String(s.clone()))
-        }
-        Some(other) => other.clone(),
-    }
 }
 
 async fn hydrate_changelog_values(s: &AppState, hits: &mut [Value]) {

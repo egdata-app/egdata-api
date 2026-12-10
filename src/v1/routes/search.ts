@@ -591,7 +591,9 @@ async function runSearch(input: SearchInput) {
           headers: { "Retry-After": "1" },
         });
       }
-      const hits = Array.isArray(scryResp.hits) ? scryResp.hits : [];
+      const hits = normalizeChangelogHits(
+        Array.isArray(scryResp.hits) ? scryResp.hits : [],
+      );
       const hasMore = Boolean(scryResp.hasMore);
       const nextSort = Array.isArray(scryResp.nextSearchAfter)
         ? (scryResp.nextSearchAfter as Array<string | number | null>)
@@ -1159,6 +1161,52 @@ const CHANGELOG_SORT: MongoSortField[] = [
   { field: "_id", direction: 1, nulls: "last" },
 ];
 
+function normalizeChangelogValue(current: unknown, raw: unknown): unknown {
+  if (current !== undefined && current !== null) {
+    return current;
+  }
+  if (raw === undefined || raw === null) {
+    return null;
+  }
+  if (typeof raw === "string") {
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return raw;
+    }
+  }
+  return raw;
+}
+
+function normalizeChangelogHits(hits: unknown[]): unknown[] {
+  for (const hit of hits) {
+    if (!hit || typeof hit !== "object") continue;
+    const metadata = (hit as Record<string, unknown>)["metadata"];
+    if (!metadata || typeof metadata !== "object") continue;
+    const changes = (metadata as Record<string, unknown>)["changes"];
+    if (!Array.isArray(changes)) continue;
+    for (const change of changes) {
+      if (!change || typeof change !== "object") continue;
+      const obj = change as Record<string, unknown>;
+      for (const [field, rawField] of [
+        ["oldValue", "oldValueRaw"],
+        ["newValue", "newValueRaw"],
+      ] as const) {
+        const cur = obj[field];
+        const raw = obj[rawField];
+        if (
+          (cur === undefined || cur === null) &&
+          raw !== undefined &&
+          raw !== null
+        ) {
+          obj[field] = normalizeChangelogValue(null, raw);
+        }
+      }
+    }
+  }
+  return hits;
+}
+
 app.get("/search/changelog", async (c) => {
   const query = parseStrictQuery(c, {
     query: z.string().max(500).optional(),
@@ -1207,7 +1255,9 @@ app.get("/search/changelog", async (c) => {
           headers: { "Retry-After": "1" },
         });
       }
-      const hits = Array.isArray(scryResp.hits) ? scryResp.hits : [];
+      const hits = normalizeChangelogHits(
+        Array.isArray(scryResp.hits) ? scryResp.hits : [],
+      );
       const hasMore = Boolean(scryResp.hasMore);
       const nextTuple = hasMore
         ? scryChangelogCursorToTuple(scryResp.nextSearchAfter)

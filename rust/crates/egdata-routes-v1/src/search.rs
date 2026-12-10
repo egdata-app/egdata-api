@@ -2348,7 +2348,7 @@ async fn search_changelog(
                 "Changelog search is temporarily unavailable. Please retry shortly.",
             )
         })?;
-        let hits = require_scry_hits(&scry_resp)
+        let mut hits = require_scry_hits(&scry_resp)
             .ok_or_else(|| {
                 scry_unavailable_error(
                     &uri,
@@ -2357,6 +2357,7 @@ async fn search_changelog(
                 )
             })?
             .clone();
+        egdata_http_core::shared::changelog::normalize_changelog_hits(&mut hits);
         let has_more = scry_resp
             .get("hasMore")
             .and_then(Value::as_bool)
@@ -4759,7 +4760,22 @@ mod tests {
                 .push(("changelog".into(), body.clone()));
             Ok(json!({
                 "total": 2,
-                "hits": [{"_id": "cl-1", "timestamp": "2026-12-01T00:00:00Z", "metadata": {"contextType": "offer", "contextId": "off-1", "changes": []}}],
+                "hits": [{
+                    "_id": "cl-1",
+                    "timestamp": "2026-12-01T00:00:00Z",
+                    "metadata": {
+                        "contextType": "offer",
+                        "contextId": "off-1",
+                        "changes": [{
+                            "changeType": "update",
+                            "field": "keyImages",
+                            "oldValue": null,
+                            "newValue": null,
+                            "oldValueRaw": "[{\"type\":\"OfferImageWide\"}]",
+                            "newValueRaw": "{\"type\":\"Thumbnail\"}"
+                        }]
+                    }
+                }],
                 "hasMore": true,
                 "nextSearchAfter": {"timestamp": 1764547200000_i64, "contextId": "off-1", "contextType": "offer", "id": "cl-1"},
                 "tookMs": 3
@@ -4819,6 +4835,21 @@ mod tests {
         assert_eq!(sellers_json["meta"]["count"], 1);
 
         // /v1/search/changelog -> 4-tuple cursor round-trips back to Scry searchAfter object
+        // and normalizes oldValueRaw/newValueRaw into oldValue/newValue on both empty & text queries
+        let empty_cl_resp = app
+            .clone()
+            .oneshot(request("GET", "/v1/search/changelog?limit=1"))
+            .await
+            .unwrap();
+        assert_eq!(empty_cl_resp.status(), 200);
+        let empty_cl_json = body(empty_cl_resp).await;
+        let empty_change = &empty_cl_json["data"][0]["metadata"]["changes"][0];
+        assert_eq!(
+            empty_change["oldValue"],
+            json!([{"type": "OfferImageWide"}])
+        );
+        assert_eq!(empty_change["newValue"], json!({"type": "Thumbnail"}));
+
         let resp = app
             .clone()
             .oneshot(request("GET", "/v1/search/changelog?query=price&limit=1"))
@@ -4826,6 +4857,9 @@ mod tests {
             .unwrap();
         assert_eq!(resp.status(), 200);
         let cl_json = body(resp).await;
+        let text_change = &cl_json["data"][0]["metadata"]["changes"][0];
+        assert_eq!(text_change["oldValue"], json!([{"type": "OfferImageWide"}]));
+        assert_eq!(text_change["newValue"], json!({"type": "Thumbnail"}));
         let next_cursor = cl_json["meta"]["pagination"]["nextCursor"]
             .as_str()
             .unwrap();
