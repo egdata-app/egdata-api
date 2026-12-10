@@ -1010,33 +1010,21 @@ async fn offers_impl(
                         )
                     })
                     .transpose()?;
-                let scry_compatible_filter =
-                    offer_types.as_ref().is_none_or(|types| types.len() <= 1);
-                let scry_req = scry_compatible_filter.then(|| {
-                    build_hardware_search_request(
-                        &caps,
-                        effective_tier,
-                        compat_mode,
-                        include_generic,
-                        offer_types
-                            .as_deref()
-                            .and_then(|types| types.first().map(String::as_str)),
-                        title.as_deref(),
-                        sort.as_str(),
-                        &region.region,
-                        &region.locale,
-                        page.limit,
-                        search_after.as_deref(),
-                    )
-                });
+                let scry_req = build_hardware_search_request(
+                    &caps,
+                    effective_tier,
+                    compat_mode,
+                    include_generic,
+                    offer_types.as_deref(),
+                    title.as_deref(),
+                    sort.as_str(),
+                    &region.region,
+                    &region.locale,
+                    page.limit,
+                    search_after.as_deref(),
+                );
                 if state.config.search_backend == SearchBackend::Scry {
-                    let Some(ref req) = scry_req else {
-                        return Err(service_unavailable(
-                            "SEARCH_UNAVAILABLE",
-                            "Multiple offerType filters are not supported when SEARCH_BACKEND=scry.",
-                        ));
-                    };
-                    let scry_resp = state.scry.search_hardware(req).await.map_err(|_| {
+                    let scry_resp = state.scry.search_hardware(&scry_req).await.map_err(|_| {
                         service_unavailable(
                             "SEARCH_UNAVAILABLE",
                             "The hardware compatibility search index is temporarily unavailable.",
@@ -1152,9 +1140,7 @@ async fn offers_impl(
                     None
                 };
                 if page_hits.is_empty() {
-                    if state.config.search_backend == SearchBackend::Shadow
-                        && let Some(req) = scry_req
-                    {
+                    if state.config.search_backend == SearchBackend::Shadow {
                         let scry = state.scry.clone();
                         let summary = ShadowSummary {
                             total: total.as_u64(),
@@ -1166,7 +1152,7 @@ async fn offers_impl(
                             state.config.scry_shadow_sample_rate,
                             state.config.scry_shadow_timeout_ms,
                             summary,
-                            async move { scry.search_hardware(&req).await },
+                            async move { scry.search_hardware(&scry_req).await },
                         );
                     }
                     return Ok(json!({
@@ -1203,9 +1189,7 @@ async fn offers_impl(
                     .iter()
                     .map(|offer| serialize_json_offer(offer, offer.get("price"), true))
                     .collect();
-                if state.config.search_backend == SearchBackend::Shadow
-                    && let Some(req) = scry_req
-                {
+                if state.config.search_backend == SearchBackend::Shadow {
                     let scry = state.scry.clone();
                     let summary = ShadowSummary {
                         total: total.as_u64(),
@@ -1217,7 +1201,7 @@ async fn offers_impl(
                         state.config.scry_shadow_sample_rate,
                         state.config.scry_shadow_timeout_ms,
                         summary,
-                        async move { scry.search_hardware(&req).await },
+                        async move { scry.search_hardware(&scry_req).await },
                     );
                 }
                 Ok(json!({
@@ -2846,5 +2830,78 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(err.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    }
+
+    #[tokio::test]
+    async fn hardware_offers_forwards_multiple_offer_types_to_scry() {
+        #[derive(Default)]
+        struct MockScry {
+            requests: Mutex<Vec<Value>>,
+        }
+
+        #[async_trait]
+        impl egdata_core::ports::ScryPort for MockScry {
+            async fn search_offers(&self, _: &Value) -> Result<Value, CoreError> {
+                Ok(json!({ "hits": [] }))
+            }
+            async fn search_facets(&self, _: &Value) -> Result<Value, CoreError> {
+                Ok(json!({ "facets": {} }))
+            }
+            async fn autocomplete(&self, _: &str, _: usize, _: &str, _: &str) -> Result<Value, CoreError> {
+                Ok(json!({ "hits": [] }))
+            }
+            async fn multisearch_offers(&self, _: &Value) -> Result<Value, CoreError> {
+                Ok(json!({ "hits": [] }))
+            }
+            async fn multisearch_items(&self, _: &Value) -> Result<Value, CoreError> {
+                Ok(json!({ "hits": [] }))
+            }
+            async fn multisearch_sellers(&self, _: &Value) -> Result<Value, CoreError> {
+                Ok(json!({ "hits": [] }))
+            }
+            async fn search_free_games(&self, _: &Value) -> Result<Value, CoreError> {
+                Ok(json!({ "hits": [] }))
+            }
+            async fn search_hardware(&self, req: &Value) -> Result<Value, CoreError> {
+                self.requests.lock().unwrap().push(req.clone());
+                Ok(json!({
+                    "total": 1,
+                    "hasMore": false,
+                    "hits": [{ "id": "offer-1", "title": "Game", "offerType": "BASE_GAME" }],
+                    "tookMs": 2
+                }))
+            }
+            async fn search_semantic(&self, _: &Value) -> Result<Value, CoreError> {
+                Ok(json!({ "hits": [] }))
+            }
+            async fn search_changelog(&self, _: &Value) -> Result<Value, CoreError> {
+                Ok(json!({ "hits": [] }))
+            }
+        }
+
+        let scry = Arc::new(MockScry::default());
+        let mut state = test_app_state(ApiConfig {
+            search_backend: SearchBackend::Scry,
+            ..Default::default()
+        });
+        state.mongo = Arc::new(relation_mock());
+        state.cache = Arc::new(MockCache::default());
+        state.scry = scry.clone();
+        let app = crate::router(&state).with_state(state);
+
+        let resp = app
+            .oneshot(req(
+                "/v1/hardware/hw_gpu_geforce-gtx-680/offers?offerType=BASE_GAME,DLC",
+            ))
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+        let body = read_json(resp).await;
+        assert_eq!(body["data"][0]["id"], "offer-1");
+
+        let recorded = scry.requests.lock().unwrap();
+        assert_eq!(recorded.len(), 1);
+        assert_eq!(recorded[0]["offerTypes"], json!(["BASE_GAME", "DLC"]));
+        assert!(recorded[0].get("offerType").is_none());
     }
 }

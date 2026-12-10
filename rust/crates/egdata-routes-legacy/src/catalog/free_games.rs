@@ -16,7 +16,7 @@ use egdata_http_core::shared::free_games::{
 };
 use egdata_http_core::shared::scry_adapter::{
     ShadowSummary, build_free_games_search_request, extract_scry_total, extract_top_ids_from_hits,
-    require_scry_hits, spawn_shadow_compare,
+    require_scry_hits, spawn_shadow_compare, with_scry_offset,
 };
 use futures::future::try_join_all;
 use std::{collections::HashSet, time::Instant};
@@ -416,14 +416,14 @@ async fn search(State(s): State<AppState>, uri: Uri, headers: HeaderMap) -> Resu
     }
     let start = Instant::now();
     let nonempty = |key: &str| q.get(key).filter(|v| !v.is_empty());
-    let scry_req = page.page.filter(|&p| p == 1).zip(page.limit).map(|(_, lim)| {
+    let scry_req = page.page.zip(page.limit).map(|(p, lim)| {
         let tags_vec: Vec<String> = nonempty("tags")
             .map(|v| v.split(',').filter(|s| !s.is_empty()).map(str::to_owned).collect())
             .unwrap_or_default();
         let cats_vec: Vec<String> = nonempty("categories")
             .map(|v| v.split(',').filter(|s| !s.is_empty()).map(str::to_owned).collect())
             .unwrap_or_default();
-        build_free_games_search_request(
+        let req = build_free_games_search_request(
             nonempty("title").map(String::as_str),
             nonempty("offerType").map(String::as_str),
             &tags_vec,
@@ -435,7 +435,12 @@ async fn search(State(s): State<AppState>, uri: Uri, headers: HeaderMap) -> Resu
             lim.max(1) as u32,
             None,
             (s.now)().timestamp_millis(),
-        )
+        );
+        if p > 1 {
+            with_scry_offset(req, ((p - 1).max(0) * lim.max(1)) as usize)
+        } else {
+            req
+        }
     });
     if s.config.search_backend == SearchBackend::Scry
         && let Some(ref req) = scry_req

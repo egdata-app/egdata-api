@@ -1,133 +1,129 @@
 {
-  "baseCommit": "c96da946adb25526bcba6485e0b992cbf97e0659",
-  "diffHash": "db9a8388651acf0a025ba556f511d4b175afce2ba9d5ccd84b09df24055f78bf",
+  "baseCommit": "427eabdfdc10c77410330a20d1a7b9086368bea9",
+  "diffHash": "80f3b42041a5e166a923b36f0b0f60699cda6d7aecf1d0f5a20374b3a98b75f0",
   "operations": [
-    {
-      "endpoint": "legacy:countSavedSearchResults",
-      "impact": "none",
-      "reason": "Wiring Scry and shadow mode into legacy search handlers (SEARCH_BACKEND defaulting to opensearch) in shared route modules does not alter this operation's handler logic, response payload, status codes, headers, or caching.",
-      "records": []
-    },
     {
       "endpoint": "legacy:createAbuseChallenge",
       "impact": "none",
-      "reason": "Adding a Scry/shadow test in egdata-routes-legacy/src/lib.rs does not alter this operation's handler logic, validation, response payload, status codes, headers, or caching.",
+      "reason": "Only test code in egdata-routes-legacy/src/lib.rs was modified to verify Scry page=2 offset forwarding; runtime endpoint behavior is unchanged and SEARCH_BACKEND defaults to opensearch.",
       "records": []
     },
     {
       "endpoint": "legacy:getFreeGames",
       "impact": "none",
-      "reason": "Wiring Scry and shadow mode into /free-games/search (SEARCH_BACKEND defaulting to opensearch) does not alter this operation's handler logic, response payload, status codes, headers, or caching.",
+      "reason": "Untouched handler in free_games.rs; only the Scry request builder in search was updated and SEARCH_BACKEND defaults to opensearch, preserving public API behavior.",
       "records": []
     },
     {
       "endpoint": "legacy:getFreeGamesStats",
       "impact": "none",
-      "reason": "Wiring Scry and shadow mode into /free-games/search (SEARCH_BACKEND defaulting to opensearch) does not alter this operation's handler logic, response payload, status codes, headers, or caching.",
+      "reason": "Untouched handler in free_games.rs; only the Scry request builder in search was updated and SEARCH_BACKEND defaults to opensearch, preserving public API behavior.",
       "records": []
     },
     {
       "endpoint": "legacy:legacyGet_multisearch_229582ca",
       "impact": "none",
-      "reason": "Wiring Scry and shadow mode into /multisearch/* sibling handlers does not alter this root health endpoint's handler logic, response payload, or status codes.",
+      "reason": "Untouched route in multisearch.rs; SEARCH_BACKEND defaults to opensearch, preserving public API behavior.",
       "records": []
     },
     {
       "endpoint": "legacy:legacyGet_multisearch_items_6adf1480",
       "impact": "none",
-      "reason": "SEARCH_BACKEND defaults to opensearch, and the internal Scry/shadow path in egdata-routes-legacy preserves identical request validation, response shape, status codes, headers, and caching.",
+      "reason": "Untouched handler in multisearch.rs; SEARCH_BACKEND defaults to opensearch, preserving public API behavior.",
       "records": []
     },
     {
       "endpoint": "legacy:legacyGet_multisearch_offers_f0c29182",
       "impact": "none",
-      "reason": "SEARCH_BACKEND defaults to opensearch, and the internal Scry/shadow path in egdata-routes-legacy preserves identical request validation, response shape, status codes, headers, and caching.",
+      "reason": "Only Scry/Shadow request construction in multisearch::offers was updated to forward offset pagination for page >= 1; SEARCH_BACKEND defaults to opensearch and OpenSearch/Shadow cache keys and responses are unchanged.",
       "records": []
     },
     {
       "endpoint": "legacy:legacyGet_multisearch_sellers_c239406a",
       "impact": "none",
-      "reason": "SEARCH_BACKEND defaults to opensearch, and the internal Scry/shadow path in egdata-routes-legacy preserves identical request validation, response shape, status codes, headers, and caching.",
+      "reason": "Untouched handler in multisearch.rs; SEARCH_BACKEND defaults to opensearch, preserving public API behavior.",
       "records": []
     },
     {
       "endpoint": "legacy:listFreeGamesHistory",
       "impact": "none",
-      "reason": "Wiring Scry and shadow mode into /free-games/search (SEARCH_BACKEND defaulting to opensearch) does not alter this operation's handler logic, response payload, status codes, headers, or caching.",
+      "reason": "Untouched handler in free_games.rs; SEARCH_BACKEND defaults to opensearch, preserving public API behavior.",
       "records": []
     },
     {
       "endpoint": "legacy:listFreeGamesSellers",
       "impact": "none",
-      "reason": "Wiring Scry and shadow mode into /free-games/search (SEARCH_BACKEND defaulting to opensearch) does not alter this operation's handler logic, response payload, status codes, headers, or caching.",
+      "reason": "Untouched handler in free_games.rs; SEARCH_BACKEND defaults to opensearch, preserving public API behavior.",
       "records": []
     },
     {
       "endpoint": "legacy:listMobileFreeGames",
       "impact": "none",
-      "reason": "Wiring Scry and shadow mode into /free-games/search (SEARCH_BACKEND defaulting to opensearch) does not alter this operation's handler logic, response payload, status codes, headers, or caching.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:searchChangelog",
-      "impact": "none",
-      "reason": "SEARCH_BACKEND defaults to opensearch, and the internal shadow comparison path in GET /search/changelog executes asynchronously without modifying the OpenSearch response or headers.",
+      "reason": "Untouched handler in free_games.rs; SEARCH_BACKEND defaults to opensearch, preserving public API behavior.",
       "records": []
     },
     {
       "endpoint": "legacy:searchFreeGames",
       "impact": "none",
-      "reason": "SEARCH_BACKEND defaults to opensearch, and the internal Scry/shadow path in GET /free-games/search preserves identical request validation, response shape, cache TTLs, and headers.",
+      "reason": "Only Scry/Shadow request construction in free_games::search was updated to forward offset pagination for page > 1; SEARCH_BACKEND defaults to opensearch and OpenSearch/Shadow cache keys (free-games-search:...) and responses are unchanged.",
       "records": []
     },
     {
       "endpoint": "legacy:searchOffersV2",
       "impact": "none",
-      "reason": "SEARCH_BACKEND defaults to opensearch, and POST /search/v2/search redirects to GET /search/v2/search with identical query validation, headers, and status codes.",
+      "reason": "Only Scry/Shadow request construction in search::v2 was updated to forward offset pagination for page >= 1; SEARCH_BACKEND defaults to opensearch and OpenSearch/Shadow cache keys (search:v2:...) and responses are unchanged.",
       "records": []
     },
     {
       "endpoint": "legacy:searchOffersV2Get",
       "impact": "none",
-      "reason": "SEARCH_BACKEND defaults to opensearch, and the internal Scry/shadow path in GET /search/v2/search preserves identical request validation, response shape, aggregations, status codes, and headers.",
+      "reason": "Only Scry/Shadow request construction in search::v2 was updated to forward offset pagination for page >= 1; SEARCH_BACKEND defaults to opensearch and OpenSearch/Shadow cache keys (search:v2:...) and responses are unchanged.",
       "records": []
     },
     {
-      "endpoint": "legacy:searchOffersWithNaturalLanguage",
+      "endpoint": "v1:getHardware",
       "impact": "none",
-      "reason": "Wiring shadow comparison into GET /search/changelog inside search/extra.rs does not alter this operation's handler logic, response payload, status codes, or caching.",
+      "reason": "Untouched handler in hardware.rs; SEARCH_BACKEND defaults to opensearch, preserving public API behavior.",
       "records": []
     },
     {
-      "endpoint": "v1:getV1OpenApi",
+      "endpoint": "v1:listHardware",
       "impact": "none",
-      "reason": "Moving shared internal scry_adapter helpers from egdata-routes-v1 to egdata-http-core preserves identical OpenAPI output and runtime behavior.",
+      "reason": "Untouched handler in hardware.rs; SEARCH_BACKEND defaults to opensearch, preserving public API behavior.",
+      "records": []
+    },
+    {
+      "endpoint": "v1:listHardwareItems",
+      "impact": "none",
+      "reason": "Untouched handler in hardware.rs; SEARCH_BACKEND defaults to opensearch, preserving public API behavior.",
+      "records": []
+    },
+    {
+      "endpoint": "v1:listHardwareOffers",
+      "impact": "none",
+      "reason": "Removed the multi-offerType restriction for Scry/Shadow backend requests in hardware::offers_impl; SEARCH_BACKEND defaults to opensearch, so default public API behavior and OpenSearch responses are unchanged.",
       "records": []
     }
   ],
   "unknownFiles": [
     {
-      "file": "rust/crates/egdata-http-core/src/shared/mod.rs",
-      "reason": "Exposes the relocated internal shared scry_adapter helper module from egdata-http-core without altering any public API contract.",
-      "endpoints": []
-    },
-    {
       "file": "rust/crates/egdata-http-core/src/shared/scry_adapter.rs",
-      "reason": "Moves existing internal Scry request/response translation and shadow comparison helpers from egdata-routes-v1 to egdata-http-core without changing public API behavior.",
-      "endpoints": []
+      "reason": "Shared Scry adapter module adding with_scry_offset and multi-offerTypes support in build_hardware_search_request; SEARCH_BACKEND defaults to opensearch, preserving default public API behavior.",
+      "endpoints": [
+        "legacy:legacyGet_multisearch_offers_f0c29182",
+        "legacy:searchFreeGames",
+        "legacy:searchOffersV2",
+        "legacy:searchOffersV2Get",
+        "v1:listHardwareOffers"
+      ]
     },
     {
       "file": "rust/crates/egdata-routes-legacy/src/search/v2.rs",
-      "reason": "Wires legacy GET /search/v2/search into Scry and non-blocking shadow comparison modes (defaulting to opensearch) while preserving the public response shape and OpenSearch cache keys.",
+      "reason": "Legacy /search/v2/search handler module updated to pass Scry offset pagination when page >= 1; SEARCH_BACKEND defaults to opensearch, preserving public API behavior.",
       "endpoints": [
         "legacy:searchOffersV2",
         "legacy:searchOffersV2Get"
       ]
-    },
-    {
-      "file": "rust/crates/egdata-routes-v1/src/scry_adapter.rs",
-      "reason": "Removed after relocating the internal scry_adapter module into egdata-http-core and re-exporting it from egdata-routes-v1/src/lib.rs.",
-      "endpoints": []
     }
   ]
 }

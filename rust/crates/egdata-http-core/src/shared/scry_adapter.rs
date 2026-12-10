@@ -543,7 +543,7 @@ pub fn build_hardware_search_request(
     tier: RequirementTier,
     mode: CompatibilityMode,
     include_generic: bool,
-    offer_type: Option<&str>,
+    offer_types: Option<&[String]>,
     title: Option<&str>,
     sort_by: &str,
     region: &str,
@@ -556,8 +556,18 @@ pub fn build_hardware_search_request(
     req.insert("tier".to_owned(), json!(tier.as_str()));
     req.insert("mode".to_owned(), json!(mode.as_str()));
     req.insert("includeGeneric".to_owned(), json!(include_generic));
-    if let Some(ot) = offer_type.filter(|s| !s.is_empty()) {
-        req.insert("offerType".to_owned(), json!(ot));
+    if let Some(types) = offer_types {
+        let non_empty: Vec<&str> = types
+            .iter()
+            .map(String::as_str)
+            .filter(|s| !s.is_empty())
+            .collect();
+        if !non_empty.is_empty() {
+            req.insert("offerTypes".to_owned(), json!(non_empty));
+            if non_empty.len() == 1 {
+                req.insert("offerType".to_owned(), json!(non_empty[0]));
+            }
+        }
     }
     if let Some(t) = title.filter(|s| !s.is_empty()) {
         req.insert("title".to_owned(), json!(t));
@@ -571,6 +581,13 @@ pub fn build_hardware_search_request(
         req.insert("searchAfter".to_owned(), json!(after));
     }
     Value::Object(req)
+}
+
+pub fn with_scry_offset(mut req: Value, offset: usize) -> Value {
+    if offset > 0 {
+        req["offset"] = json!(offset);
+    }
+    req
 }
 
 pub fn map_free_games_sort(sort_by: &str) -> &str {
@@ -764,5 +781,86 @@ mod tests {
         let m_diff = compute_facet_shadow_metrics(&os_facets, &scry_diff, 12);
         assert!(!m_diff.facets_match);
         assert_eq!(m_diff.mismatched_sections, vec!["offerType"]);
+    }
+
+    #[test]
+    fn with_scry_offset_sets_offset_only_when_nonzero() {
+        let base = json!({ "limit": 10 });
+        let unchanged = with_scry_offset(base.clone(), 0);
+        assert_eq!(unchanged, base);
+        assert!(unchanged.get("offset").is_none());
+
+        let paged = with_scry_offset(base, 20);
+        assert_eq!(paged["limit"], json!(10));
+        assert_eq!(paged["offset"], json!(20));
+    }
+
+    #[test]
+    fn build_hardware_search_request_supports_multiple_offer_types() {
+        let caps = HardwareCapabilities {
+            hardware_id: "hw_gpu_test".to_owned(),
+            kind: "gpu".to_owned(),
+            name: "Test GPU".to_owned(),
+            platform: egdata_core::hardware::HardwarePlatform::Windows,
+            gpu_score: None,
+            cpu_score: None,
+            vram_bytes: None,
+            is_unified_memory: false,
+            max_directx_version: None,
+            max_directx_feature_level: None,
+            max_vulkan_version: None,
+            max_metal_version: None,
+            max_opengl_version: None,
+        };
+        let multi = vec!["BASE_GAME".to_owned(), "DLC".to_owned()];
+        let multi_req = build_hardware_search_request(
+            &caps,
+            RequirementTier::Minimum,
+            CompatibilityMode::Playable,
+            true,
+            Some(&multi),
+            Some("Fortnite"),
+            "releaseDate",
+            "US",
+            "en-US",
+            25,
+            None,
+        );
+        assert_eq!(multi_req["offerTypes"], json!(["BASE_GAME", "DLC"]));
+        assert!(multi_req.get("offerType").is_none());
+
+        let single = vec!["BASE_GAME".to_owned()];
+        let single_req = build_hardware_search_request(
+            &caps,
+            RequirementTier::Minimum,
+            CompatibilityMode::Playable,
+            true,
+            Some(&single),
+            None,
+            "releaseDate",
+            "US",
+            "en-US",
+            25,
+            None,
+        );
+        assert_eq!(single_req["offerTypes"], json!(["BASE_GAME"]));
+        assert_eq!(single_req["offerType"], json!("BASE_GAME"));
+
+        let empty: Vec<String> = Vec::new();
+        let empty_req = build_hardware_search_request(
+            &caps,
+            RequirementTier::Minimum,
+            CompatibilityMode::Playable,
+            true,
+            Some(&empty),
+            None,
+            "releaseDate",
+            "US",
+            "en-US",
+            25,
+            None,
+        );
+        assert!(empty_req.get("offerTypes").is_none());
+        assert!(empty_req.get("offerType").is_none());
     }
 }

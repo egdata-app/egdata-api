@@ -20,7 +20,7 @@ use egdata_core::{
 };
 use egdata_http_core::shared::scry_adapter::{
     ShadowSummary, build_offer_search_request, extract_top_ids_from_hits, require_scry_hits,
-    scry_facets_to_opensearch, spawn_shadow_compare,
+    scry_facets_to_opensearch, spawn_shadow_compare, with_scry_offset,
 };
 use egdata_http_core::shared::search::{offer_filters, text_matches};
 use egdata_http_core::shared::system::localize_offers;
@@ -184,7 +184,7 @@ async fn handle(
         meta.insert("cached".into(), json!(true));
         return Ok(search_response(&result));
     }
-    let scry_req = (page == 1).then(|| {
+    let scry_req = (page >= 1).then(|| {
         let mut normalized = serde_json::to_value(&q)
             .ok()
             .and_then(|v| v.as_object().cloned())
@@ -196,17 +196,20 @@ async fn handle(
         {
             normalized.remove("sortBy");
         }
-        build_offer_search_request(
-            &normalized,
-            q.sort_by.map(|f| f.as_str()),
-            q.sort_dir.map(|d| d.as_str()).unwrap_or("desc"),
-            facets,
-            fields,
-            &region,
-            &locale,
-            limit as u32,
-            None,
-            (s.now)().timestamp_millis(),
+        with_scry_offset(
+            build_offer_search_request(
+                &normalized,
+                q.sort_by.map(|f| f.as_str()),
+                q.sort_dir.map(|d| d.as_str()).unwrap_or("desc"),
+                facets,
+                fields,
+                &region,
+                &locale,
+                limit as u32,
+                None,
+                (s.now)().timestamp_millis(),
+            ),
+            (page.saturating_sub(1) * limit) as usize,
         )
     });
     if s.config.search_backend == SearchBackend::Scry
