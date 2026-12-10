@@ -209,7 +209,7 @@ async fn handle(
                 None,
                 (s.now)().timestamp_millis(),
             ),
-            (page.saturating_sub(1) * limit) as usize,
+            page.saturating_sub(1).saturating_mul(limit) as usize,
         )
     });
     if s.config.search_backend == SearchBackend::Scry

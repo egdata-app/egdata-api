@@ -416,43 +416,60 @@ async fn search(State(s): State<AppState>, uri: Uri, headers: HeaderMap) -> Resu
     }
     let start = Instant::now();
     let nonempty = |key: &str| q.get(key).filter(|v| !v.is_empty());
-    let scry_req = page.page.zip(page.limit).map(|(p, lim)| {
-        let tags_vec: Vec<String> = nonempty("tags")
-            .map(|v| v.split(',').filter(|s| !s.is_empty()).map(str::to_owned).collect())
-            .unwrap_or_default();
-        let cats_vec: Vec<String> = nonempty("categories")
-            .map(|v| v.split(',').filter(|s| !s.is_empty()).map(str::to_owned).collect())
-            .unwrap_or_default();
-        let req = build_free_games_search_request(
-            nonempty("title").map(String::as_str),
-            nonempty("offerType").map(String::as_str),
-            &tags_vec,
-            &cats_vec,
-            nonempty("sortBy").map_or("lastModifiedDate", String::as_str),
-            nonempty("sortDir").map_or("desc", String::as_str),
-            &region,
-            &locale,
-            lim.max(1) as u32,
-            None,
-            (s.now)().timestamp_millis(),
-        );
-        if p > 1 {
-            with_scry_offset(req, ((p - 1).max(0) * lim.max(1)) as usize)
-        } else {
-            req
-        }
-    });
-    if s.config.search_backend == SearchBackend::Scry
-        && let Some(ref req) = scry_req
+    let scry_req = if s.config.search_backend == SearchBackend::Opensearch {
+        None
+    } else if let Some((p, lim)) = page.page.zip(page.limit)
+        && p >= 1
+        && lim >= 0
     {
+        let offset_opt = if lim == 0 {
+            Some(0)
+        } else {
+            (p - 1)
+                .checked_mul(lim)
+                .and_then(|v| usize::try_from(v).ok())
+        };
+        offset_opt.map(|offset| {
+            let scry_limit = if lim == 0 { 1 } else { lim.min(i64::from(u32::MAX)) as u32 };
+            let tags_vec: Vec<String> = nonempty("tags")
+                .map(|v| v.split(',').filter(|s| !s.is_empty()).map(str::to_owned).collect())
+                .unwrap_or_default();
+            let cats_vec: Vec<String> = nonempty("categories")
+                .map(|v| v.split(',').filter(|s| !s.is_empty()).map(str::to_owned).collect())
+                .unwrap_or_default();
+            let req = build_free_games_search_request(
+                nonempty("title").map(String::as_str),
+                nonempty("offerType").map(String::as_str),
+                &tags_vec,
+                &cats_vec,
+                nonempty("sortBy").map_or("lastModifiedDate", String::as_str),
+                nonempty("sortDir").map_or("desc", String::as_str),
+                &region,
+                &locale,
+                scry_limit,
+                None,
+                (s.now)().timestamp_millis(),
+            );
+            with_scry_offset(req, offset)
+        })
+    } else {
+        None
+    };
+    if s.config.search_backend == SearchBackend::Scry {
+        let Some(ref req) = scry_req else {
+            return Err(Error::Internal);
+        };
         let scry_resp = s
             .scry
             .search_free_games(req)
             .await
             .map_err(|_| Error::Internal)?;
-        let offers = require_scry_hits(&scry_resp)
-            .ok_or(Error::Internal)?
-            .clone();
+        let raw_offers = require_scry_hits(&scry_resp).ok_or(Error::Internal)?;
+        let offers = if page.limit == Some(0) {
+            Vec::new()
+        } else {
+            raw_offers.clone()
+        };
         let count = extract_scry_total(&scry_resp)
             .map(Value::from)
             .unwrap_or_else(|| json!(0));
