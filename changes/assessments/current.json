@@ -1,130 +1,118 @@
 {
-  "baseCommit": "427eabdfdc10c77410330a20d1a7b9086368bea9",
-  "diffHash": "b0490592d14b56c32a6a109f9c699c23ac914b32095a92089b5ac251c07f9f6d",
+  "baseCommit": "f23103bae6c1042ca8a7795d36a18906463fdbef",
+  "diffHash": "e25a3262f5767b04d800c4f51f6aac019559a2e14435410301ae1ee36c15fd68",
   "operations": [
     {
-      "endpoint": "legacy:createAbuseChallenge",
+      "endpoint": "legacy:countSavedSearchResults",
       "impact": "none",
-      "reason": "Only test code in egdata-routes-legacy/src/lib.rs was modified to verify Scry page=2 offset forwarding; runtime endpoint behavior is unchanged and SEARCH_BACKEND defaults to opensearch.",
+      "reason": "Untouched handler in legacy search/extra.rs; only changelog raw value normalization helper was moved to egdata-http-core.",
       "records": []
     },
     {
-      "endpoint": "legacy:getFreeGames",
+      "endpoint": "legacy:searchChangelog",
       "impact": "none",
-      "reason": "Untouched handler in free_games.rs; only the Scry request builder in search was updated and SEARCH_BACKEND defaults to opensearch, preserving public API behavior.",
+      "reason": "Extracted the existing local normalize_changelog_value helper from search/extra.rs into egdata-http-core::shared::changelog with identical behavior and unit/oracle coverage.",
       "records": []
     },
     {
-      "endpoint": "legacy:getFreeGamesStats",
+      "endpoint": "legacy:searchOffersWithNaturalLanguage",
       "impact": "none",
-      "reason": "Untouched handler in free_games.rs; only the Scry request builder in search was updated and SEARCH_BACKEND defaults to opensearch, preserving public API behavior.",
+      "reason": "Untouched handler in legacy search/extra.rs; public API behavior is unchanged.",
       "records": []
     },
     {
-      "endpoint": "legacy:legacyGet_multisearch_229582ca",
+      "endpoint": "v1:getSearchQuery",
       "impact": "none",
-      "reason": "Untouched route in multisearch.rs; SEARCH_BACKEND defaults to opensearch, preserving public API behavior.",
+      "reason": "Untouched handler in v1 search.rs/search.ts; only the Scry branch of search_changelog was updated.",
       "records": []
     },
     {
-      "endpoint": "legacy:legacyGet_multisearch_items_6adf1480",
+      "endpoint": "v1:getSearchQueryCount",
       "impact": "none",
-      "reason": "Untouched handler in multisearch.rs; SEARCH_BACKEND defaults to opensearch, preserving public API behavior.",
+      "reason": "Untouched handler in v1 search.rs/search.ts; public API behavior is unchanged.",
       "records": []
     },
     {
-      "endpoint": "legacy:legacyGet_multisearch_offers_f0c29182",
+      "endpoint": "v1:listSearchDevelopers",
       "impact": "none",
-      "reason": "Only Scry/Shadow request construction in multisearch::offers was updated to forward offset pagination for page >= 1; SEARCH_BACKEND defaults to opensearch and OpenSearch/Shadow cache keys and responses are unchanged.",
+      "reason": "Untouched handler in v1 search.rs/search.ts; public API behavior is unchanged.",
       "records": []
     },
     {
-      "endpoint": "legacy:legacyGet_multisearch_sellers_c239406a",
+      "endpoint": "v1:listSearchOfferTypes",
       "impact": "none",
-      "reason": "Untouched handler in multisearch.rs; SEARCH_BACKEND defaults to opensearch, preserving public API behavior.",
+      "reason": "Untouched handler in v1 search.rs/search.ts; public API behavior is unchanged.",
       "records": []
     },
     {
-      "endpoint": "legacy:listFreeGamesHistory",
+      "endpoint": "v1:listSearchPublishers",
       "impact": "none",
-      "reason": "Untouched handler in free_games.rs; SEARCH_BACKEND defaults to opensearch, preserving public API behavior.",
+      "reason": "Untouched handler in v1 search.rs/search.ts; public API behavior is unchanged.",
       "records": []
     },
     {
-      "endpoint": "legacy:listFreeGamesSellers",
+      "endpoint": "v1:listSearchTags",
       "impact": "none",
-      "reason": "Untouched handler in free_games.rs; SEARCH_BACKEND defaults to opensearch, preserving public API behavior.",
+      "reason": "Untouched handler in v1 search.rs/search.ts; public API behavior is unchanged.",
       "records": []
     },
     {
-      "endpoint": "legacy:listMobileFreeGames",
+      "endpoint": "v1:multisearchItems",
       "impact": "none",
-      "reason": "Untouched handler in free_games.rs; SEARCH_BACKEND defaults to opensearch, preserving public API behavior.",
+      "reason": "Untouched handler in v1 search.rs/search.ts; public API behavior is unchanged.",
       "records": []
     },
     {
-      "endpoint": "legacy:searchFreeGames",
+      "endpoint": "v1:multisearchOffers",
       "impact": "none",
-      "reason": "Only Scry/Shadow request construction in free_games::search was updated to forward offset pagination for page > 1; SEARCH_BACKEND defaults to opensearch and OpenSearch/Shadow cache keys (free-games-search:...) and responses are unchanged.",
+      "reason": "Untouched handler in v1 search.rs/search.ts; public API behavior is unchanged.",
       "records": []
     },
     {
-      "endpoint": "legacy:searchOffersV2",
+      "endpoint": "v1:multisearchSellers",
       "impact": "none",
-      "reason": "Only Scry/Shadow request construction in search::v2 was updated to forward offset pagination for page >= 1; SEARCH_BACKEND defaults to opensearch and OpenSearch/Shadow cache keys (search:v2:...) and responses are unchanged.",
+      "reason": "Untouched handler in v1 search.rs/search.ts; public API behavior is unchanged.",
       "records": []
     },
     {
-      "endpoint": "legacy:searchOffersV2Get",
+      "endpoint": "v1:naturalLanguageSearch",
       "impact": "none",
-      "reason": "Only Scry/Shadow request construction in search::v2 was updated to forward offset pagination for page >= 1; SEARCH_BACKEND defaults to opensearch and OpenSearch/Shadow cache keys (search:v2:...) and responses are unchanged.",
+      "reason": "Untouched handler in v1 search.rs/search.ts; public API behavior is unchanged.",
       "records": []
     },
     {
-      "endpoint": "v1:getHardware",
+      "endpoint": "v1:searchChangelog",
       "impact": "none",
-      "reason": "Untouched handler in hardware.rs; SEARCH_BACKEND defaults to opensearch, preserving public API behavior.",
+      "reason": "Only the opt-in SEARCH_BACKEND=scry path normalizes oldValue/newValue from oldValueRaw/newValueRaw to match native Mongo JSON parity for unfiltered queries; SEARCH_BACKEND defaults to opensearch with unchanged responses.",
       "records": []
     },
     {
-      "endpoint": "v1:listHardware",
+      "endpoint": "v1:searchOfferFacets",
       "impact": "none",
-      "reason": "Untouched handler in hardware.rs; SEARCH_BACKEND defaults to opensearch, preserving public API behavior.",
+      "reason": "Untouched handler in v1 search.rs/search.ts; public API behavior is unchanged.",
       "records": []
     },
     {
-      "endpoint": "v1:listHardwareItems",
+      "endpoint": "v1:searchOffers",
       "impact": "none",
-      "reason": "Untouched handler in hardware.rs; SEARCH_BACKEND defaults to opensearch, preserving public API behavior.",
+      "reason": "Untouched handler in v1 search.rs/search.ts; public API behavior is unchanged.",
       "records": []
     },
     {
-      "endpoint": "v1:listHardwareOffers",
+      "endpoint": "v1:searchOffersRedirect",
       "impact": "none",
-      "reason": "Removed the multi-offerType restriction for Scry/Shadow backend requests in hardware::offers_impl; SEARCH_BACKEND defaults to opensearch, so default public API behavior and OpenSearch responses are unchanged.",
+      "reason": "Untouched handler in v1 search.rs/search.ts; public API behavior is unchanged.",
       "records": []
     }
   ],
   "unknownFiles": [
     {
-      "file": "rust/crates/egdata-http-core/src/shared/scry_adapter.rs",
-      "reason": "Shared Scry adapter module adding with_scry_offset and multi-offerTypes support in build_hardware_search_request; SEARCH_BACKEND defaults to opensearch, preserving default public API behavior.",
+      "file": "rust/crates/egdata-http-core/src/shared/changelog.rs",
+      "reason": "Shared changelog utilities exporting normalize_changelog_value and normalize_changelog_hits; preserves legacy:searchChangelog behavior identically while hydrating *Raw fields for v1:searchChangelog when SEARCH_BACKEND=scry.",
       "endpoints": [
-        "legacy:legacyGet_multisearch_offers_f0c29182",
-        "legacy:searchFreeGames",
-        "legacy:searchOffersV2",
-        "legacy:searchOffersV2Get",
-        "v1:listHardwareOffers"
-      ]
-    },
-    {
-      "file": "rust/crates/egdata-routes-legacy/src/search/v2.rs",
-      "reason": "Legacy /search/v2/search handler module updated to pass Scry offset pagination when page >= 1; SEARCH_BACKEND defaults to opensearch, preserving public API behavior.",
-      "endpoints": [
-        "legacy:searchOffersV2",
-        "legacy:searchOffersV2Get"
+        "legacy:searchChangelog",
+        "v1:searchChangelog"
       ]
     }
   ]
 }
-
