@@ -16,6 +16,7 @@ import type {
 } from "../../utils/build-comparison.js";
 import { normalizeBuildTreePath } from "../../utils/build-file-tree.js";
 import {
+  BUILD_FILES_PROJECTION,
   type BuildDocument,
   buildManifestStatus,
   buildSnapshotQuery,
@@ -1093,7 +1094,9 @@ app.get("/builds/:id/files", async (c) => {
       const [rows, total] = await Promise.all([
         db.db
           .collection("files")
-          .find(conditions.length === 1 ? conditions[0] : { $and: conditions })
+          .find(conditions.length === 1 ? conditions[0] : { $and: conditions }, {
+            projection: BUILD_FILES_PROJECTION,
+          })
           .sort(mongoSortSpec(sortFields))
           .limit(limit + 1)
           .toArray(),

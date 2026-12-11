@@ -411,7 +411,11 @@ pub(super) fn changelog_pipeline<T: Clone + Into<Bson>>(
     }
     for (context, collection, join_key) in joins {
         let name = format!("{context}Doc");
-        pipeline.push(doc!{"$lookup":{"from":collection,"let":{"contextId":"$metadata.contextId"},"pipeline":[{"$match":{"$expr":{"$eq":[join_key,"$$contextId"]}}}],"as":&name}});
+        let mut sub_pipeline = vec![doc! {"$match":{"$expr":{"$eq":[join_key,"$$contextId"]}}}];
+        if context == "build" {
+            sub_pipeline.push(doc! {"$project":egdata_http_core::shared::builds::build_changelog_projection()});
+        }
+        pipeline.push(doc!{"$lookup":{"from":collection,"let":{"contextId":"$metadata.contextId"},"pipeline":sub_pipeline,"as":&name}});
         branches.push(doc!{"case":{"$eq":["$metadata.contextType",context]},"then":{"$arrayElemAt":[format!("${name}"),0]}});
     }
     pipeline.push(

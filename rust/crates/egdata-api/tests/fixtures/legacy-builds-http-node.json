@@ -1206,6 +1206,23 @@
             ]
           },
           "options": {
+            "projection": {
+              "_id": 1,
+              "manifestHash": 1,
+              "manifestId": 1,
+              "snapshotVerification": 1,
+              "appName": 1,
+              "buildVersion": 1,
+              "appLabel": 1,
+              "fileName": 1,
+              "symlinkTarget": 1,
+              "fileHash": 1,
+              "fileMetaFlags": 1,
+              "installTags": 1,
+              "fileSize": 1,
+              "mimeType": 1,
+              "depth": 1
+            },
             "sort": {
               "fileSize": -1
             },
@@ -4924,6 +4941,23 @@
             }
           },
           "options": {
+            "projection": {
+              "_id": 1,
+              "manifestHash": 1,
+              "manifestId": 1,
+              "snapshotVerification": 1,
+              "appName": 1,
+              "buildVersion": 1,
+              "appLabel": 1,
+              "fileName": 1,
+              "symlinkTarget": 1,
+              "fileHash": 1,
+              "fileMetaFlags": 1,
+              "installTags": 1,
+              "fileSize": 1,
+              "mimeType": 1,
+              "depth": 1
+            },
             "sort": {
               "depth": 1,
               "fileName": 1
@@ -5015,6 +5049,23 @@
             }
           },
           "options": {
+            "projection": {
+              "_id": 1,
+              "manifestHash": 1,
+              "manifestId": 1,
+              "snapshotVerification": 1,
+              "appName": 1,
+              "buildVersion": 1,
+              "appLabel": 1,
+              "fileName": 1,
+              "symlinkTarget": 1,
+              "fileHash": 1,
+              "fileMetaFlags": 1,
+              "installTags": 1,
+              "fileSize": 1,
+              "mimeType": 1,
+              "depth": 1
+            },
             "sort": {
               "depth": 1,
               "fileName": 1
@@ -6372,6 +6423,23 @@
             }
           },
           "options": {
+            "projection": {
+              "_id": 1,
+              "manifestHash": 1,
+              "manifestId": 1,
+              "snapshotVerification": 1,
+              "appName": 1,
+              "buildVersion": 1,
+              "appLabel": 1,
+              "fileName": 1,
+              "symlinkTarget": 1,
+              "fileHash": 1,
+              "fileMetaFlags": 1,
+              "installTags": 1,
+              "fileSize": 1,
+              "mimeType": 1,
+              "depth": 1
+            },
             "sort": {
               "depth": 1,
               "fileName": 1
@@ -6958,6 +7026,23 @@
             "manifestHash": "prior-source"
           },
           "options": {
+            "projection": {
+              "_id": 1,
+              "manifestHash": 1,
+              "manifestId": 1,
+              "snapshotVerification": 1,
+              "appName": 1,
+              "buildVersion": 1,
+              "appLabel": 1,
+              "fileName": 1,
+              "symlinkTarget": 1,
+              "fileHash": 1,
+              "fileMetaFlags": 1,
+              "installTags": 1,
+              "fileSize": 1,
+              "mimeType": 1,
+              "depth": 1
+            },
             "sort": {
               "depth": 1,
               "fileName": 1
@@ -7541,6 +7626,23 @@
             "manifestHash": ""
           },
           "options": {
+            "projection": {
+              "_id": 1,
+              "manifestHash": 1,
+              "manifestId": 1,
+              "snapshotVerification": 1,
+              "appName": 1,
+              "buildVersion": 1,
+              "appLabel": 1,
+              "fileName": 1,
+              "symlinkTarget": 1,
+              "fileHash": 1,
+              "fileMetaFlags": 1,
+              "installTags": 1,
+              "fileSize": 1,
+              "mimeType": 1,
+              "depth": 1
+            },
             "sort": {
               "depth": 1,
               "fileName": 1
@@ -8121,6 +8223,23 @@
             "manifestHash": null
           },
           "options": {
+            "projection": {
+              "_id": 1,
+              "manifestHash": 1,
+              "manifestId": 1,
+              "snapshotVerification": 1,
+              "appName": 1,
+              "buildVersion": 1,
+              "appLabel": 1,
+              "fileName": 1,
+              "symlinkTarget": 1,
+              "fileHash": 1,
+              "fileMetaFlags": 1,
+              "installTags": 1,
+              "fileSize": 1,
+              "mimeType": 1,
+              "depth": 1
+            },
             "sort": {
               "depth": 1,
               "fileName": 1
@@ -9699,6 +9818,23 @@
             ]
           },
           "options": {
+            "projection": {
+              "_id": 1,
+              "manifestHash": 1,
+              "manifestId": 1,
+              "snapshotVerification": 1,
+              "appName": 1,
+              "buildVersion": 1,
+              "appLabel": 1,
+              "fileName": 1,
+              "symlinkTarget": 1,
+              "fileHash": 1,
+              "fileMetaFlags": 1,
+              "installTags": 1,
+              "fileSize": 1,
+              "mimeType": 1,
+              "depth": 1
+            },
             "sort": {
               "depth": 1,
               "fileName": 1
@@ -9863,6 +9999,23 @@
             }
           },
           "options": {
+            "projection": {
+              "_id": 1,
+              "manifestHash": 1,
+              "manifestId": 1,
+              "snapshotVerification": 1,
+              "appName": 1,
+              "buildVersion": 1,
+              "appLabel": 1,
+              "fileName": 1,
+              "symlinkTarget": 1,
+              "fileHash": 1,
+              "fileMetaFlags": 1,
+              "installTags": 1,
+              "fileSize": 1,
+              "mimeType": 1,
+              "depth": 1
+            },
             "sort": {
               "fileName": 1
             },

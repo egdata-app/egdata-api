@@ -5467,6 +5467,32 @@
                         ]
                       }
                     }
+                  },
+                  {
+                    "$project": {
+                      "_id": 1,
+                      "appName": 1,
+                      "buildVersion": 1,
+                      "labelName": 1,
+                      "platform": 1,
+                      "hash": 1,
+                      "sourceManifestHash": 1,
+                      "manifestId": 1,
+                      "manifestStatus": 1,
+                      "manifestParserVersion": 1,
+                      "manifestProcessedAt": 1,
+                      "manifestFileCount": 1,
+                      "manifestFileBytes": 1,
+                      "manifestErrorCode": 1,
+                      "downloadSizeBytes": 1,
+                      "installedSizeBytes": 1,
+                      "technologies": 1,
+                      "firstSeenAt": 1,
+                      "lastSeenAt": 1,
+                      "createdAt": 1,
+                      "updatedAt": 1,
+                      "previousObservedBuildId": 1
+                    }
                   }
                 ],
                 "as": "buildDoc"
@@ -6496,6 +6522,32 @@
                         ]
                       }
                     }
+                  },
+                  {
+                    "$project": {
+                      "_id": 1,
+                      "appName": 1,
+                      "buildVersion": 1,
+                      "labelName": 1,
+                      "platform": 1,
+                      "hash": 1,
+                      "sourceManifestHash": 1,
+                      "manifestId": 1,
+                      "manifestStatus": 1,
+                      "manifestParserVersion": 1,
+                      "manifestProcessedAt": 1,
+                      "manifestFileCount": 1,
+                      "manifestFileBytes": 1,
+                      "manifestErrorCode": 1,
+                      "downloadSizeBytes": 1,
+                      "installedSizeBytes": 1,
+                      "technologies": 1,
+                      "firstSeenAt": 1,
+                      "lastSeenAt": 1,
+                      "createdAt": 1,
+                      "updatedAt": 1,
+                      "previousObservedBuildId": 1
+                    }
                   }
                 ],
                 "as": "buildDoc"
@@ -6867,6 +6919,32 @@
                           "$$contextId"
                         ]
                       }
+                    }
+                  },
+                  {
+                    "$project": {
+                      "_id": 1,
+                      "appName": 1,
+                      "buildVersion": 1,
+                      "labelName": 1,
+                      "platform": 1,
+                      "hash": 1,
+                      "sourceManifestHash": 1,
+                      "manifestId": 1,
+                      "manifestStatus": 1,
+                      "manifestParserVersion": 1,
+                      "manifestProcessedAt": 1,
+                      "manifestFileCount": 1,
+                      "manifestFileBytes": 1,
+                      "manifestErrorCode": 1,
+                      "downloadSizeBytes": 1,
+                      "installedSizeBytes": 1,
+                      "technologies": 1,
+                      "firstSeenAt": 1,
+                      "lastSeenAt": 1,
+                      "createdAt": 1,
+                      "updatedAt": 1,
+                      "previousObservedBuildId": 1
                     }
                   }
                 ],
@@ -7276,6 +7354,32 @@
                           "$$contextId"
                         ]
                       }
+                    }
+                  },
+                  {
+                    "$project": {
+                      "_id": 1,
+                      "appName": 1,
+                      "buildVersion": 1,
+                      "labelName": 1,
+                      "platform": 1,
+                      "hash": 1,
+                      "sourceManifestHash": 1,
+                      "manifestId": 1,
+                      "manifestStatus": 1,
+                      "manifestParserVersion": 1,
+                      "manifestProcessedAt": 1,
+                      "manifestFileCount": 1,
+                      "manifestFileBytes": 1,
+                      "manifestErrorCode": 1,
+                      "downloadSizeBytes": 1,
+                      "installedSizeBytes": 1,
+                      "technologies": 1,
+                      "firstSeenAt": 1,
+                      "lastSeenAt": 1,
+                      "createdAt": 1,
+                      "updatedAt": 1,
+                      "previousObservedBuildId": 1
                     }
                   }
                 ],

@@ -306,9 +306,10 @@ async fn files(State(s): State<AppState>, Path(id): Path<String>, uri: Uri) -> H
     } else {
         doc! {sort:dir}
     };
+    let mut opts = p.find(Some(order));
+    opts.projection = Some(egdata_http_core::shared::builds::build_files_projection());
     let (rows, total) = tokio::join!(
-        s.mongo
-            .find_many("files", filter.clone(), p.find(Some(order))),
+        s.mongo.find_many("files", filter.clone(), opts),
         s.mongo.count_documents("files", filter)
     );
     let (rows, total) = (rows?, total?);

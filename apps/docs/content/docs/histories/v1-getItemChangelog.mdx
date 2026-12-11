@@ -5,6 +5,17 @@ description: History for GET /v1/items/{id}/changelog
 
 `GET /v1/items/{id}/changelog` — active. Recorded dates are not deployment dates.
 
+## 2026-12-11 — Apply explicit allowlist projections to build changelog lookups and build file listings
+
+Record: [project-build-changelog-and-files](https://github.com/egdata-app/egdata-api/blob/main/changes/records/project-build-changelog-and-files.json).
+
+- **v1 GET /v1/items/&#123;id&#125;/changelog** (getItemChangelog; fixed; compatible)
+  - Before: GET /v1/items/&#123;id&#125;/changelog joined build changelog entries using an unprojected $lookup into the builds collection, returning raw build documents including internal crawler fields such as manifests and useSignedUrl when present.
+  - After: GET /v1/items/&#123;id&#125;/changelog projects an explicit allowlist of public build metadata fields (_id, appName, buildVersion, labelName, platform, hash, sourceManifestHash, manifestId, manifestStatus, manifestParserVersion, manifestProcessedAt, manifestFileCount, manifestFileBytes, manifestErrorCode, downloadSizeBytes, installedSizeBytes, technologies, firstSeenAt, lastSeenAt, createdAt, updatedAt, previousObservedBuildId) in the builds $lookup pipeline so manifests and useSignedUrl are never exposed.
+  - Client action: None
+
+Verification: cd rust && cargo test -p egdata-http-core -p egdata-routes-v1 -p egdata-api; node rust/scripts/check-http-oracles.mjs; pnpm test; pnpm release:check --base origin/main.
+
 ## 2026-11-16 — Accept dashboard console session key identities on v1 endpoints
 
 Record: [console-session-v1-key-context](https://github.com/egdata-app/egdata-api/blob/main/changes/records/console-session-v1-key-context.json).

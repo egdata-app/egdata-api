@@ -8,6 +8,7 @@ import { db } from "../db/index.js";
 import { Asset, Item, Offer } from "../models/index.js";
 import { attributesToObject } from "../utils/attributes-to-object.js";
 import {
+  BUILD_CHANGELOG_PROJECTION,
   type BuildDocument,
   buildSummary,
   effectiveBuildPlatform,
@@ -423,6 +424,9 @@ app.get("/:id/changelog", async (c) => {
                   $eq: [{ $toString: "$_id" }, "$$contextId"],
                 },
               },
+            },
+            {
+              $project: BUILD_CHANGELOG_PROJECTION,
             },
           ],
           as: "buildDoc",

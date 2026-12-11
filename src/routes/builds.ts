@@ -16,6 +16,7 @@ import {
   parseBuildInteger,
 } from "../utils/build-pagination.js";
 import {
+  BUILD_FILES_PROJECTION,
   type BuildDocument,
   buildManifestStatus,
   buildSnapshotQuery,
@@ -499,7 +500,7 @@ app.get("/:id/files", async (c) => {
   const [files, total] = await Promise.all([
     db.db
       .collection("files")
-      .find(queryFilter)
+      .find(queryFilter, { projection: BUILD_FILES_PROJECTION })
       .sort(sortQuery)
       .skip(offset)
       .limit(limit)

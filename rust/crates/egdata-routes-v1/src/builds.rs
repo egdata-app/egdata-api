@@ -783,6 +783,7 @@ async fn build_files(
             "files",
             filter,
             MongoFindOptions {
+                projection: Some(build_files_projection()),
                 sort: Some(sort_doc),
                 limit: Some(i64::from(pagination.limit + 1)),
                 ..Default::default()

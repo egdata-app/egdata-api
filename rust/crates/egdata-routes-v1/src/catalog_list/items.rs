@@ -428,7 +428,7 @@ async fn changelog(State(s): State<AppState>, Path(idv): Path<String>, req: Requ
         doc! {"$limit":i64::from(p.limit)+1},
         doc! {"$lookup":{"from":"items","let":{"contextId":"$metadata.contextId"},"pipeline":[{"$match":{"$expr":{"$eq":["$id","$$contextId"]}}}],"as":"itemDoc"}},
         doc! {"$lookup":{"from":"assets","let":{"contextId":"$metadata.contextId"},"pipeline":[{"$match":{"$expr":{"$eq":["$artifactId","$$contextId"]}}}],"as":"assetDoc"}},
-        doc! {"$lookup":{"from":"builds","let":{"contextId":"$metadata.contextId"},"pipeline":[{"$match":{"$expr":{"$eq":[{"$toString":"$_id"},"$$contextId"]}}}],"as":"buildDoc"}},
+        doc! {"$lookup":{"from":"builds","let":{"contextId":"$metadata.contextId"},"pipeline":[{"$match":{"$expr":{"$eq":[{"$toString":"$_id"},"$$contextId"]}}},{"$project":crate::builds::build_changelog_projection()}],"as":"buildDoc"}},
         doc! {"$addFields":{"document":{"$switch":{"branches":[{"case":{"$eq":["$metadata.contextType","item"]},"then":{"$arrayElemAt":["$itemDoc",0]}},{"case":{"$eq":["$metadata.contextType","asset"]},"then":{"$arrayElemAt":["$assetDoc",0]}},{"case":{"$eq":["$metadata.contextType","build"]},"then":{"$arrayElemAt":["$buildDoc",0]}}],"default":Bson::Null}}}},
         doc! {"$project":{"_id":1,"metadata":1,"timestamp":1,"document":1}},
     ];
