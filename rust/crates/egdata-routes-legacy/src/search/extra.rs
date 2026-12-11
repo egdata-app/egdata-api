@@ -1628,9 +1628,11 @@ mod tests {
         let app = egdata_api::runtime::application(state);
         let resp = capture_response(
             app.oneshot(
-                Request::get("/search/changelog?query=cyber&page=2&limit=5&type=offer&id=offer-1&debug=1")
-                    .body(Body::empty())
-                    .unwrap(),
+                Request::get(
+                    "/search/changelog?query=cyber&page=2&limit=5&type=offer&id=offer-1&debug=1",
+                )
+                .body(Body::empty())
+                .unwrap(),
             )
             .await
             .unwrap(),
@@ -1807,10 +1809,7 @@ mod tests {
         )
         .await;
         assert_eq!(empty_resp["status"], 200);
-        assert_eq!(
-            empty_resp["headers"]["cache-control"],
-            "public, max-age=60"
-        );
+        assert_eq!(empty_resp["headers"]["cache-control"], "public, max-age=60");
         assert_eq!(empty_resp["body"]["estimatedTotalHits"], 0);
         assert!(empty_reads.remaining.lock().unwrap().is_empty());
     }

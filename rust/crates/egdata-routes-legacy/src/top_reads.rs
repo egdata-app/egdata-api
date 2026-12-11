@@ -296,7 +296,7 @@ async fn autocomplete(State(state): State<AppState>, uri: Uri) -> Result<Respons
 
     let start = (state.now)();
     if state.config.search_backend == SearchBackend::Scry {
-        if !(limit > 0.) {
+        if limit <= 0.0 || !limit.is_finite() {
             return Ok(ok(&json!({"elements": [], "total": 0})));
         }
         let scry_resp = state
@@ -1003,9 +1003,11 @@ mod tests {
         use std::sync::{Arc, Mutex};
         use tower::ServiceExt;
 
+        type AutocompleteCall = (String, usize, String, String, Option<String>);
+
         #[derive(Default)]
         struct AcMock {
-            calls: Mutex<Vec<(String, usize, String, String, Option<String>)>>,
+            calls: Mutex<Vec<AutocompleteCall>>,
             cache: Mutex<HashMap<String, String>>,
             cache_sets: Mutex<Vec<(String, u64)>>,
         }
@@ -1055,7 +1057,10 @@ mod tests {
             async fn multisearch_items(&self, _: &Value) -> std::result::Result<Value, CoreError> {
                 unreachable!()
             }
-            async fn multisearch_sellers(&self, _: &Value) -> std::result::Result<Value, CoreError> {
+            async fn multisearch_sellers(
+                &self,
+                _: &Value,
+            ) -> std::result::Result<Value, CoreError> {
                 unreachable!()
             }
             async fn search_free_games(&self, _: &Value) -> std::result::Result<Value, CoreError> {
@@ -1077,8 +1082,16 @@ mod tests {
             async fn get(&self, key: &str) -> std::result::Result<Option<String>, CoreError> {
                 Ok(self.cache.lock().unwrap().get(key).cloned())
             }
-            async fn set(&self, key: &str, val: &str, ttl: u64) -> std::result::Result<(), CoreError> {
-                self.cache.lock().unwrap().insert(key.to_owned(), val.to_owned());
+            async fn set(
+                &self,
+                key: &str,
+                val: &str,
+                ttl: u64,
+            ) -> std::result::Result<(), CoreError> {
+                self.cache
+                    .lock()
+                    .unwrap()
+                    .insert(key.to_owned(), val.to_owned());
                 self.cache_sets.lock().unwrap().push((key.to_owned(), ttl));
                 Ok(())
             }
@@ -1144,7 +1157,10 @@ mod tests {
         );
         assert_eq!(
             mock.cache_sets.lock().unwrap().as_slice(),
-            &[("scry:autocomplete:ZXBpYyBnYW1l:5:locale:en-US:v0.1".into(), 60)]
+            &[(
+                "scry:autocomplete:ZXBpYyBnYW1l:5:locale:en-US:v0.1".into(),
+                60
+            )]
         );
 
         // 3) Second request hits cache without calling Scry again

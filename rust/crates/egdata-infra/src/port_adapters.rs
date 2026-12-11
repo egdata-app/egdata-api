@@ -2717,13 +2717,12 @@ mod tests {
                 socket.write_all(resp.as_bytes()).await.unwrap();
             }
         });
-        let scry_client = crate::search_clients::ScryClient::new(
-            crate::search_clients::ScryConfig {
+        let scry_client =
+            crate::search_clients::ScryClient::new(crate::search_clients::ScryConfig {
                 base_url: format!("http://{scry_addr}"),
                 timeout_ms: 2_000,
-            },
-        )
-        .unwrap();
+            })
+            .unwrap();
         ScryPort::autocomplete(&scry_client, "fort", 5, "en-US", "US", Some("full"))
             .await
             .unwrap();

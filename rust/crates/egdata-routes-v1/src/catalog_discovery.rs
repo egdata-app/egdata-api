@@ -15,7 +15,6 @@ use super::{
     },
 };
 use crate::state::{AppState, SearchBackend};
-use egdata_http_core::shared::scry_adapter::{backend_cache_namespace, require_scry_hits};
 use axum::{
     extract::{Path, Request, State},
     response::Response,
@@ -27,10 +26,11 @@ use egdata_core::{
         CursorBinding, CursorSortValue, MongoSortField, NullsOrder, ProblemError, ProblemIssue,
         SortDirection, decode_cursor_with, encode_cursor_with, mongo_keyset_filter,
         mongo_sort_spec, page_meta, parse_pagination_map, regional_params,
-        serialization::{js_string, serialize_json_offer}, serialize_offer, serialize_value,
-        service_unavailable, trim_js_whitespace, trim_page,
+        serialization::{js_string, serialize_json_offer},
+        serialize_offer, serialize_value, service_unavailable, trim_js_whitespace, trim_page,
     },
 };
+use egdata_http_core::shared::scry_adapter::{backend_cache_namespace, require_scry_hits};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};
 
@@ -319,9 +319,7 @@ async fn autocomplete(State(state): State<AppState>, request: Request) -> Respon
         60,
         || async {
             if state.config.search_backend == SearchBackend::Scry {
-                if limit <= 0 {
-                    return Ok(json!({"elements": [], "total": 0}));
-                }
+                let scry_limit = limit.unsigned_abs().min(10) as usize;
                 let scry_unavailable = || {
                     service_unavailable(
                         "SEARCH_UNAVAILABLE",
@@ -331,7 +329,7 @@ async fn autocomplete(State(state): State<AppState>, request: Request) -> Respon
                 };
                 let scry_resp = state
                     .scry
-                    .autocomplete(search_query, limit as usize, &locale, "US", Some("full"))
+                    .autocomplete(search_query, scry_limit, &locale, "US", Some("full"))
                     .await
                     .map_err(|_| scry_unavailable())?;
                 let hits = require_scry_hits(&scry_resp).ok_or_else(scry_unavailable)?;
@@ -1077,8 +1075,11 @@ async fn changelist_detail(
             // The detail resolver reads context from serializeValue(change.toObject()).
             let plain = serialized_change(&row);
             let context_doc = bson::to_document(&plain).expect("serialized changelog is an object");
-            let context =
-                egdata_http_core::shared::changelog::resolve_changelog_context_safely(&state, &context_doc).await;
+            let context = egdata_http_core::shared::changelog::resolve_changelog_context_safely(
+                &state,
+                &context_doc,
+            )
+            .await;
             let change = enriched_change(plain, context);
             success(&request, change, json!({}))
         }
@@ -1095,7 +1096,8 @@ async fn changelist_detail(
 }
 
 async fn change_with_context(state: &AppState, row: &Document) -> Value {
-    let context = egdata_http_core::shared::changelog::resolve_changelog_context_safely(state, row).await;
+    let context =
+        egdata_http_core::shared::changelog::resolve_changelog_context_safely(state, row).await;
     enriched_change(serialized_change(row), context)
 }
 
@@ -1133,9 +1135,9 @@ fn identifier_text(value: Option<&Value>) -> String {
 
 #[cfg(test)]
 mod oracle_tests {
-    use egdata_api_oracle::RecordedReads;
     use super::*;
-    use crate::{test_support::test_app_state, state::ApiConfig};
+    use crate::{state::ApiConfig, test_support::test_app_state};
+    use egdata_api_oracle::RecordedReads;
     use std::sync::Arc;
     use tower::ServiceExt;
 
@@ -1200,9 +1202,11 @@ mod oracle_tests {
         use egdata_core::ports::{ResponseCachePort, ScryPort};
         use std::sync::Mutex;
 
+        type AutocompleteCall = (String, usize, String, String, Option<String>);
+
         #[derive(Default)]
         struct V1AcMock {
-            calls: Mutex<Vec<(String, usize, String, String, Option<String>)>>,
+            calls: Mutex<Vec<AutocompleteCall>>,
             cache: Mutex<HashMap<String, String>>,
             fail_next: Mutex<bool>,
         }
@@ -1311,7 +1315,10 @@ mod oracle_tests {
                 Ok(self.cache.lock().unwrap().get(key).cloned())
             }
             async fn set(&self, key: &str, val: &str, _: u64) -> Result<(), CoreError> {
-                self.cache.lock().unwrap().insert(key.to_owned(), val.to_owned());
+                self.cache
+                    .lock()
+                    .unwrap()
+                    .insert(key.to_owned(), val.to_owned());
                 Ok(())
             }
             async fn del(&self, _: &str) -> Result<(), CoreError> {
@@ -1332,7 +1339,7 @@ mod oracle_tests {
         state.now = fixture_now;
         let app = crate::router(&state).with_state(state);
 
-        // 1) Non-positive limit returns empty without calling Scry
+        // 1) Negative limit maps to unsigned_abs().min(10) (matching Mongo limit(-N) behavior)
         let neg_req = axum::http::Request::builder()
             .method("GET")
             .uri("/v1/autocomplete?query=game&limit=-1")
@@ -1345,9 +1352,19 @@ mod oracle_tests {
             egdata_api_test_support::capture_response(app.clone().oneshot(neg_req).await.unwrap())
                 .await;
         assert_eq!(neg_actual["status"], 200);
-        assert_eq!(neg_actual["body"]["data"], json!([]));
-        assert_eq!(neg_actual["body"]["meta"]["total"], 0);
-        assert!(mock.calls.lock().unwrap().is_empty());
+        assert_eq!(neg_actual["body"]["meta"]["total"], 1);
+        assert_eq!(neg_actual["body"]["data"][0]["id"], "offer-a");
+        assert_eq!(
+            mock.calls.lock().unwrap().as_slice(),
+            &[(
+                "game".into(),
+                1,
+                "en-US".into(),
+                "US".into(),
+                Some("full".into())
+            )]
+        );
+        mock.calls.lock().unwrap().clear();
 
         // 2) Populated query calls Scry with fields=full, serializes 32+ offer fields with price=null
         let req = axum::http::Request::builder()

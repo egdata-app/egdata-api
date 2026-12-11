@@ -1,823 +1,281 @@
 {
-  "baseCommit": "420fd8f82387bee286b36c7a292da183c140ee1e",
-  "diffHash": "6d259525c7d99269a7fa86ce4080f5eb77c53add77b7f1e4b92fbf5195e9f3f5",
+  "baseCommit": "d75be2e747e3acc5493c19c5f6e7be326db798bf",
+  "diffHash": "9f33e7aa523c2f252324a74e3f1148f6bcdd7edd00e0d4505969ee2aa55ece36",
   "operations": [
     {
-      "endpoint": "legacy:compareBuilds",
+      "endpoint": "legacy:autocompleteOffers",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Added SearchBackend::Scry branch in legacy top_reads::autocomplete using Scry /v1/autocomplete?fields=full, stripping price, matching negative/zero limit empty return, isolated scry:autocomplete:* cache key, and preserving the {elements, total} envelope and MongoDB default path when SEARCH_BACKEND != scry.",
       "records": []
     },
     {
-      "endpoint": "legacy:getBuild",
+      "endpoint": "legacy:countSavedSearchResults",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "legacy:getBuildFileTree",
+      "endpoint": "legacy:createAbuseChallenge",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "legacy:getBuildHistory",
+      "endpoint": "legacy:getChangelistEntry",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:getBuildInstallOptions",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:getItem",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:getItemAssets",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:getItemBuilds",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:getItemChangelog",
-      "impact": "public",
-      "reason": "Added explicit allowlist projection build_changelog_projection() / BUILD_CHANGELOG_PROJECTION to the builds $lookup pipeline in GET /items/{id}/changelog so manifests and useSignedUrl are never exposed.",
-      "records": [
-        "project-build-changelog-and-files"
-      ]
-    },
-    {
-      "endpoint": "legacy:getItemOffer",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:getItemsBulk",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:getOfferAgeRating",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:getOfferBundle",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:getOfferChangelogStats",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:getOfferCollectionPosition",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:getOfferFeatures",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:getOfferHowLongToBeat",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:getOfferIgdb",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:getOfferMappings",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:getOfferMedia",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:getOfferOgPng",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:getOfferOgWebp",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
       "endpoint": "legacy:getOfferOverview",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "legacy:getOfferPolls",
+      "endpoint": "legacy:listActiveSales",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "legacy:getOfferPrepurchaseAlternative",
+      "endpoint": "legacy:listChangelist",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "legacy:getOfferRatings",
+      "endpoint": "legacy:listFeaturedGames",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "legacy:getOfferRegularAlternative",
+      "endpoint": "legacy:listLatestGames",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "legacy:getOfferTopPositions",
+      "endpoint": "legacy:listSaleOffers",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "legacy:getOffersForItemsBulk",
+      "endpoint": "legacy:searchChangelog",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Added SearchBackend::Scry branch in legacy search::extra::changelog using Scry multisearch_offers/items + search_changelog (with offset pagination), preserving empty-query Mongo fast-path, value hydration, document enrichment, Mongo fallback, ?debug=1 output, and OpenSearch default path when SEARCH_BACKEND != scry.",
       "records": []
     },
     {
-      "endpoint": "legacy:getSandbox",
+      "endpoint": "legacy:searchOffersWithNaturalLanguage",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "legacy:getSandboxBaseGame",
+      "endpoint": "v1:autocomplete",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Added SearchBackend::Scry branch in v1 catalog_discovery::autocomplete using Scry /v1/autocomplete?fields=full with unsigned_abs().min(10) matching Mongo limit(-N) parity, serialize_json_offer for canonical 32-field Offer serialization, isolated backend_cache_namespace, and MongoDB default path when SEARCH_BACKEND != scry.",
       "records": []
     },
     {
-      "endpoint": "legacy:getSandboxOgPng",
+      "endpoint": "v1:getBaseGame",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "legacy:getSandboxOgWebp",
+      "endpoint": "v1:getChangelogEntry",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "legacy:getSandboxStats",
+      "endpoint": "v1:getFeaturedGames",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "legacy:legacyGet_items_sitemap_xml_57b8dd19",
+      "endpoint": "v1:getHardware",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "legacy:legacyGet_sandboxes_sitemap_xml_5773ff84",
+      "endpoint": "v1:getLatestGames",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "legacy:listBuildFiles",
-      "impact": "public",
-      "reason": "Added explicit allowlist MongoDB projection build_files_projection() / BUILD_FILES_PROJECTION to GET /builds/{id}/files covering only the 15 documented public file metadata fields.",
-      "records": [
-        "project-build-changelog-and-files"
-      ]
-    },
-    {
-      "endpoint": "legacy:listBuildItems",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listBuilds",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listBundlesContainingOffer",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listItems",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listOfferAchievements",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listOfferAssets",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listOfferBuilds",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listOfferChangelog",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listOfferCollectionOffers",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listOfferDetailGenres",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listOfferFranchises",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listOfferGiveaways",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listOfferItems",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listOfferSuggestions",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listOfferTechnologies",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listRelatedOffers",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listSandboxAchievements",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listSandboxAssets",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listSandboxBuilds",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listSandboxChangelog",
-      "impact": "public",
-      "reason": "Added explicit allowlist projection build_changelog_projection() / BUILD_CHANGELOG_PROJECTION to the builds $lookup pipeline in GET /sandboxes/{sandboxId}/changelog so manifests and useSignedUrl are never exposed.",
-      "records": [
-        "project-build-changelog-and-files"
-      ]
-    },
-    {
-      "endpoint": "legacy:listSandboxItems",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listSandboxOffers",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:listSandboxes",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "legacy:resolveLauncherRecords",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:compareBuilds",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getBuild",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getBuildHistory",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getBuildInstallOptions",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getBuildTree",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getCollectionWeekOg",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getFreeGamesOg",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getGameAwardsOg",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getItem",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getItemAssets",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getItemBuilds",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getItemChangelog",
-      "impact": "public",
-      "reason": "Added explicit allowlist projection build_changelog_projection() / BUILD_CHANGELOG_PROJECTION to the builds $lookup pipeline in GET /v1/items/{id}/changelog so manifests and useSignedUrl are never exposed.",
-      "records": [
-        "project-build-changelog-and-files"
-      ]
-    },
-    {
-      "endpoint": "v1:getItemOffer",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getItemsBulk",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferAchievements",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferAgeRating",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferAssets",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferBuilds",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferBundle",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferChangelogStats",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferCollection",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferCollectionEntry",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferFeatures",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferFranchises",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferGenres",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferGiveaways",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferHasPrepurchase",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferHasRegular",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferHltb",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferIgdb",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferItems",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferMappings",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferMedia",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferOg",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferOgWebp",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferOverview",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferPolls",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferPrice",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferPriceFairness",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferPriceStats",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferRatings",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getOfferRegionalPrice",
+      "endpoint": "v1:getOfferBySlug",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "v1:getOfferRequirements",
+      "endpoint": "v1:getSearchQuery",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "v1:getOfferReviewsSummary",
+      "endpoint": "v1:getSearchQueryCount",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "v1:getOfferSuggestions",
+      "endpoint": "v1:listActiveSales",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "v1:getOfferTechnologies",
+      "endpoint": "v1:listChangelist",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "v1:getOfferTops",
+      "endpoint": "v1:listChangelog",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "v1:getOffersForItemsBulk",
+      "endpoint": "v1:listHardware",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "v1:getRelatedOffers",
+      "endpoint": "v1:listHardwareItems",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "v1:getSandbox",
+      "endpoint": "v1:listHardwareOffers",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "v1:getSandboxBaseGame",
+      "endpoint": "v1:listItemsFromOffer",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
-    },
-    {
-      "endpoint": "v1:getSandboxChangelog",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getSandboxOg",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getSandboxOgWebp",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:getSandboxStats",
-      "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
-      "records": []
-    },
-    {
-      "endpoint": "v1:listBuildFiles",
-      "impact": "public",
-      "reason": "Added explicit allowlist MongoDB projection build_files_projection() / BUILD_FILES_PROJECTION to GET /v1/builds/{id}/files covering only the 15 documented public file metadata fields.",
-      "records": [
-        "project-build-changelog-and-files"
-      ]
     },
     {
-      "endpoint": "v1:listBuildItems",
+      "endpoint": "v1:listSales",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "v1:listBuilds",
+      "endpoint": "v1:listSearchDevelopers",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "v1:listBundlesContainingOffer",
+      "endpoint": "v1:listSearchOfferTypes",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "v1:listItems",
+      "endpoint": "v1:listSearchPublishers",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "v1:listOfferChangelog",
+      "endpoint": "v1:listSearchTags",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "v1:listOfferPriceHistory",
+      "endpoint": "v1:listTags",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "v1:listOfferReviews",
+      "endpoint": "v1:multisearchItems",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "v1:listSandboxAchievements",
+      "endpoint": "v1:multisearchOffers",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "v1:listSandboxAssets",
+      "endpoint": "v1:multisearchSellers",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "v1:listSandboxBuilds",
+      "endpoint": "v1:naturalLanguageSearch",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "v1:listSandboxItems",
+      "endpoint": "v1:searchChangelog",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "v1:listSandboxOffers",
+      "endpoint": "v1:searchOfferFacets",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "v1:listSandboxes",
+      "endpoint": "v1:searchOffers",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     },
     {
-      "endpoint": "v1:resolveLauncherRecords",
+      "endpoint": "v1:searchOffersRedirect",
       "impact": "none",
-      "reason": "Only build changelog $lookup allowlist projections and build file listing allowlist projections were added in the shared build helpers and item/sandbox/build route files; this operation handler and its responses are unchanged.",
+      "reason": "Untouched handler in modified crate or sibling route file; only ScryPort::autocomplete signature (optional fields query parameter) and the Scry-gated branches of legacy:searchChangelog, legacy:autocompleteOffers, and v1:autocomplete were updated, preserving all public behavior.",
       "records": []
     }
   ],
   "unknownFiles": [
     {
-      "file": "rust/crates/egdata-http-core/src/shared/builds.rs",
-      "reason": "Shared Rust build query helper module; added build_changelog_projection() and build_files_projection() allowlist projections used by item/sandbox changelog and build file handlers.",
-      "endpoints": [
-        "v1:getItemChangelog",
-        "legacy:getItemChangelog",
-        "legacy:listSandboxChangelog",
-        "v1:listBuildFiles",
-        "legacy:listBuildFiles"
-      ]
+      "file": "rust/crates/egdata-api-test-support/src/lib.rs",
+      "reason": "Test-only StubPorts mock updated to match ScryPort::autocomplete signature; no production runtime or public API impact.",
+      "endpoints": []
     },
     {
-      "file": "rust/crates/egdata-routes-legacy/src/catalog/items.rs",
-      "reason": "Legacy item and sandbox changelog pipeline helper; added build_changelog_projection() to the builds $lookup stage.",
-      "endpoints": [
-        "legacy:getItemChangelog",
-        "legacy:listSandboxChangelog"
-      ]
+      "file": "rust/crates/egdata-api/src/runtime_adapters.rs",
+      "reason": "Internal Unavailable stub impl updated to match ScryPort::autocomplete signature; error behavior unchanged.",
+      "endpoints": []
+    },
+    {
+      "file": "rust/crates/egdata-core/src/ports.rs",
+      "reason": "Internal port trait definition: added optional fields: Option<&str> parameter to ScryPort::autocomplete; no public route behavior changed directly.",
+      "endpoints": []
+    },
+    {
+      "file": "rust/crates/egdata-infra/src/port_adapters.rs",
+      "reason": "Internal HTTP adapter: forwarded optional fields query param in ScryClient::autocomplete; preserves existing callers passing None and supports fields=full for autocomplete cutover.",
+      "endpoints": []
     }
   ]
 }
+
