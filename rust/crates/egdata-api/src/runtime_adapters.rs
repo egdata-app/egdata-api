@@ -71,6 +71,7 @@ impl ScryPort for Unavailable {
         _: usize,
         _: &str,
         _: &str,
+        _: Option<&str>,
     ) -> Result<serde_json::Value, CoreError> {
         Err(self.error())
     }

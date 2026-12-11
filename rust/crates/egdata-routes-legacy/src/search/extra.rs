@@ -253,6 +253,30 @@ async fn enrich_changelog_search_documents(s: &AppState, hits: &mut [Value]) {
     }
 }
 
+fn collect_unique_hit_ids(
+    responses: &[&Value],
+    hits_pointer: &str,
+    id_pointer: &str,
+) -> Vec<String> {
+    let mut seen = HashSet::new();
+    let mut ids = Vec::new();
+    for res in responses {
+        if let Some(hits) = res.pointer(hits_pointer).and_then(Value::as_array) {
+            for hit in hits {
+                if let Some(id) = hit
+                    .pointer(id_pointer)
+                    .and_then(Value::as_str)
+                    .filter(|id| !id.is_empty())
+                    && seen.insert(id.to_owned())
+                {
+                    ids.push(id.to_owned());
+                }
+            }
+        }
+    }
+    ids
+}
+
 async fn fetch_related_context_ids(s: &AppState, text: &str) -> Result<Vec<String>> {
     let body = json!({
         "size": 100,
@@ -269,23 +293,33 @@ async fn fetch_related_context_ids(s: &AppState, text: &str) -> Result<Vec<Strin
     );
     let offer_matches = offer_res?;
     let item_matches = item_res?;
-    let mut seen = HashSet::new();
-    let mut ids = Vec::new();
-    for res in [&offer_matches, &item_matches] {
-        if let Some(hits) = res.pointer("/hits/hits").and_then(Value::as_array) {
-            for hit in hits {
-                if let Some(id) = hit
-                    .pointer("/_source/id")
-                    .and_then(Value::as_str)
-                    .filter(|id| !id.is_empty())
-                    && seen.insert(id.to_owned())
-                {
-                    ids.push(id.to_owned());
-                }
-            }
-        }
-    }
-    Ok(ids)
+    Ok(collect_unique_hit_ids(
+        &[&offer_matches, &item_matches],
+        "/hits/hits",
+        "/_source/id",
+    ))
+}
+
+async fn fetch_related_context_ids_scry(s: &AppState, text: &str) -> Result<Vec<String>> {
+    let offer_body = json!({
+        "query": text,
+        "filters": { "limit": 100, "fields": "card" }
+    });
+    let item_body = json!({
+        "query": text,
+        "limit": 100
+    });
+    let (offer_res, item_res) = tokio::join!(
+        s.scry.multisearch_offers(&offer_body),
+        s.scry.multisearch_items(&item_body),
+    );
+    let offer_matches = offer_res?;
+    let item_matches = item_res?;
+    Ok(collect_unique_hit_ids(
+        &[&offer_matches, &item_matches],
+        "/hits",
+        "/id",
+    ))
 }
 
 fn changelog_mongo_filter(id: Option<&str>, context_type: Option<&str>) -> Document {
@@ -326,6 +360,119 @@ fn changelog_response(
     )
 }
 
+async fn recent_changelog_mongo_response(
+    s: &AppState,
+    mongo_filter: Document,
+    skip: u64,
+    limit: i64,
+    debug: bool,
+) -> Result<Response> {
+    let started_at = (s.now)();
+    let find_opts = MongoFindOptions {
+        sort: Some(doc! { "timestamp": -1 }),
+        skip: Some(skip),
+        limit: Some(limit),
+        ..Default::default()
+    };
+    let (total_res, hits_res) = tokio::join!(
+        s.mongo
+            .count_documents("changelogs_v2", mongo_filter.clone()),
+        s.mongo.find_many("changelogs_v2", mongo_filter, find_opts),
+    );
+    let estimated_total_hits = total_res?;
+    let mongo_hits = hits_res?;
+    let mut hits = mongo_changelog_hits(mongo_hits);
+    enrich_changelog_search_documents(s, &mut hits).await;
+    let elapsed_ms = ((s.now)() - started_at).num_milliseconds().max(0);
+    Ok(changelog_response(
+        hits,
+        estimated_total_hits,
+        Some(json!(elapsed_ms)),
+        "",
+        None,
+        debug,
+    ))
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn finalize_changelog_search_response(
+    s: &AppState,
+    hits: Vec<Value>,
+    estimated_total_hits: u64,
+    took: Option<Value>,
+    query_str: &str,
+    related_context_ids: &[String],
+    mongo_filter: Document,
+    id: Option<&str>,
+    skip: u64,
+    limit: i64,
+    query_body: Value,
+    debug: bool,
+) -> Result<Response> {
+    let sample_len = related_context_ids.len().min(10);
+
+    if estimated_total_hits == 0 && !related_context_ids.is_empty() {
+        let mut fallback_filter = mongo_filter;
+        let ids_bson: Vec<Bson> = related_context_ids
+            .iter()
+            .cloned()
+            .map(Bson::String)
+            .collect();
+        fallback_filter.insert("metadata.contextId", doc! { "$in": ids_bson });
+        if let Some(id_val) = id.filter(|v| !v.is_empty()) {
+            fallback_filter.insert("metadata.contextId", id_val);
+        }
+        let find_opts = MongoFindOptions {
+            sort: Some(doc! { "timestamp": -1 }),
+            skip: Some(skip),
+            limit: Some(limit),
+            ..Default::default()
+        };
+        let (total_res, docs_res) = tokio::join!(
+            s.mongo
+                .count_documents("changelogs_v2", fallback_filter.clone()),
+            s.mongo
+                .find_many("changelogs_v2", fallback_filter, find_opts),
+        );
+        let fallback_total = total_res?;
+        let fallback_docs = docs_res?;
+        let mut fallback_hits = mongo_changelog_hits(fallback_docs);
+        enrich_changelog_search_documents(s, &mut fallback_hits).await;
+        let debug_info = debug.then(|| {
+            json!({
+                "usedMongoFallback": true,
+                "relatedContextIdsCount": related_context_ids.len(),
+                "relatedContextIdsSample": &related_context_ids[..sample_len],
+                "queryBody": query_body,
+            })
+        });
+        return Ok(changelog_response(
+            fallback_hits,
+            fallback_total,
+            took,
+            query_str,
+            debug_info,
+            debug,
+        ));
+    }
+
+    let debug_info = debug.then(|| {
+        json!({
+            "relatedContextIdsCount": related_context_ids.len(),
+            "relatedContextIdsSample": &related_context_ids[..sample_len],
+            "queryBody": query_body,
+        })
+    });
+    Ok(changelog_response(
+        hits,
+        estimated_total_hits,
+        took,
+        query_str,
+        debug_info,
+        debug,
+    ))
+}
+
 async fn changelog(State(s): State<AppState>, uri: Uri) -> Result<Response> {
     let raw_query = query(&uri, "query");
     let page = parse_int_or(query(&uri, "page").as_deref(), 1).max(1);
@@ -333,6 +480,57 @@ async fn changelog(State(s): State<AppState>, uri: Uri) -> Result<Response> {
     let context_type = query(&uri, "type");
     let id = query(&uri, "id");
     let debug = query(&uri, "debug").as_deref() == Some("1");
+    let is_empty_query = raw_query
+        .as_deref()
+        .is_none_or(|q| trim_js_whitespace(q).is_empty());
+    let mongo_filter = changelog_mongo_filter(id.as_deref(), context_type.as_deref());
+    let skip = ((page - 1).saturating_mul(limit)).max(0) as u64;
+
+    if s.config.search_backend == SearchBackend::Scry {
+        if is_empty_query {
+            return recent_changelog_mongo_response(&s, mongo_filter, skip, limit, debug).await;
+        }
+        let query_str = raw_query.as_deref().unwrap_or("");
+        let related_context_ids = fetch_related_context_ids_scry(&s, query_str).await?;
+        let mut scry_req = json!({
+            "query": query_str,
+            "limit": limit,
+            "offset": (page - 1).saturating_mul(limit),
+            "relatedContextIds": related_context_ids,
+            "excludeTypes": ["file", "achievements"],
+        });
+        if let Some(id_val) = id.as_deref().filter(|v| !v.is_empty()) {
+            scry_req["id"] = json!(id_val);
+        }
+        if let Some(type_val) = context_type.as_deref().filter(|v| !v.is_empty()) {
+            scry_req["type"] = json!(type_val);
+        }
+        let response = s.scry.search_changelog(&scry_req).await?;
+        let mut hits: Vec<Value> = response
+            .get("hits")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        hydrate_changelog_values(&s, &mut hits).await;
+        enrich_changelog_search_documents(&s, &mut hits).await;
+        let estimated_total_hits = response["total"].as_u64().unwrap_or(0);
+        let took_ms = response.get("tookMs").cloned();
+        return finalize_changelog_search_response(
+            &s,
+            hits,
+            estimated_total_hits,
+            took_ms,
+            query_str,
+            &related_context_ids,
+            mongo_filter,
+            id.as_deref(),
+            skip,
+            limit,
+            scry_req,
+            debug,
+        )
+        .await;
+    }
 
     let mut must = Vec::new();
     let mut filter = Vec::new();
@@ -369,38 +567,9 @@ async fn changelog(State(s): State<AppState>, uri: Uri) -> Result<Response> {
         { "term": { "metadata.contextType.keyword": "file" } },
         { "term": { "metadata.contextType.keyword": "achievements" } }
     ]);
-    let mongo_filter = changelog_mongo_filter(id.as_deref(), context_type.as_deref());
-    let skip = ((page - 1).saturating_mul(limit)).max(0) as u64;
 
-    if raw_query
-        .as_deref()
-        .is_none_or(|q| trim_js_whitespace(q).is_empty())
-    {
-        let started_at = (s.now)();
-        let find_opts = MongoFindOptions {
-            sort: Some(doc! { "timestamp": -1 }),
-            skip: Some(skip),
-            limit: Some(limit),
-            ..Default::default()
-        };
-        let (total_res, hits_res) = tokio::join!(
-            s.mongo
-                .count_documents("changelogs_v2", mongo_filter.clone()),
-            s.mongo.find_many("changelogs_v2", mongo_filter, find_opts),
-        );
-        let estimated_total_hits = total_res?;
-        let mongo_hits = hits_res?;
-        let mut hits = mongo_changelog_hits(mongo_hits);
-        enrich_changelog_search_documents(&s, &mut hits).await;
-        let elapsed_ms = ((s.now)() - started_at).num_milliseconds().max(0);
-        return Ok(changelog_response(
-            hits,
-            estimated_total_hits,
-            Some(json!(elapsed_ms)),
-            "",
-            None,
-            debug,
-        ));
+    if is_empty_query {
+        return recent_changelog_mongo_response(&s, mongo_filter, skip, limit, debug).await;
     }
 
     let query_str = raw_query.as_deref().unwrap_or("");
@@ -479,68 +648,21 @@ async fn changelog(State(s): State<AppState>, uri: Uri) -> Result<Response> {
             async move { scry.search_changelog(&scry_req).await },
         );
     }
-    let sample_len = related_context_ids.len().min(10);
-
-    if estimated_total_hits == 0 && !related_context_ids.is_empty() {
-        let mut fallback_filter = mongo_filter;
-        let ids_bson: Vec<Bson> = related_context_ids
-            .iter()
-            .cloned()
-            .map(Bson::String)
-            .collect();
-        fallback_filter.insert("metadata.contextId", doc! { "$in": ids_bson });
-        if let Some(id_val) = id.as_deref().filter(|v| !v.is_empty()) {
-            fallback_filter.insert("metadata.contextId", id_val);
-        }
-        let find_opts = MongoFindOptions {
-            sort: Some(doc! { "timestamp": -1 }),
-            skip: Some(skip),
-            limit: Some(limit),
-            ..Default::default()
-        };
-        let (total_res, docs_res) = tokio::join!(
-            s.mongo
-                .count_documents("changelogs_v2", fallback_filter.clone()),
-            s.mongo
-                .find_many("changelogs_v2", fallback_filter, find_opts),
-        );
-        let fallback_total = total_res?;
-        let fallback_docs = docs_res?;
-        let mut fallback_hits = mongo_changelog_hits(fallback_docs);
-        enrich_changelog_search_documents(&s, &mut fallback_hits).await;
-        let debug_info = debug.then(|| {
-            json!({
-                "usedMongoFallback": true,
-                "relatedContextIdsCount": related_context_ids.len(),
-                "relatedContextIdsSample": &related_context_ids[..sample_len],
-                "queryBody": query_body,
-            })
-        });
-        return Ok(changelog_response(
-            fallback_hits,
-            fallback_total,
-            took,
-            query_str,
-            debug_info,
-            debug,
-        ));
-    }
-
-    let debug_info = debug.then(|| {
-        json!({
-            "relatedContextIdsCount": related_context_ids.len(),
-            "relatedContextIdsSample": &related_context_ids[..sample_len],
-            "queryBody": query_body,
-        })
-    });
-    Ok(changelog_response(
+    finalize_changelog_search_response(
+        &s,
         hits,
         estimated_total_hits,
         took,
         query_str,
-        debug_info,
+        &related_context_ids,
+        mongo_filter,
+        id.as_deref(),
+        skip,
+        limit,
+        query_body,
         debug,
-    ))
+    )
+    .await
 }
 
 const INVALID_NL_BODY_MSG: &str = "Invalid body. Provide a query between 1 and 500 characters and an optional topK between 1 and 50.";
@@ -911,7 +1033,8 @@ mod tests {
     use axum::{body::Body, http::Request};
     use egdata_api_test_support::capture_response;
     use egdata_core::ports::{
-        MongoFindOptions, MongoStorePort, OpenSearchPort, ResponseCachePort, VectorizePort,
+        MongoFindOptions, MongoStorePort, OpenSearchPort, ResponseCachePort, ScryPort,
+        VectorizePort,
     };
     use std::sync::{Arc, Mutex};
     use tower::ServiceExt;
@@ -1088,6 +1211,62 @@ mod tests {
                 "body": body
             }))
             .map_err(|_| CoreError::Upstream("opensearch failed".into()))
+        }
+    }
+
+    #[async_trait]
+    impl ScryPort for ExtraReads {
+        async fn search_offers(&self, _: &Value) -> std::result::Result<Value, CoreError> {
+            Err(CoreError::Internal("unexpected search_offers".into()))
+        }
+        async fn search_facets(&self, _: &Value) -> std::result::Result<Value, CoreError> {
+            Err(CoreError::Internal("unexpected search_facets".into()))
+        }
+        async fn autocomplete(
+            &self,
+            _: &str,
+            _: usize,
+            _: &str,
+            _: &str,
+            _: Option<&str>,
+        ) -> std::result::Result<Value, CoreError> {
+            Err(CoreError::Internal("unexpected autocomplete".into()))
+        }
+        async fn multisearch_offers(&self, body: &Value) -> std::result::Result<Value, CoreError> {
+            self.replay(json!({
+                "service": "scry",
+                "method": "multisearch_offers",
+                "body": body
+            }))
+            .map_err(|_| CoreError::Upstream("scry multisearch_offers failed".into()))
+        }
+        async fn multisearch_items(&self, body: &Value) -> std::result::Result<Value, CoreError> {
+            self.replay(json!({
+                "service": "scry",
+                "method": "multisearch_items",
+                "body": body
+            }))
+            .map_err(|_| CoreError::Upstream("scry multisearch_items failed".into()))
+        }
+        async fn multisearch_sellers(&self, _: &Value) -> std::result::Result<Value, CoreError> {
+            Err(CoreError::Internal("unexpected multisearch_sellers".into()))
+        }
+        async fn search_free_games(&self, _: &Value) -> std::result::Result<Value, CoreError> {
+            Err(CoreError::Internal("unexpected search_free_games".into()))
+        }
+        async fn search_hardware(&self, _: &Value) -> std::result::Result<Value, CoreError> {
+            Err(CoreError::Internal("unexpected search_hardware".into()))
+        }
+        async fn search_semantic(&self, _: &Value) -> std::result::Result<Value, CoreError> {
+            Err(CoreError::Internal("unexpected search_semantic".into()))
+        }
+        async fn search_changelog(&self, body: &Value) -> std::result::Result<Value, CoreError> {
+            self.replay(json!({
+                "service": "scry",
+                "method": "search_changelog",
+                "body": body
+            }))
+            .map_err(|_| CoreError::Upstream("scry search_changelog failed".into()))
         }
     }
 
@@ -1349,5 +1528,290 @@ mod tests {
                 .await
                 .is_err()
         );
+    }
+
+    #[tokio::test]
+    async fn scry_changelog_search_supports_offset_enrichment_debug_and_fallback() {
+        // 1) Non-empty query on page=2 with type, id, debug=1, hydration, and document enrichment
+        let reads = Arc::new(ExtraReads {
+            name: "scry-changelog-page2".into(),
+            remaining: Mutex::new(vec![
+                json!({
+                    "call": {
+                        "service": "scry",
+                        "method": "multisearch_offers",
+                        "body": { "query": "cyber", "filters": { "limit": 100, "fields": "card" } }
+                    },
+                    "result": {
+                        "hits": [
+                            { "id": "offer-1" },
+                            { "id": "offer-2" },
+                            { "id": "" }
+                        ]
+                    }
+                }),
+                json!({
+                    "call": {
+                        "service": "scry",
+                        "method": "multisearch_items",
+                        "body": { "query": "cyber", "limit": 100 }
+                    },
+                    "result": {
+                        "hits": [
+                            { "id": "offer-2" },
+                            { "id": "item-1" }
+                        ]
+                    }
+                }),
+                json!({
+                    "call": {
+                        "service": "scry",
+                        "method": "search_changelog",
+                        "body": {
+                            "query": "cyber",
+                            "limit": 5,
+                            "offset": 5,
+                            "relatedContextIds": ["offer-1", "offer-2", "item-1"],
+                            "excludeTypes": ["file", "achievements"],
+                            "id": "offer-1",
+                            "type": "offer"
+                        }
+                    },
+                    "result": {
+                        "total": 12,
+                        "tookMs": 7,
+                        "hits": [{
+                            "_id": "cl-1",
+                            "timestamp": "2026-12-01T00:00:00.000Z",
+                            "metadata": {
+                                "contextType": "offer",
+                                "contextId": "offer-1",
+                                "changes": [{
+                                    "changeType": "update",
+                                    "field": "title",
+                                    "oldValue": null,
+                                    "newValue": null,
+                                    "oldValueRaw": "\"Old Title\"",
+                                    "newValueRaw": "\"New Title\""
+                                }]
+                            }
+                        }]
+                    }
+                }),
+                json!({
+                    "call": {
+                        "collection": "changelogs_v2",
+                        "method": "many",
+                        "query": { "_id": { "$in": ["cl-1"] } },
+                        "options": {}
+                    },
+                    "result": []
+                }),
+                json!({
+                    "call": {
+                        "collection": "offers",
+                        "method": "one",
+                        "query": { "id": { "$eq": "offer-1" } },
+                        "options": {}
+                    },
+                    "result": { "_id": "mongo-offer-1", "id": "offer-1", "title": "Cyber Game" }
+                }),
+            ]),
+        });
+        let mut state = test_app_state(ApiConfig {
+            search_backend: SearchBackend::Scry,
+            ..ApiConfig::default()
+        });
+        state.mongo = reads.clone();
+        state.scry = reads.clone();
+
+        let app = egdata_api::runtime::application(state);
+        let resp = capture_response(
+            app.oneshot(
+                Request::get("/search/changelog?query=cyber&page=2&limit=5&type=offer&id=offer-1&debug=1")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+        )
+        .await;
+        assert_eq!(resp["status"], 200);
+        assert_eq!(resp["headers"]["cache-control"], "no-store");
+        assert_eq!(resp["body"]["estimatedTotalHits"], 12);
+        assert_eq!(resp["body"]["processingTimeMs"], 7);
+        assert_eq!(resp["body"]["query"], "cyber");
+        assert_eq!(resp["body"]["hits"][0]["_id"], "cl-1");
+        assert_eq!(
+            resp["body"]["hits"][0]["metadata"]["changes"][0]["oldValue"],
+            "Old Title"
+        );
+        assert_eq!(
+            resp["body"]["hits"][0]["metadata"]["changes"][0]["newValue"],
+            "New Title"
+        );
+        assert_eq!(resp["body"]["hits"][0]["document"]["id"], "offer-1");
+        assert_eq!(resp["body"]["hits"][0]["document"]["title"], "Cyber Game");
+        assert_eq!(resp["body"]["debug"]["relatedContextIdsCount"], 3);
+        assert_eq!(
+            resp["body"]["debug"]["relatedContextIdsSample"],
+            json!(["offer-1", "offer-2", "item-1"])
+        );
+        assert_eq!(resp["body"]["debug"]["queryBody"]["offset"], 5);
+        assert_eq!(resp["body"]["debug"]["queryBody"]["id"], "offer-1");
+        assert_eq!(resp["body"]["debug"]["queryBody"]["type"], "offer");
+        assert!(reads.remaining.lock().unwrap().is_empty());
+
+        // 2) Scry returns 0 hits with non-empty relatedContextIds -> Mongo fallback + usedMongoFallback debug
+        let fallback_reads = Arc::new(ExtraReads {
+            name: "scry-changelog-fallback".into(),
+            remaining: Mutex::new(vec![
+                json!({
+                    "call": {
+                        "service": "scry",
+                        "method": "multisearch_offers",
+                        "body": { "query": "cyber", "filters": { "limit": 100, "fields": "card" } }
+                    },
+                    "result": { "hits": [{ "id": "offer-9" }] }
+                }),
+                json!({
+                    "call": {
+                        "service": "scry",
+                        "method": "multisearch_items",
+                        "body": { "query": "cyber", "limit": 100 }
+                    },
+                    "result": { "hits": [] }
+                }),
+                json!({
+                    "call": {
+                        "service": "scry",
+                        "method": "search_changelog",
+                        "body": {
+                            "query": "cyber",
+                            "limit": 10,
+                            "offset": 0,
+                            "relatedContextIds": ["offer-9"],
+                            "excludeTypes": ["file", "achievements"]
+                        }
+                    },
+                    "result": { "total": 0, "tookMs": 3, "hits": [] }
+                }),
+                json!({
+                    "call": {
+                        "collection": "changelogs_v2",
+                        "method": "count",
+                        "query": {
+                            "metadata.contextType": { "$nin": ["file", "achievements"] },
+                            "metadata.contextId": { "$in": ["offer-9"] }
+                        },
+                        "options": {}
+                    },
+                    "result": 1
+                }),
+                json!({
+                    "call": {
+                        "collection": "changelogs_v2",
+                        "method": "many",
+                        "query": {
+                            "metadata.contextType": { "$nin": ["file", "achievements"] },
+                            "metadata.contextId": { "$in": ["offer-9"] }
+                        },
+                        "options": {
+                            "sort": { "timestamp": -1 },
+                            "skip": 0,
+                            "limit": 10
+                        }
+                    },
+                    "result": [{
+                        "_id": "cl-fb-1",
+                        "metadata": { "contextType": "item", "contextId": "item-9" }
+                    }]
+                }),
+                json!({
+                    "call": {
+                        "collection": "items",
+                        "method": "one",
+                        "query": { "id": { "$eq": "item-9" } },
+                        "options": {}
+                    },
+                    "result": { "_id": "mongo-item-9", "id": "item-9", "title": "Cyber Item" }
+                }),
+            ]),
+        });
+        let mut fb_state = test_app_state(ApiConfig {
+            search_backend: SearchBackend::Scry,
+            ..ApiConfig::default()
+        });
+        fb_state.mongo = fallback_reads.clone();
+        fb_state.scry = fallback_reads.clone();
+
+        let fb_resp = capture_response(
+            egdata_api::runtime::application(fb_state)
+                .oneshot(
+                    Request::get("/search/changelog?query=cyber&debug=1")
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(fb_resp["status"], 200);
+        assert_eq!(fb_resp["body"]["estimatedTotalHits"], 1);
+        assert_eq!(fb_resp["body"]["hits"][0]["_id"], "cl-fb-1");
+        assert_eq!(fb_resp["body"]["hits"][0]["document"]["id"], "item-9");
+        assert_eq!(fb_resp["body"]["debug"]["usedMongoFallback"], true);
+        assert!(fallback_reads.remaining.lock().unwrap().is_empty());
+
+        // 3) Empty/whitespace query in Scry mode still uses Mongo fast-path without calling Scry
+        let empty_reads = Arc::new(ExtraReads {
+            name: "scry-changelog-empty".into(),
+            remaining: Mutex::new(vec![
+                json!({
+                    "call": {
+                        "collection": "changelogs_v2",
+                        "method": "count",
+                        "query": { "metadata.contextType": { "$nin": ["file", "achievements"] } },
+                        "options": {}
+                    },
+                    "result": 0
+                }),
+                json!({
+                    "call": {
+                        "collection": "changelogs_v2",
+                        "method": "many",
+                        "query": { "metadata.contextType": { "$nin": ["file", "achievements"] } },
+                        "options": { "sort": { "timestamp": -1 }, "skip": 0, "limit": 10 }
+                    },
+                    "result": []
+                }),
+            ]),
+        });
+        let mut empty_state = test_app_state(ApiConfig {
+            search_backend: SearchBackend::Scry,
+            ..ApiConfig::default()
+        });
+        empty_state.now = || "2026-11-17T00:00:00Z".parse().unwrap();
+        empty_state.mongo = empty_reads.clone();
+        empty_state.scry = empty_reads.clone();
+
+        let empty_resp = capture_response(
+            egdata_api::runtime::application(empty_state)
+                .oneshot(
+                    Request::get("/search/changelog?query=%20%20")
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(empty_resp["status"], 200);
+        assert_eq!(
+            empty_resp["headers"]["cache-control"],
+            "public, max-age=60"
+        );
+        assert_eq!(empty_resp["body"]["estimatedTotalHits"], 0);
+        assert!(empty_reads.remaining.lock().unwrap().is_empty());
     }
 }

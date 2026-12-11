@@ -8,7 +8,7 @@ use super::{
     common::*,
     system::selected_country,
 };
-use crate::state::AppState;
+use crate::state::{AppState, SearchBackend};
 use axum::{
     extract::{Path, State},
     http::{HeaderMap, Uri},
@@ -280,8 +280,13 @@ async fn autocomplete(State(state): State<AppState>, uri: Uri) -> Result<Respons
     let (_, limit) = requested_page(&q, 10.);
     let limit_key = format_js_number(limit);
     let encoded_query = BASE64_STANDARD.encode(search_query.as_bytes());
+    let cache_prefix = if state.config.search_backend == SearchBackend::Scry {
+        "scry:autocomplete"
+    } else {
+        "autocomplete"
+    };
     let cache_key = format!(
-        "autocomplete:{encoded_query}:{limit_key}:{}:v0.1",
+        "{cache_prefix}:{encoded_query}:{limit_key}:{}:v0.1",
         locale_cache_segment(&locale)
     );
 
@@ -290,6 +295,31 @@ async fn autocomplete(State(state): State<AppState>, uri: Uri) -> Result<Respons
     }
 
     let start = (state.now)();
+    if state.config.search_backend == SearchBackend::Scry {
+        if !(limit > 0.) {
+            return Ok(ok(&json!({"elements": [], "total": 0})));
+        }
+        let scry_resp = state
+            .scry
+            .autocomplete(search_query, limit as usize, &locale, "US", Some("full"))
+            .await?;
+        let mut elements = scry_resp
+            .get("hits")
+            .and_then(Value::as_array)
+            .cloned()
+            .ok_or(Error::Internal)?;
+        for hit in &mut elements {
+            if let Some(obj) = hit.as_object_mut() {
+                obj.remove("price");
+            }
+        }
+        let total = scry_resp["total"].as_u64().unwrap_or(0);
+        let response = json!({"elements": elements, "total": total});
+        if !elements.is_empty() {
+            store(&state, &cache_key, &response, 60).await?;
+        }
+        return Ok(timing(ok(&response), (state.now)(), start));
+    }
     let search_expr = search_query
         .split(' ')
         .map(|part| format!("\"{}\"", egdata_core::v1::trim_js_whitespace(part)))
@@ -959,5 +989,193 @@ mod tests {
         let generic_only = doc! { "ageGatings": { "Generic": { "gameRating": "12+" } } };
         assert_eq!(resolve_age_rating(Some(&generic_only), "SA"), Value::Null);
         assert_eq!(resolve_age_rating(Some(&generic_only), "TW"), Value::Null);
+    }
+
+    #[tokio::test]
+    async fn scry_autocomplete_routes_to_scry_strips_price_and_caches() {
+        use crate::state::ApiConfig;
+        use crate::test_support::test_app_state;
+        use async_trait::async_trait;
+        use axum::{body::Body, http::Request};
+        use egdata_api_test_support::capture_response;
+        use egdata_core::error::CoreError;
+        use egdata_core::ports::{ResponseCachePort, ScryPort};
+        use std::sync::{Arc, Mutex};
+        use tower::ServiceExt;
+
+        #[derive(Default)]
+        struct AcMock {
+            calls: Mutex<Vec<(String, usize, String, String, Option<String>)>>,
+            cache: Mutex<HashMap<String, String>>,
+            cache_sets: Mutex<Vec<(String, u64)>>,
+        }
+
+        #[async_trait]
+        impl ScryPort for AcMock {
+            async fn search_offers(&self, _: &Value) -> std::result::Result<Value, CoreError> {
+                unreachable!()
+            }
+            async fn search_facets(&self, _: &Value) -> std::result::Result<Value, CoreError> {
+                unreachable!()
+            }
+            async fn autocomplete(
+                &self,
+                query: &str,
+                limit: usize,
+                locale: &str,
+                region: &str,
+                fields: Option<&str>,
+            ) -> std::result::Result<Value, CoreError> {
+                self.calls.lock().unwrap().push((
+                    query.to_owned(),
+                    limit,
+                    locale.to_owned(),
+                    region.to_owned(),
+                    fields.map(str::to_owned),
+                ));
+                if query == "empty" {
+                    return Ok(json!({ "total": 0, "hits": [] }));
+                }
+                Ok(json!({
+                    "total": 1,
+                    "hits": [{
+                        "_id": "mongo-a",
+                        "id": "offer-a",
+                        "namespace": "ns-a",
+                        "title": "Alpha Game",
+                        "price": { "offerId": "offer-a", "region": "US" },
+                        "locale": locale,
+                        "localeStatus": "canonical"
+                    }]
+                }))
+            }
+            async fn multisearch_offers(&self, _: &Value) -> std::result::Result<Value, CoreError> {
+                unreachable!()
+            }
+            async fn multisearch_items(&self, _: &Value) -> std::result::Result<Value, CoreError> {
+                unreachable!()
+            }
+            async fn multisearch_sellers(&self, _: &Value) -> std::result::Result<Value, CoreError> {
+                unreachable!()
+            }
+            async fn search_free_games(&self, _: &Value) -> std::result::Result<Value, CoreError> {
+                unreachable!()
+            }
+            async fn search_hardware(&self, _: &Value) -> std::result::Result<Value, CoreError> {
+                unreachable!()
+            }
+            async fn search_semantic(&self, _: &Value) -> std::result::Result<Value, CoreError> {
+                unreachable!()
+            }
+            async fn search_changelog(&self, _: &Value) -> std::result::Result<Value, CoreError> {
+                unreachable!()
+            }
+        }
+
+        #[async_trait]
+        impl ResponseCachePort for AcMock {
+            async fn get(&self, key: &str) -> std::result::Result<Option<String>, CoreError> {
+                Ok(self.cache.lock().unwrap().get(key).cloned())
+            }
+            async fn set(&self, key: &str, val: &str, ttl: u64) -> std::result::Result<(), CoreError> {
+                self.cache.lock().unwrap().insert(key.to_owned(), val.to_owned());
+                self.cache_sets.lock().unwrap().push((key.to_owned(), ttl));
+                Ok(())
+            }
+            async fn del(&self, _: &str) -> std::result::Result<(), CoreError> {
+                Ok(())
+            }
+            async fn ping(&self) -> std::result::Result<bool, CoreError> {
+                Ok(true)
+            }
+        }
+
+        let mock = Arc::new(AcMock::default());
+        let mut state = test_app_state(ApiConfig {
+            search_backend: SearchBackend::Scry,
+            ..ApiConfig::default()
+        });
+        state.now = || "2026-11-17T00:00:00Z".parse().unwrap();
+        state.scry = mock.clone();
+        state.cache = mock.clone();
+        let app = egdata_api::runtime::application(state);
+
+        // 1) Non-positive limit short-circuits before calling Scry
+        let neg_resp = capture_response(
+            app.clone()
+                .oneshot(
+                    Request::get("/autocomplete?query=epic&limit=-2")
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(neg_resp["status"], 200);
+        assert_eq!(neg_resp["body"], json!({ "elements": [], "total": 0 }));
+        assert!(mock.calls.lock().unwrap().is_empty());
+
+        // 2) Populated query calls Scry with fields=full, strips "price", and caches under scry:autocomplete:*
+        let raw_resp = app
+            .clone()
+            .oneshot(
+                Request::get("/autocomplete?query=epic+game&limit=5")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert!(raw_resp.headers().get("server-timing").is_some());
+        let resp = capture_response(raw_resp).await;
+        assert_eq!(resp["status"], 200);
+        assert_eq!(resp["body"]["total"], 1);
+        assert_eq!(resp["body"]["elements"][0]["id"], "offer-a");
+        assert!(resp["body"]["elements"][0].get("price").is_none());
+        assert_eq!(
+            mock.calls.lock().unwrap().as_slice(),
+            &[(
+                "epic game".into(),
+                5,
+                "en-US".into(),
+                "US".into(),
+                Some("full".into())
+            )]
+        );
+        assert_eq!(
+            mock.cache_sets.lock().unwrap().as_slice(),
+            &[("scry:autocomplete:ZXBpYyBnYW1l:5:locale:en-US:v0.1".into(), 60)]
+        );
+
+        // 3) Second request hits cache without calling Scry again
+        let cached_resp = capture_response(
+            app.clone()
+                .oneshot(
+                    Request::get("/autocomplete?query=epic+game&limit=5")
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(cached_resp["status"], 200);
+        assert_eq!(cached_resp["body"], resp["body"]);
+        assert_eq!(mock.calls.lock().unwrap().len(), 1);
+
+        // 4) Empty hits are not cached
+        let empty_resp = capture_response(
+            app.oneshot(
+                Request::get("/autocomplete?query=empty&limit=5")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+        )
+        .await;
+        assert_eq!(empty_resp["status"], 200);
+        assert_eq!(empty_resp["body"], json!({ "elements": [], "total": 0 }));
+        assert_eq!(mock.cache_sets.lock().unwrap().len(), 1);
     }
 }

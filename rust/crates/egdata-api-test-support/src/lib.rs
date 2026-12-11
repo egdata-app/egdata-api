@@ -183,6 +183,7 @@ impl ScryPort for StubPorts {
         _l: usize,
         _loc: &str,
         _r: &str,
+        _f: Option<&str>,
     ) -> Result<Value, CoreError> {
         Ok(json!({ "total": 0, "hits": [], "hasMore": false, "nextSearchAfter": null, "tookMs": 0 }))
     }

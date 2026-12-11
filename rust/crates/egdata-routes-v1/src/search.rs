@@ -4721,7 +4721,14 @@ mod tests {
                 "tookMs": 1
             }))
         }
-        async fn autocomplete(&self, _: &str, _: usize, _: &str, _: &str) -> Result<Value, CoreError> {
+        async fn autocomplete(
+            &self,
+            _: &str,
+            _: usize,
+            _: &str,
+            _: &str,
+            _: Option<&str>,
+        ) -> Result<Value, CoreError> {
             Ok(json!({"total": 0, "hits": [], "hasMore": false, "tookMs": 0}))
         }
         async fn multisearch_offers(&self, _: &Value) -> Result<Value, CoreError> {
@@ -4989,7 +4996,14 @@ mod tests {
         async fn search_facets(&self, _: &Value) -> Result<Value, CoreError> {
             Ok(self.payload.clone())
         }
-        async fn autocomplete(&self, _: &str, _: usize, _: &str, _: &str) -> Result<Value, CoreError> {
+        async fn autocomplete(
+            &self,
+            _: &str,
+            _: usize,
+            _: &str,
+            _: &str,
+            _: Option<&str>,
+        ) -> Result<Value, CoreError> {
             Ok(self.payload.clone())
         }
         async fn multisearch_offers(&self, _: &Value) -> Result<Value, CoreError> {

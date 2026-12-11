@@ -14,7 +14,8 @@ use super::{
         serialize_priced_offers,
     },
 };
-use crate::state::AppState;
+use crate::state::{AppState, SearchBackend};
+use egdata_http_core::shared::scry_adapter::{backend_cache_namespace, require_scry_hits};
 use axum::{
     extract::{Path, Request, State},
     response::Response,
@@ -26,7 +27,8 @@ use egdata_core::{
         CursorBinding, CursorSortValue, MongoSortField, NullsOrder, ProblemError, ProblemIssue,
         SortDirection, decode_cursor_with, encode_cursor_with, mongo_keyset_filter,
         mongo_sort_spec, page_meta, parse_pagination_map, regional_params,
-        serialization::js_string, serialize_offer, serialize_value, trim_js_whitespace, trim_page,
+        serialization::{js_string, serialize_json_offer}, serialize_offer, serialize_value,
+        service_unavailable, trim_js_whitespace, trim_page,
     },
 };
 use serde_json::{Value, json};
@@ -309,18 +311,43 @@ async fn autocomplete(State(state): State<AppState>, request: Request) -> Respon
         Ok(value) => value.locale,
         Err(error) => return fail(&request, &error),
     };
-    let search = search_query
-        .split(' ')
-        .map(|part| format!("\"{}\"", trim_js_whitespace(part)))
-        .collect::<Vec<_>>()
-        .join(" | ");
-    let text_filter = doc! {"$text":{"$search":&search,"$language":"en"}};
+    let cache_ns = backend_cache_namespace("catalog.autocomplete", state.config.search_backend);
     let value = cache_or_compute(
         &state,
-        "catalog.autocomplete",
+        &cache_ns,
         BTreeMap::from([("query", json!(search_query)), ("limit", json!(limit)), ("locale", json!(locale))]),
         60,
         || async {
+            if state.config.search_backend == SearchBackend::Scry {
+                if limit <= 0 {
+                    return Ok(json!({"elements": [], "total": 0}));
+                }
+                let scry_unavailable = || {
+                    service_unavailable(
+                        "SEARCH_UNAVAILABLE",
+                        "Autocomplete search is temporarily unavailable. Please retry shortly.",
+                    )
+                    .with_headers(BTreeMap::from([("Retry-After".into(), "1".into())]))
+                };
+                let scry_resp = state
+                    .scry
+                    .autocomplete(search_query, limit as usize, &locale, "US", Some("full"))
+                    .await
+                    .map_err(|_| scry_unavailable())?;
+                let hits = require_scry_hits(&scry_resp).ok_or_else(scry_unavailable)?;
+                let total = scry_resp["total"].as_u64().unwrap_or(0);
+                let elements: Vec<Value> = hits
+                    .iter()
+                    .map(|hit| serialize_json_offer(hit, None, true))
+                    .collect();
+                return Ok(json!({"elements": elements, "total": total}));
+            }
+            let search = search_query
+                .split(' ')
+                .map(|part| format!("\"{}\"", trim_js_whitespace(part)))
+                .collect::<Vec<_>>()
+                .join(" | ");
+            let text_filter = doc! {"$text":{"$search":&search,"$language":"en"}};
             let offers = state.mongo.find_many("offers", text_filter.clone(), MongoFindOptions { limit: Some(limit), sort: Some(doc! {"score":{"$meta":"textScore"},"offerType":-1,"lastModifiedDate":-1}), collation: Some(doc! {"locale":"en","strength":1}), ..Default::default() }).await.map_err(|_| internal_error())?;
             let localized = localize_ordered_rows(&state,&offers,&locale).await?;
             let total = state.mongo.count_documents_with_options("offers", text_filter, Some(doc! {"collation":{"locale":"en","strength":1}})).await.map_err(|_| internal_error())?;
@@ -1164,5 +1191,238 @@ mod oracle_tests {
             assert_eq!(actual, case["response"], "fixture {case_name}");
             store.assert_finished();
         }
+    }
+
+    #[tokio::test]
+    async fn scry_v1_autocomplete_serializes_full_offers_caches_and_handles_errors() {
+        use async_trait::async_trait;
+        use egdata_core::error::CoreError;
+        use egdata_core::ports::{ResponseCachePort, ScryPort};
+        use std::sync::Mutex;
+
+        #[derive(Default)]
+        struct V1AcMock {
+            calls: Mutex<Vec<(String, usize, String, String, Option<String>)>>,
+            cache: Mutex<HashMap<String, String>>,
+            fail_next: Mutex<bool>,
+        }
+
+        #[async_trait]
+        impl ScryPort for V1AcMock {
+            async fn search_offers(&self, _: &Value) -> Result<Value, CoreError> {
+                unreachable!()
+            }
+            async fn search_facets(&self, _: &Value) -> Result<Value, CoreError> {
+                unreachable!()
+            }
+            async fn autocomplete(
+                &self,
+                query: &str,
+                limit: usize,
+                locale: &str,
+                region: &str,
+                fields: Option<&str>,
+            ) -> Result<Value, CoreError> {
+                self.calls.lock().unwrap().push((
+                    query.to_owned(),
+                    limit,
+                    locale.to_owned(),
+                    region.to_owned(),
+                    fields.map(str::to_owned),
+                ));
+                if *self.fail_next.lock().unwrap() {
+                    return Err(CoreError::Upstream("scry down".into()));
+                }
+                let mut hit: Value = serde_json::from_str(
+                    r#"{
+                        "_id": "mongo-offer-a",
+                        "id": "offer-a",
+                        "namespace": "ns-a",
+                        "title": "Un Jeu",
+                        "description": "Description FR",
+                        "longDescription": null,
+                        "offerType": "BASE_GAME",
+                        "effectiveDate": null,
+                        "creationDate": "2026-10-01T00:00:00.000Z",
+                        "lastModifiedDate": "2026-10-02T00:00:00.000Z",
+                        "isCodeRedemptionOnly": false,
+                        "keyImages": [],
+                        "currentPrice": null,
+                        "seller": { "id": "s1", "name": "Epic" },
+                        "productSlug": "a-game",
+                        "offerMappings": [],
+                        "urlSlug": "a-game",
+                        "url": null,
+                        "tags": [],
+                        "items": [],
+                        "categories": [],
+                        "developerDisplayName": "Dev",
+                        "publisherDisplayName": "Pub",
+                        "prePurchase": null,
+                        "releaseDate": null,
+                        "pcReleaseDate": null,
+                        "viewableDate": null,
+                        "expiryDate": null,
+                        "countriesBlacklist": [],
+                        "countriesWhitelist": [],
+                        "refundType": null,
+                        "customAttributes": {
+                            "developerName": { "type": "STRING", "value": "Dev" }
+                        },
+                        "price": { "offerId": "offer-a", "region": "US" },
+                        "localeStatus": "localized",
+                        "canonicalLocale": "en-US",
+                        "localization": {
+                            "source": "epic",
+                            "fetchedAt": "2026-06-04T00:00:00.000Z"
+                        }
+                    }"#,
+                )
+                .unwrap();
+                hit["locale"] = json!(locale);
+                Ok(json!({ "total": 1, "hits": [hit] }))
+            }
+            async fn multisearch_offers(&self, _: &Value) -> Result<Value, CoreError> {
+                unreachable!()
+            }
+            async fn multisearch_items(&self, _: &Value) -> Result<Value, CoreError> {
+                unreachable!()
+            }
+            async fn multisearch_sellers(&self, _: &Value) -> Result<Value, CoreError> {
+                unreachable!()
+            }
+            async fn search_free_games(&self, _: &Value) -> Result<Value, CoreError> {
+                unreachable!()
+            }
+            async fn search_hardware(&self, _: &Value) -> Result<Value, CoreError> {
+                unreachable!()
+            }
+            async fn search_semantic(&self, _: &Value) -> Result<Value, CoreError> {
+                unreachable!()
+            }
+            async fn search_changelog(&self, _: &Value) -> Result<Value, CoreError> {
+                unreachable!()
+            }
+        }
+
+        #[async_trait]
+        impl ResponseCachePort for V1AcMock {
+            async fn get(&self, key: &str) -> Result<Option<String>, CoreError> {
+                Ok(self.cache.lock().unwrap().get(key).cloned())
+            }
+            async fn set(&self, key: &str, val: &str, _: u64) -> Result<(), CoreError> {
+                self.cache.lock().unwrap().insert(key.to_owned(), val.to_owned());
+                Ok(())
+            }
+            async fn del(&self, _: &str) -> Result<(), CoreError> {
+                Ok(())
+            }
+            async fn ping(&self) -> Result<bool, CoreError> {
+                Ok(true)
+            }
+        }
+
+        let mock = Arc::new(V1AcMock::default());
+        let mut state = test_app_state(ApiConfig {
+            search_backend: SearchBackend::Scry,
+            ..ApiConfig::default()
+        });
+        state.scry = mock.clone();
+        state.cache = mock.clone();
+        state.now = fixture_now;
+        let app = crate::router(&state).with_state(state);
+
+        // 1) Non-positive limit returns empty without calling Scry
+        let neg_req = axum::http::Request::builder()
+            .method("GET")
+            .uri("/v1/autocomplete?query=game&limit=-1")
+            .header("x-egdata-key-id", "key_test")
+            .header("x-egdata-key-tier", "free")
+            .header("x-request-id", "req_test")
+            .body(axum::body::Body::empty())
+            .unwrap();
+        let neg_actual =
+            egdata_api_test_support::capture_response(app.clone().oneshot(neg_req).await.unwrap())
+                .await;
+        assert_eq!(neg_actual["status"], 200);
+        assert_eq!(neg_actual["body"]["data"], json!([]));
+        assert_eq!(neg_actual["body"]["meta"]["total"], 0);
+        assert!(mock.calls.lock().unwrap().is_empty());
+
+        // 2) Populated query calls Scry with fields=full, serializes 32+ offer fields with price=null
+        let req = axum::http::Request::builder()
+            .method("GET")
+            .uri("/v1/autocomplete?query=game&limit=5&locale=fr-FR")
+            .header("x-egdata-key-id", "key_test")
+            .header("x-egdata-key-tier", "free")
+            .header("x-request-id", "req_test")
+            .body(axum::body::Body::empty())
+            .unwrap();
+        let actual =
+            egdata_api_test_support::capture_response(app.clone().oneshot(req).await.unwrap())
+                .await;
+        assert_eq!(actual["status"], 200);
+        assert_eq!(actual["body"]["meta"]["total"], 1);
+        assert_eq!(actual["body"]["meta"]["locale"], "fr-FR");
+        let elem = &actual["body"]["data"][0];
+        assert_eq!(elem["_id"], "mongo-offer-a");
+        assert_eq!(elem["id"], "offer-a");
+        assert_eq!(elem["title"], "Un Jeu");
+        assert_eq!(elem["price"], Value::Null);
+        assert_eq!(elem["locale"], "fr-FR");
+        assert_eq!(elem["localeStatus"], "localized");
+        assert_eq!(elem["canonicalLocale"], "en-US");
+        assert_eq!(
+            elem["localization"],
+            json!({
+                "locale": "fr-FR",
+                "localeStatus": "localized",
+                "canonicalLocale": "en-US",
+                "localization": {
+                    "source": "epic",
+                    "fetchedAt": "2026-06-04T00:00:00.000Z"
+                }
+            })
+        );
+        for field in egdata_core::v1::serialization::OFFER_FIELDS {
+            assert!(
+                elem.get(*field).is_some(),
+                "missing canonical offer field {field}"
+            );
+        }
+        assert_eq!(
+            mock.calls.lock().unwrap().as_slice(),
+            &[(
+                "game".into(),
+                5,
+                "fr-FR".into(),
+                "US".into(),
+                Some("full".into())
+            )]
+        );
+        assert!(
+            mock.cache
+                .lock()
+                .unwrap()
+                .keys()
+                .any(|k| k.starts_with("v1:scry.catalog.autocomplete:")),
+            "expected scry.catalog.autocomplete cache namespace"
+        );
+
+        // 3) Scry failure returns 503 SEARCH_UNAVAILABLE with Retry-After: 1
+        *mock.fail_next.lock().unwrap() = true;
+        let err_req = axum::http::Request::builder()
+            .method("GET")
+            .uri("/v1/autocomplete?query=uncached&limit=5")
+            .header("x-egdata-key-id", "key_test")
+            .header("x-egdata-key-tier", "free")
+            .header("x-request-id", "req_test")
+            .body(axum::body::Body::empty())
+            .unwrap();
+        let err_actual =
+            egdata_api_test_support::capture_response(app.oneshot(err_req).await.unwrap()).await;
+        assert_eq!(err_actual["status"], 503);
+        assert_eq!(err_actual["headers"]["retry-after"], "1");
+        assert_eq!(err_actual["body"]["code"], "SEARCH_UNAVAILABLE");
     }
 }

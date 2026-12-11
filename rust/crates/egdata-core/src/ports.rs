@@ -326,6 +326,7 @@ pub trait ScryPort: Send + Sync {
         limit: usize,
         locale: &str,
         region: &str,
+        fields: Option<&str>,
     ) -> Result<Value, CoreError>;
     async fn multisearch_offers(&self, body: &Value) -> Result<Value, CoreError>;
     async fn multisearch_items(&self, body: &Value) -> Result<Value, CoreError>;

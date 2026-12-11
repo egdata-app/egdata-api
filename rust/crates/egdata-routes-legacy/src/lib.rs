@@ -363,7 +363,14 @@ async fn legacy_search_routes_support_scry_and_shadow_modes() {
         async fn search_facets(&self, _: &Value) -> Result<Value, CoreError> {
             Ok(serde_json::json!({ "facets": {}, "tookMs": 0 }))
         }
-        async fn autocomplete(&self, _: &str, _: usize, _: &str, _: &str) -> Result<Value, CoreError> {
+        async fn autocomplete(
+            &self,
+            _: &str,
+            _: usize,
+            _: &str,
+            _: &str,
+            _: Option<&str>,
+        ) -> Result<Value, CoreError> {
             Ok(serde_json::json!({ "hits": [] }))
         }
         async fn multisearch_offers(&self, req: &Value) -> Result<Value, CoreError> {

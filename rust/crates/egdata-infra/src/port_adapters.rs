@@ -732,19 +732,21 @@ impl ScryPort for ScryClient {
         limit: usize,
         locale: &str,
         region: &str,
+        fields: Option<&str>,
     ) -> Result<Value, CoreError> {
         let limit_str = limit.to_string();
-        self.get_json(
-            "v1/autocomplete",
-            &[
-                ("query", query),
-                ("limit", &limit_str),
-                ("locale", locale),
-                ("region", region),
-            ],
-        )
-        .await
-        .map_err(internal_error)
+        let mut params = vec![
+            ("query", query),
+            ("limit", &limit_str),
+            ("locale", locale),
+            ("region", region),
+        ];
+        if let Some(f) = fields {
+            params.push(("fields", f));
+        }
+        self.get_json("v1/autocomplete", &params)
+            .await
+            .map_err(internal_error)
     }
     async fn multisearch_offers(&self, body: &Value) -> Result<Value, CoreError> {
         self.post_json("v1/multisearch/offers", body)
@@ -2693,5 +2695,50 @@ mod tests {
         srv.await.unwrap();
         service_server.stop().await;
         outage_server.stop().await;
+
+        let seen_paths = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let seen_paths_srv = seen_paths.clone();
+        let scry_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let scry_addr = scry_listener.local_addr().unwrap();
+        let scry_srv = tokio::spawn(async move {
+            for _ in 0..2 {
+                let (mut socket, _) = scry_listener.accept().await.unwrap();
+                let mut lines =
+                    tokio::io::AsyncBufReadExt::lines(tokio::io::BufReader::new(&mut socket));
+                let request_line = lines.next_line().await.unwrap().unwrap();
+                seen_paths_srv.lock().unwrap().push(request_line);
+                while !lines.next_line().await.unwrap().unwrap().is_empty() {}
+                let body = r#"{"total":0,"hits":[]}"#;
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                socket.write_all(resp.as_bytes()).await.unwrap();
+            }
+        });
+        let scry_client = crate::search_clients::ScryClient::new(
+            crate::search_clients::ScryConfig {
+                base_url: format!("http://{scry_addr}"),
+                timeout_ms: 2_000,
+            },
+        )
+        .unwrap();
+        ScryPort::autocomplete(&scry_client, "fort", 5, "en-US", "US", Some("full"))
+            .await
+            .unwrap();
+        ScryPort::autocomplete(&scry_client, "fort", 5, "en-US", "US", None)
+            .await
+            .unwrap();
+        scry_srv.await.unwrap();
+        let paths = seen_paths.lock().unwrap();
+        assert_eq!(
+            paths[0],
+            "GET /v1/autocomplete?query=fort&limit=5&locale=en-US&region=US&fields=full HTTP/1.1"
+        );
+        assert_eq!(
+            paths[1],
+            "GET /v1/autocomplete?query=fort&limit=5&locale=en-US&region=US HTTP/1.1"
+        );
     }
 }
