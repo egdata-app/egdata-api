@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 
 use axum::{
     extract::{Path, Request, State},
-    http::{HeaderValue, Uri, header},
+    http::{HeaderMap, HeaderValue, Method, Uri, header},
     response::Response,
 };
 use bson::{Bson, Document, doc};
@@ -65,6 +65,7 @@ static BLOG_SORT: LazyLock<[MongoSortField; 3]> = LazyLock::new(|| {
 pub fn route_group(prefix: &str) -> RouteGroup {
     RouteGroup::new(prefix)
         .get("/blog", list_articles)
+        .get("/blog/sitemap.xml", get_blog_sitemap)
         .get("/blog/{slug}", get_article)
 }
 
@@ -264,6 +265,24 @@ async fn list_articles(State(state): State<AppState>, request: Request) -> Respo
     let uri = request.uri().clone();
     let result = load_article_list(&state, &uri).await;
     finish(&request, result, false)
+}
+
+async fn get_blog_sitemap(
+    State(state): State<AppState>,
+    method: Method,
+    uri: Uri,
+    headers: HeaderMap,
+    ctx: Option<axum::Extension<V1RequestContext>>,
+) -> Result<Response, crate::helpers::V1ErrorResponse> {
+    let req_id = crate::system::extract_request_id(ctx.as_ref(), &headers);
+    parse_strict_query_uri(&uri, &[])
+        .map_err(|error| crate::system::err_resp(error, &uri, req_id.clone()))?;
+
+    let urlset = egdata_http_core::shared::system::load_blog_sitemap_urlset(&state)
+        .await
+        .map_err(|error| crate::system::err_resp(error, &uri, req_id.clone()))?;
+    let body = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n{urlset}");
+    Ok(crate::system::xml_response(&method, &req_id, body))
 }
 
 async fn load_article_list(state: &AppState, uri: &Uri) -> Result<Value, ProblemError> {
@@ -725,6 +744,9 @@ mod tests {
                     }
                     std::cmp::Ordering::Equal
                 });
+            }
+            if let Some(skip) = options.skip {
+                rows = rows.into_iter().skip(skip as usize).collect();
             }
             if let Some(limit) = options.limit {
                 rows.truncate(limit as usize);
@@ -1329,6 +1351,74 @@ mod tests {
             .unwrap();
         assert_eq!(resp.status(), StatusCode::SERVICE_UNAVAILABLE);
         assert_eq!(read_json(resp).await["code"], "CURSOR_NOT_CONFIGURED");
+    }
+
+    #[tokio::test]
+    async fn blog_sitemap_returns_xml_handles_head_bad_query_and_mongo_errors() {
+        let app = make_app(BlogMongoDouble::new(sample_articles()), None);
+
+        let resp = app
+            .clone()
+            .oneshot(req("GET", "/v1/blog/sitemap.xml"))
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+        assert_eq!(
+            resp.headers().get(header::CONTENT_TYPE).unwrap(),
+            "application/xml; charset=utf-8"
+        );
+        assert_eq!(
+            resp.headers().get(header::CACHE_CONTROL).unwrap(),
+            "private, max-age=3600, stale-while-revalidate=604800"
+        );
+        let body = String::from_utf8(
+            resp.into_body()
+                .collect()
+                .await
+                .unwrap()
+                .to_bytes()
+                .to_vec(),
+        )
+        .unwrap();
+        assert!(body.starts_with("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset"));
+        assert!(body.contains("https://egdata.app/blog</loc>"));
+        assert!(body.contains("https://egdata.app/blog/weekly-free-games-nov</loc>"));
+        assert!(body.contains("https://egdata.app/blog/black-friday-deals-2026</loc>"));
+        assert!(body.contains("https://egdata.app/blog/backend-spotlight-autumn</loc>"));
+        assert!(!body.contains("upcoming-december-roundup"));
+        assert!(!body.contains("old-archived-post"));
+
+        let head_resp = app
+            .clone()
+            .oneshot(req("HEAD", "/v1/blog/sitemap.xml"))
+            .await
+            .unwrap();
+        assert_eq!(head_resp.status(), StatusCode::OK);
+        assert!(
+            head_resp
+                .into_body()
+                .collect()
+                .await
+                .unwrap()
+                .to_bytes()
+                .is_empty()
+        );
+
+        let bad_query = app
+            .oneshot(req("GET", "/v1/blog/sitemap.xml?foo=1"))
+            .await
+            .unwrap();
+        assert_eq!(bad_query.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(read_json(bad_query).await["code"], "INVALID_QUERY");
+
+        let mut fail_mongo = BlogMongoDouble::new(sample_articles());
+        fail_mongo.fail_find_many = true;
+        let fail_resp = make_app(fail_mongo, None)
+            .oneshot(req("GET", "/v1/blog/sitemap.xml"))
+            .await
+            .unwrap();
+        assert_eq!(fail_resp.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(read_json(fail_resp).await["code"], "INTERNAL_ERROR");
     }
 
     fn ext_json_to_bson(value: &Value) -> Bson {

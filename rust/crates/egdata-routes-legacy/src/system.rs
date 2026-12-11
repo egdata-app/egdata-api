@@ -19,7 +19,7 @@ use egdata_infra::bson_json::bson_doc_to_js_json;
 use serde_json::{Value, json};
 use std::{future::Future, sync::LazyLock, time::Duration};
 
-const ROBOTS: &str = "User-agent: *\nDisallow: /\nAllow: /sitemap.xml\nAllow: /sitemap.xml?*\nAllow: /promotions-sitemap.xml\nAllow: /profiles/sitemap.xml\nAllow: /sandboxes/sitemap.xml\nAllow: /sandboxes/sitemap.xml?*\nAllow: /items/sitemap.xml\nAllow: /items/sitemap.xml?*\nAllow: /offers/*/og\nAllow: /items/*/og\nAllow: /sandboxes/*/og\n";
+const ROBOTS: &str = "User-agent: *\nDisallow: /\nAllow: /sitemap.xml\nAllow: /sitemap.xml?*\nAllow: /promotions-sitemap.xml\nAllow: /profiles/sitemap.xml\nAllow: /sandboxes/sitemap.xml\nAllow: /sandboxes/sitemap.xml?*\nAllow: /items/sitemap.xml\nAllow: /items/sitemap.xml?*\nAllow: /blog/sitemap.xml\nAllow: /offers/*/og\nAllow: /items/*/og\nAllow: /sandboxes/*/og\n";
 
 pub(super) fn routes() -> Routes {
     Routes::new("")
@@ -292,5 +292,23 @@ mod tests {
                 })
             );
         }
+    }
+
+    #[tokio::test]
+    async fn legacy_robots_allows_blog_sitemap() {
+        let state = test_app_state(ApiConfig::default());
+        let app = egdata_api::runtime::application(state);
+        let req = Request::builder()
+            .uri("/robots.txt")
+            .body(Body::empty())
+            .unwrap();
+        let res = capture_response(app.oneshot(req).await.unwrap()).await;
+        assert_eq!(res["status"], 200);
+        assert!(
+            res["body"]
+                .as_str()
+                .unwrap()
+                .contains("Allow: /blog/sitemap.xml\n")
+        );
     }
 }

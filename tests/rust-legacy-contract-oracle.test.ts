@@ -15,6 +15,7 @@ const RUST_ONLY_V1_PATHS = [
   "/v1/hardware/{id}/offers",
   "/v1/hardware/{id}/items",
   "/v1/blog",
+  "/v1/blog/sitemap.xml",
   "/v1/blog/{slug}",
 ];
 

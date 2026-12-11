@@ -1168,5 +1168,133 @@
         "requestId": "req_node_oracle"
       }
     }
+  },
+  {
+    "name": "blog-sitemap-published-ok",
+    "request": {
+      "method": "GET",
+      "path": "/v1/blog/sitemap.xml"
+    },
+    "input": {
+      "articles": [
+        {
+          "_id": "art-2",
+          "slug": "weekly-free-games-nov",
+          "status": "published",
+          "date": {
+            "$date": "2026-11-20T00:00:00.000Z"
+          },
+          "publishedAt": {
+            "$date": "2026-11-20T16:00:00.000Z"
+          },
+          "updatedAt": {
+            "$date": "2026-11-20T16:00:00.000Z"
+          }
+        },
+        {
+          "_id": "art-1",
+          "slug": "autumn-deals-2026",
+          "status": "published",
+          "date": {
+            "$date": "2026-11-18T00:00:00.000Z"
+          },
+          "publishedAt": {
+            "$date": "2026-11-18T12:00:00.000Z"
+          },
+          "updatedAt": {
+            "$date": "2026-11-18T12:00:00.000Z"
+          }
+        },
+        {
+          "_id": "art-draft",
+          "slug": "upcoming-december-roundup",
+          "status": "draft",
+          "date": {
+            "$date": "2026-12-01T00:00:00.000Z"
+          }
+        }
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/xml; charset=utf-8",
+        "cache-control": "private, max-age=3600, stale-while-revalidate=604800",
+        "cdn-cache-control": "no-store",
+        "cloudflare-cdn-cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        "x-request-id": "req_node_oracle",
+        "etag": "\"a17050b1141286cef8328c9b014860ee10cf934c\""
+      },
+      "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n  <url>\n    <loc>https://egdata.app/blog</loc>\n    <lastmod>2026-11-20T16:00:00.000Z</lastmod>\n  </url>\n  <url>\n    <loc>https://egdata.app/blog/weekly-free-games-nov</loc>\n    <lastmod>2026-11-20T16:00:00.000Z</lastmod>\n  </url>\n  <url>\n    <loc>https://egdata.app/blog/autumn-deals-2026</loc>\n    <lastmod>2026-11-18T12:00:00.000Z</lastmod>\n  </url>\n</urlset>"
+    }
+  },
+  {
+    "name": "blog-sitemap-head-ok",
+    "request": {
+      "method": "HEAD",
+      "path": "/v1/blog/sitemap.xml"
+    },
+    "input": {
+      "articles": [
+        {
+          "_id": "art-2",
+          "slug": "weekly-free-games-nov",
+          "status": "published",
+          "publishedAt": {
+            "$date": "2026-11-20T16:00:00.000Z"
+          }
+        }
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/xml; charset=utf-8",
+        "cache-control": "private, max-age=3600, stale-while-revalidate=604800",
+        "cdn-cache-control": "no-store",
+        "cloudflare-cdn-cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        "x-request-id": "req_node_oracle"
+      },
+      "body": ""
+    }
+  },
+  {
+    "name": "blog-sitemap-unknown-query-400",
+    "request": {
+      "method": "GET",
+      "path": "/v1/blog/sitemap.xml?foo=1"
+    },
+    "input": {
+      "articles": []
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "content-type": "application/problem+json",
+        "cache-control": "private, no-store",
+        "cdn-cache-control": "no-store",
+        "cloudflare-cdn-cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        "x-request-id": "req_node_oracle",
+        "etag": "\"dd74d24c7af21eb5725a8189a4a51aa7cff1f19f\""
+      },
+      "body": {
+        "type": "https://api.egdata.app/problems/invalid-query",
+        "title": "Bad Request",
+        "status": 400,
+        "detail": "One or more query parameters are invalid or not supported.",
+        "instance": "/v1/blog/sitemap.xml",
+        "code": "INVALID_QUERY",
+        "requestId": "req_node_oracle",
+        "errors": [
+          {
+            "code": "UNRECOGNIZED_KEYS",
+            "message": "Unrecognized key: \"foo\""
+          }
+        ]
+      }
+    }
   }
 ]

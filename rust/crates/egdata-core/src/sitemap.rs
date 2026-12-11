@@ -100,6 +100,76 @@ pub fn get_offer_sitemap_urls(offer_id: &str) -> Vec<String> {
         .collect()
 }
 
+/// Minimal article metadata needed to render a blog XML sitemap entry.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BlogSitemapArticle {
+    pub slug: String,
+    pub lastmod: Option<String>,
+}
+
+/// Percent-encode a single URL path segment per RFC 3986 (matching `encodeURIComponent`).
+pub fn encode_sitemap_path_segment(segment: &str) -> String {
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
+    let mut out = String::with_capacity(segment.len());
+    for byte in segment.as_bytes() {
+        let is_unreserved =
+            byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~');
+        if is_unreserved {
+            out.push(*byte as char);
+        } else {
+            out.push('%');
+            out.push(HEX[(*byte >> 4) as usize] as char);
+            out.push(HEX[(*byte & 0x0f) as usize] as char);
+        }
+    }
+    out
+}
+
+fn format_blog_url(loc: &str, lastmod: Option<&str>) -> String {
+    match lastmod {
+        Some(ts) => {
+            format!("  <url>\n    <loc>{loc}</loc>\n    <lastmod>{ts}</lastmod>\n  </url>")
+        }
+        None => format!("  <url>\n    <loc>{loc}</loc>\n  </url>"),
+    }
+}
+
+/// Render the `<urlset>` XML body (without `<?xml ...?>` declaration) for the blog sitemap.
+pub fn render_blog_sitemap_urlset(articles: &[BlogSitemapArticle]) -> String {
+    render_blog_sitemap_urlset_with_limit(articles, SITEMAP_URL_LIMIT - 1)
+}
+
+fn render_blog_sitemap_urlset_with_limit(
+    articles: &[BlogSitemapArticle],
+    max_articles: usize,
+) -> String {
+    let included: Vec<(&str, Option<&str>)> = articles
+        .iter()
+        .filter_map(|article| {
+            let slug = article.slug.trim();
+            (!slug.is_empty()).then_some((slug, article.lastmod.as_deref()))
+        })
+        .take(max_articles)
+        .collect();
+
+    let index_lastmod = included.iter().filter_map(|(_, lastmod)| *lastmod).max();
+
+    let mut urls = Vec::with_capacity(included.len() + 1);
+    urls.push(format_blog_url("https://egdata.app/blog", index_lastmod));
+    for (slug, lastmod) in included {
+        let loc = format!(
+            "https://egdata.app/blog/{}",
+            encode_sitemap_path_segment(slug)
+        );
+        urls.push(format_blog_url(&loc, lastmod));
+    }
+
+    format!(
+        "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n{}\n</urlset>",
+        urls.join("\n")
+    )
+}
+
 /// Minimal asset representation for sandbox OG counting.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -518,6 +588,44 @@ mod tests {
         let entry_rt: OfferSitemapEntry =
             serde_json::from_value(serde_json::to_value(&with_section[1]).unwrap()).unwrap();
         assert_eq!(entry_rt, with_section[1]);
+    }
+
+    #[test]
+    fn blog_sitemap_renders_index_articles_encoding_and_limit() {
+        assert_eq!(
+            render_blog_sitemap_urlset(&[]),
+            "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n  <url>\n    <loc>https://egdata.app/blog</loc>\n  </url>\n</urlset>"
+        );
+
+        let articles = vec![
+            BlogSitemapArticle {
+                slug: "   ".into(),
+                lastmod: Some("2026-12-31T00:00:00.000Z".into()),
+            },
+            BlogSitemapArticle {
+                slug: "first-post".into(),
+                lastmod: Some("2026-11-20T16:00:00.000Z".into()),
+            },
+            BlogSitemapArticle {
+                slug: "second & café".into(),
+                lastmod: Some("2026-11-25T10:00:00.000Z".into()),
+            },
+            BlogSitemapArticle {
+                slug: "no-date-post".into(),
+                lastmod: None,
+            },
+        ];
+
+        let xml = render_blog_sitemap_urlset(&articles);
+        assert_eq!(
+            xml,
+            "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n  <url>\n    <loc>https://egdata.app/blog</loc>\n    <lastmod>2026-11-25T10:00:00.000Z</lastmod>\n  </url>\n  <url>\n    <loc>https://egdata.app/blog/first-post</loc>\n    <lastmod>2026-11-20T16:00:00.000Z</lastmod>\n  </url>\n  <url>\n    <loc>https://egdata.app/blog/second%20%26%20caf%C3%A9</loc>\n    <lastmod>2026-11-25T10:00:00.000Z</lastmod>\n  </url>\n  <url>\n    <loc>https://egdata.app/blog/no-date-post</loc>\n  </url>\n</urlset>"
+        );
+
+        let capped = render_blog_sitemap_urlset_with_limit(&articles, 1);
+        assert!(capped.contains("https://egdata.app/blog/first-post"));
+        assert!(!capped.contains("second%20"));
+        assert!(capped.contains("<lastmod>2026-11-20T16:00:00.000Z</lastmod>"));
     }
 
     #[test]

@@ -76,6 +76,11 @@
       "reason": "Sitemap response is application/xml."
     },
     {
+      "path": "/blog/sitemap.xml",
+      "visibility": "non-json",
+      "reason": "Sitemap response is application/xml."
+    },
+    {
       "path": "/free-games/og",
       "visibility": "non-json",
       "reason": "Generated OG image response."

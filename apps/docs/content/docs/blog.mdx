@@ -42,3 +42,9 @@ Editorial review workflows can pass `?preview=<secret>` to `GET /v1/blog/{slug}`
 - Valid preview requests bypass origin Redis caching and return `Cache-Control: private, no-store` with `meta.preview: true` so neither the Worker edge cache nor browsers store unpublished drafts.
 - Invalid or unconfigured preview secrets return `403 INVALID_PREVIEW_SECRET` with `Cache-Control: private, no-store`.
 - Archived articles (`status: "archived"`) remain hidden (`404 BLOG_ARTICLE_NOT_FOUND`) even in preview mode.
+
+## Blog sitemap
+
+Search crawlers can fetch the public unauthenticated XML sitemap at `GET /blog/sitemap.xml` (24-hour Worker edge cached), and API consumers can fetch the authenticated versioned endpoint at `GET /v1/blog/sitemap.xml` (requires `catalog:read`).
+
+The sitemap emits `https://egdata.app/blog` (with `<lastmod>` set to the newest published article timestamp) followed by every published `https://egdata.app/blog/{slug}` entry. Draft and archived articles are excluded.

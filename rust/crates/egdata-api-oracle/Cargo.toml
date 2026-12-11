@@ -18,8 +18,10 @@ egdata-http-core = { path = "../egdata-http-core" }
 egdata-infra = { path = "../egdata-infra" }
 egdata-routes-v1 = { path = "../egdata-routes-v1" }
 futures.workspace = true
+hex.workspace = true
 http-body-util.workspace = true
 serde_json.workspace = true
+sha1.workspace = true
 tokio.workspace = true
 tower.workspace = true
 uuid.workspace = true

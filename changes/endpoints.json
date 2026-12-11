@@ -716,6 +716,16 @@
   },
   {
     "apiVersion": "legacy",
+    "operationId": "legacyGet_blog_sitemap_xml_24b8adbe",
+    "method": "GET",
+    "path": "/blog/sitemap.xml",
+    "sources": [
+      "rust/crates/egdata-routes-legacy/src/sitemaps.rs"
+    ],
+    "status": "active"
+  },
+  {
+    "apiVersion": "legacy",
     "operationId": "legacyGet_changelog_038722cc",
     "method": "GET",
     "path": "/changelog",
@@ -1938,6 +1948,17 @@
     "operationId": "getBlogArticle",
     "method": "GET",
     "path": "/v1/blog/{slug}",
+    "sources": [
+      "src/v1/router.ts",
+      "rust/crates/egdata-routes-v1/src/blog.rs"
+    ],
+    "status": "active"
+  },
+  {
+    "apiVersion": "v1",
+    "operationId": "getBlogSitemap",
+    "method": "GET",
+    "path": "/v1/blog/sitemap.xml",
     "sources": [
       "src/v1/router.ts",
       "rust/crates/egdata-routes-v1/src/blog.rs"

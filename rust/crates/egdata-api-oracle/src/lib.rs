@@ -11,6 +11,7 @@ use egdata_http_core::state::ApiConfig;
 use egdata_infra::bson_json::bson_doc_to_js_json;
 use egdata_routes_v1::router;
 use serde_json::{Value, json};
+use sha1::{Digest, Sha1};
 use std::sync::{Arc, Mutex};
 use tower::ServiceExt;
 
@@ -92,6 +93,26 @@ fn upgrade_frozen_legacy_regions_response(response: &mut Value) {
             "etag".into(),
             json!("\"810469da35570207b501f839afff6b2e556dacf6\""),
         );
+    }
+}
+
+/// Upgrade the frozen legacy `/robots.txt` response to include `Allow: /blog/sitemap.xml`.
+fn upgrade_frozen_legacy_robots_response(response: &mut Value) {
+    let Some(body) = response.get("body").and_then(Value::as_str) else {
+        return;
+    };
+    if body.contains("Allow: /blog/sitemap.xml\n") {
+        return;
+    }
+    let upgraded = body.replacen(
+        "Allow: /items/sitemap.xml?*\n",
+        "Allow: /items/sitemap.xml?*\nAllow: /blog/sitemap.xml\n",
+        1,
+    );
+    let etag = format!("\"{}\"", hex::encode(Sha1::digest(upgraded.as_bytes())));
+    response["body"] = Value::String(upgraded);
+    if let Some(headers) = response.get_mut("headers").and_then(Value::as_object_mut) {
+        headers.insert("etag".into(), Value::String(etag));
     }
 }
 
@@ -773,6 +794,8 @@ pub async fn replay_legacy_oracle(fixture: &str) {
     for mut case in cases {
         if case["name"] == "legacy /regions" {
             upgrade_frozen_legacy_regions_response(&mut case["response"]);
+        } else if case["name"] == "legacy /robots.txt" {
+            upgrade_frozen_legacy_robots_response(&mut case["response"]);
         }
         let reads = Arc::new(RecordedReads::from_case(&case));
         let mut state = test_app_state(ApiConfig::default());

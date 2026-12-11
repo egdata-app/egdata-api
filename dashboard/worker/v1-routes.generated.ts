@@ -760,6 +760,14 @@ export const generatedV1Routes: GeneratedV1Route[] = [
     "scope": "catalog:read"
   },
   {
+    "operationId": "getBlogSitemap",
+    "path": "/v1/blog/sitemap.xml",
+    "methods": [
+      "GET"
+    ],
+    "scope": "catalog:read"
+  },
+  {
     "operationId": "getOfferOg",
     "path": "/v1/offers/{id}/og",
     "methods": [
