@@ -71,19 +71,32 @@ impl ScryPort for Unavailable {
         _: usize,
         _: &str,
         _: &str,
+        _: Option<&str>,
     ) -> Result<serde_json::Value, CoreError> {
         Err(self.error())
     }
-    async fn multisearch_offers(&self, _: &serde_json::Value) -> Result<serde_json::Value, CoreError> {
+    async fn multisearch_offers(
+        &self,
+        _: &serde_json::Value,
+    ) -> Result<serde_json::Value, CoreError> {
         Err(self.error())
     }
-    async fn multisearch_items(&self, _: &serde_json::Value) -> Result<serde_json::Value, CoreError> {
+    async fn multisearch_items(
+        &self,
+        _: &serde_json::Value,
+    ) -> Result<serde_json::Value, CoreError> {
         Err(self.error())
     }
-    async fn multisearch_sellers(&self, _: &serde_json::Value) -> Result<serde_json::Value, CoreError> {
+    async fn multisearch_sellers(
+        &self,
+        _: &serde_json::Value,
+    ) -> Result<serde_json::Value, CoreError> {
         Err(self.error())
     }
-    async fn search_free_games(&self, _: &serde_json::Value) -> Result<serde_json::Value, CoreError> {
+    async fn search_free_games(
+        &self,
+        _: &serde_json::Value,
+    ) -> Result<serde_json::Value, CoreError> {
         Err(self.error())
     }
     async fn search_hardware(&self, _: &serde_json::Value) -> Result<serde_json::Value, CoreError> {
@@ -92,7 +105,10 @@ impl ScryPort for Unavailable {
     async fn search_semantic(&self, _: &serde_json::Value) -> Result<serde_json::Value, CoreError> {
         Err(self.error())
     }
-    async fn search_changelog(&self, _: &serde_json::Value) -> Result<serde_json::Value, CoreError> {
+    async fn search_changelog(
+        &self,
+        _: &serde_json::Value,
+    ) -> Result<serde_json::Value, CoreError> {
         Err(self.error())
     }
 }

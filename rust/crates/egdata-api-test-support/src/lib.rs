@@ -172,7 +172,9 @@ impl OpenSearchPort for StubPorts {
 #[async_trait]
 impl ScryPort for StubPorts {
     async fn search_offers(&self, _b: &Value) -> Result<Value, CoreError> {
-        Ok(json!({ "total": 0, "hits": [], "hasMore": false, "nextSearchAfter": null, "tookMs": 0 }))
+        Ok(
+            json!({ "total": 0, "hits": [], "hasMore": false, "nextSearchAfter": null, "tookMs": 0 }),
+        )
     }
     async fn search_facets(&self, _b: &Value) -> Result<Value, CoreError> {
         Ok(json!({ "facets": {}, "tookMs": 0 }))
@@ -183,29 +185,44 @@ impl ScryPort for StubPorts {
         _l: usize,
         _loc: &str,
         _r: &str,
+        _f: Option<&str>,
     ) -> Result<Value, CoreError> {
-        Ok(json!({ "total": 0, "hits": [], "hasMore": false, "nextSearchAfter": null, "tookMs": 0 }))
+        Ok(
+            json!({ "total": 0, "hits": [], "hasMore": false, "nextSearchAfter": null, "tookMs": 0 }),
+        )
     }
     async fn multisearch_offers(&self, _b: &Value) -> Result<Value, CoreError> {
-        Ok(json!({ "total": 0, "hits": [], "hasMore": false, "nextSearchAfter": null, "tookMs": 0 }))
+        Ok(
+            json!({ "total": 0, "hits": [], "hasMore": false, "nextSearchAfter": null, "tookMs": 0 }),
+        )
     }
     async fn multisearch_items(&self, _b: &Value) -> Result<Value, CoreError> {
-        Ok(json!({ "total": 0, "hits": [], "hasMore": false, "nextSearchAfter": null, "tookMs": 0 }))
+        Ok(
+            json!({ "total": 0, "hits": [], "hasMore": false, "nextSearchAfter": null, "tookMs": 0 }),
+        )
     }
     async fn multisearch_sellers(&self, _b: &Value) -> Result<Value, CoreError> {
-        Ok(json!({ "total": 0, "hits": [], "hasMore": false, "nextSearchAfter": null, "tookMs": 0 }))
+        Ok(
+            json!({ "total": 0, "hits": [], "hasMore": false, "nextSearchAfter": null, "tookMs": 0 }),
+        )
     }
     async fn search_free_games(&self, _b: &Value) -> Result<Value, CoreError> {
-        Ok(json!({ "total": 0, "hits": [], "hasMore": false, "nextSearchAfter": null, "tookMs": 0 }))
+        Ok(
+            json!({ "total": 0, "hits": [], "hasMore": false, "nextSearchAfter": null, "tookMs": 0 }),
+        )
     }
     async fn search_hardware(&self, _b: &Value) -> Result<Value, CoreError> {
-        Ok(json!({ "total": 0, "hits": [], "hasMore": false, "nextSearchAfter": null, "tookMs": 0 }))
+        Ok(
+            json!({ "total": 0, "hits": [], "hasMore": false, "nextSearchAfter": null, "tookMs": 0 }),
+        )
     }
     async fn search_semantic(&self, _b: &Value) -> Result<Value, CoreError> {
         Ok(json!({ "count": 0, "hits": [], "tookMs": 0 }))
     }
     async fn search_changelog(&self, _b: &Value) -> Result<Value, CoreError> {
-        Ok(json!({ "total": 0, "hits": [], "hasMore": false, "nextSearchAfter": null, "tookMs": 0 }))
+        Ok(
+            json!({ "total": 0, "hits": [], "hasMore": false, "nextSearchAfter": null, "tookMs": 0 }),
+        )
     }
 }
 
@@ -409,16 +426,56 @@ mod tests {
     async fn stub_ports_and_rate_limit_mock_defaults() {
         let stub = StubPorts;
         ProfileRefreshPort::request(&stub, "acct", 1).await.unwrap();
-        assert_eq!(ProfileRefreshPort::status(&stub, "acct").await.unwrap(), None);
+        assert_eq!(
+            ProfileRefreshPort::status(&stub, "acct").await.unwrap(),
+            None
+        );
 
-        assert_eq!(MongoStorePort::find_one(&stub, "c", Document::new(), None).await.unwrap(), None);
-        assert!(MongoStorePort::find_many(&stub, "c", Document::new(), MongoFindOptions::default()).await.unwrap().is_empty());
-        assert!(MongoStorePort::aggregate(&stub, "c", vec![]).await.unwrap().is_empty());
-        assert_eq!(MongoStorePort::count_documents(&stub, "c", Document::new()).await.unwrap(), 0);
-        assert!(MongoStorePort::distinct(&stub, "c", "f", Document::new()).await.unwrap().is_empty());
-        MongoStorePort::insert_one(&stub, "c", Document::new()).await.unwrap();
-        assert_eq!(MongoStorePort::update_one(&stub, "c", Document::new(), Document::new(), false).await.unwrap(), 0);
-        assert_eq!(MongoStorePort::delete_one(&stub, "c", Document::new()).await.unwrap(), 0);
+        assert_eq!(
+            MongoStorePort::find_one(&stub, "c", Document::new(), None)
+                .await
+                .unwrap(),
+            None
+        );
+        assert!(
+            MongoStorePort::find_many(&stub, "c", Document::new(), MongoFindOptions::default())
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        assert!(
+            MongoStorePort::aggregate(&stub, "c", vec![])
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(
+            MongoStorePort::count_documents(&stub, "c", Document::new())
+                .await
+                .unwrap(),
+            0
+        );
+        assert!(
+            MongoStorePort::distinct(&stub, "c", "f", Document::new())
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        MongoStorePort::insert_one(&stub, "c", Document::new())
+            .await
+            .unwrap();
+        assert_eq!(
+            MongoStorePort::update_one(&stub, "c", Document::new(), Document::new(), false)
+                .await
+                .unwrap(),
+            0
+        );
+        assert_eq!(
+            MongoStorePort::delete_one(&stub, "c", Document::new())
+                .await
+                .unwrap(),
+            0
+        );
         assert!(MongoStorePort::ping(&stub).await.unwrap());
 
         assert_eq!(ResponseCachePort::get(&stub, "k").await.unwrap(), None);
@@ -426,7 +483,13 @@ mod tests {
         ResponseCachePort::del(&stub, "k").await.unwrap();
         assert!(ResponseCachePort::ping(&stub).await.unwrap());
 
-        assert_eq!(RateLimitStorePort::increment(&stub, "ns", "k", 1000).await.unwrap().total_hits, 1);
+        assert_eq!(
+            RateLimitStorePort::increment(&stub, "ns", "k", 1000)
+                .await
+                .unwrap()
+                .total_hits,
+            1
+        );
         let event: AbuseEvent = serde_json::from_value(json!({
             "route": "/",
             "at": 0,
@@ -435,20 +498,77 @@ mod tests {
             "mismatch": 0.0,
         }))
         .unwrap();
-        assert!(!AbuseRiskStorePort::append(&stub, "k", &event).await.unwrap().trapped);
+        assert!(
+            !AbuseRiskStorePort::append(&stub, "k", &event)
+                .await
+                .unwrap()
+                .trapped
+        );
         AbuseSummaryStorePort::write(&stub, &[]).await.unwrap();
         PowCohortStorePort::write(&stub, &[]).await.unwrap();
-        assert!(PowCohortStorePort::read_day(&stub, 0).await.unwrap().is_empty());
-        assert_eq!(AbuseTrialStorePort::get_trial_raw(&stub).await.unwrap(), None);
-        assert!(SessionVerifierPort::verify_token(&stub, "t").await.unwrap().is_none());
-        assert_eq!(MeiliSearchPort::search(&stub, "idx", &MeiliSearchQuery::default()).await.unwrap().hits.len(), 0);
-        assert_eq!(OpenSearchPort::search(&stub, "idx", &json!({})).await.unwrap(), json!({}));
-        assert!(VectorizePort::query_natural_language(&stub, "q", 1).await.unwrap().is_empty());
-        assert_eq!(EpicStorePort::graphql(&stub, "", &json!({})).await.unwrap(), json!({}));
-        assert!(EpicStorePort::featured_games(&stub).await.unwrap().is_empty());
-        assert_eq!(JobApiPort::submit(&stub, JobApiJobType::OfferRegen, &json!({}), None).await.unwrap().job_id, "1");
-        assert!(JobApiPort::submit_batch(&stub, JobApiJobType::OfferRegen, &[], None).await.unwrap().is_empty());
-        assert_eq!(DiscordPort::request(&stub, "GET", "/", None).await.unwrap(), json!({}));
+        assert!(
+            PowCohortStorePort::read_day(&stub, 0)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(
+            AbuseTrialStorePort::get_trial_raw(&stub).await.unwrap(),
+            None
+        );
+        assert!(
+            SessionVerifierPort::verify_token(&stub, "t")
+                .await
+                .unwrap()
+                .is_none()
+        );
+        assert_eq!(
+            MeiliSearchPort::search(&stub, "idx", &MeiliSearchQuery::default())
+                .await
+                .unwrap()
+                .hits
+                .len(),
+            0
+        );
+        assert_eq!(
+            OpenSearchPort::search(&stub, "idx", &json!({}))
+                .await
+                .unwrap(),
+            json!({})
+        );
+        assert!(
+            VectorizePort::query_natural_language(&stub, "q", 1)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(
+            EpicStorePort::graphql(&stub, "", &json!({})).await.unwrap(),
+            json!({})
+        );
+        assert!(
+            EpicStorePort::featured_games(&stub)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(
+            JobApiPort::submit(&stub, JobApiJobType::OfferRegen, &json!({}), None)
+                .await
+                .unwrap()
+                .job_id,
+            "1"
+        );
+        assert!(
+            JobApiPort::submit_batch(&stub, JobApiJobType::OfferRegen, &[], None)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(
+            DiscordPort::request(&stub, "GET", "/", None).await.unwrap(),
+            json!({})
+        );
         TelegramPort::send_message(&stub, "hi").await.unwrap();
         GaPort::send_measurement(&stub, &json!({})).await.unwrap();
         GaPort::track(
@@ -465,9 +585,21 @@ mod tests {
         )
         .await
         .unwrap();
-        WebPushPort::send_notification(&stub, &json!({}), b"").await.unwrap();
-        assert!(OgRendererPort::render_image(&stub, "", 1, 1, OgImageFormat::Png).await.unwrap().is_empty());
-        assert!(CatalogHydrationResolverPort::resolve(&stub, &json!({})).await.unwrap().is_empty());
+        WebPushPort::send_notification(&stub, &json!({}), b"")
+            .await
+            .unwrap();
+        assert!(
+            OgRendererPort::render_image(&stub, "", 1, 1, OgImageFormat::Png)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        assert!(
+            CatalogHydrationResolverPort::resolve(&stub, &json!({}))
+                .await
+                .unwrap()
+                .is_empty()
+        );
         let resp = UpstreamHttpPort::send(
             &stub,
             UpstreamHttpRequest {

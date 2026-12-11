@@ -23,16 +23,6 @@ mod root_and_ops;
 #[cfg(test)]
 pub use egdata_api_test_support as test_support;
 
-/// Shared modules re-exported so intra-crate paths mirror the pre-split layout.
-pub use egdata_http_core::state;
-use egdata_http_core::middleware::{
-    edge_cache::edge_cache_headers,
-    rate_limit::{RateLimitTier, general_rate_limit, rate_limit_tier},
-    request_logger::request_debug_logger,
-    response_etag::response_etag,
-    route_template::route_template,
-};
-use egdata_http_core::state::AppState;
 use axum::{
     Router,
     body::Body,
@@ -44,6 +34,16 @@ use axum::{
     routing::{MethodRouter, any, delete, get, patch, post, put},
 };
 use egdata_core::v1::serialization::node_json;
+use egdata_http_core::middleware::{
+    edge_cache::edge_cache_headers,
+    rate_limit::{RateLimitTier, general_rate_limit, rate_limit_tier},
+    request_logger::request_debug_logger,
+    response_etag::response_etag,
+    route_template::route_template,
+};
+/// Shared modules re-exported so intra-crate paths mirror the pre-split layout.
+pub use egdata_http_core::state;
+use egdata_http_core::state::AppState;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -163,7 +163,10 @@ fn ordinary_routes() -> Routes {
 }
 
 fn challenge_route() -> Routes {
-    Routes::new("").post("/auth/challenge", egdata_http_core::middleware::anti_abuse::challenge)
+    Routes::new("").post(
+        "/auth/challenge",
+        egdata_http_core::middleware::anti_abuse::challenge,
+    )
 }
 
 pub fn registration_sources() -> BTreeMap<(String, String), String> {
@@ -278,9 +281,9 @@ pub fn internal_error() -> Response {
 #[cfg(test)]
 #[tokio::test]
 async fn legacy_challenge_http_node_oracle() {
-    use egdata_api_test_support::test_app_state;
     use crate::state::{AntiAbuseMode, ApiConfig};
     use egdata_api_test_support::capture_response;
+    use egdata_api_test_support::test_app_state;
     use tower::ServiceExt;
 
     let cases: Vec<Value> = serde_json::from_str(include_str!(
@@ -363,7 +366,14 @@ async fn legacy_search_routes_support_scry_and_shadow_modes() {
         async fn search_facets(&self, _: &Value) -> Result<Value, CoreError> {
             Ok(serde_json::json!({ "facets": {}, "tookMs": 0 }))
         }
-        async fn autocomplete(&self, _: &str, _: usize, _: &str, _: &str) -> Result<Value, CoreError> {
+        async fn autocomplete(
+            &self,
+            _: &str,
+            _: usize,
+            _: &str,
+            _: &str,
+            _: Option<&str>,
+        ) -> Result<Value, CoreError> {
             Ok(serde_json::json!({ "hits": [] }))
         }
         async fn multisearch_offers(&self, req: &Value) -> Result<Value, CoreError> {
@@ -474,9 +484,11 @@ async fn legacy_search_routes_support_scry_and_shadow_modes() {
     let ms_offers = capture_response(
         app.clone()
             .oneshot(
-                Request::get("/multisearch/offers?query=fort&onSale=true&priceMin=100&priceMax=5000")
-                    .body(Body::empty())
-                    .unwrap(),
+                Request::get(
+                    "/multisearch/offers?query=fort&onSale=true&priceMin=100&priceMax=5000",
+                )
+                .body(Body::empty())
+                .unwrap(),
             )
             .await
             .unwrap(),
@@ -641,7 +653,14 @@ async fn legacy_search_routes_support_scry_and_shadow_modes() {
     }
     tokio::time::sleep(std::time::Duration::from_millis(50)).await;
     let recorded = shadow_scry.calls.lock().unwrap().clone();
-    for expected in ["offers", "ms_offers", "ms_items", "ms_sellers", "free_games", "changelog"] {
+    for expected in [
+        "offers",
+        "ms_offers",
+        "ms_items",
+        "ms_sellers",
+        "free_games",
+        "changelog",
+    ] {
         assert!(
             recorded.iter().any(|c| c == expected),
             "expected shadow call {expected}, got {recorded:?}"

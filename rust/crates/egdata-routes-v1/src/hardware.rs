@@ -2847,7 +2847,14 @@ mod tests {
             async fn search_facets(&self, _: &Value) -> Result<Value, CoreError> {
                 Ok(json!({ "facets": {} }))
             }
-            async fn autocomplete(&self, _: &str, _: usize, _: &str, _: &str) -> Result<Value, CoreError> {
+            async fn autocomplete(
+                &self,
+                _: &str,
+                _: usize,
+                _: &str,
+                _: &str,
+                _: Option<&str>,
+            ) -> Result<Value, CoreError> {
                 Ok(json!({ "hits": [] }))
             }
             async fn multisearch_offers(&self, _: &Value) -> Result<Value, CoreError> {

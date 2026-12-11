@@ -341,8 +341,6 @@ fn offer_search_params(uri: &Uri, multi: bool) -> Result<BTreeMap<String, String
     })
 }
 
-
-
 const FACET_SECTION_CHOICES: &[&str] = &[
     "offerType",
     "tags",
@@ -411,7 +409,10 @@ fn parse_facet_sections(raw: Option<&str>) -> Result<Vec<String>, ProblemError> 
     let Some(entries) = egdata_core::v1::parse_csv(raw) else {
         return Ok(ALL_SECTIONS.iter().map(|s| (*s).to_owned()).collect());
     };
-    if entries.iter().any(|e| !FACET_SECTION_CHOICES.contains(&e.as_str())) {
+    if entries
+        .iter()
+        .any(|e| !FACET_SECTION_CHOICES.contains(&e.as_str()))
+    {
         let options = FACET_SECTION_CHOICES
             .iter()
             .map(|v| format!("`{v}`"))
@@ -1101,10 +1102,7 @@ async fn search_v2_offers(
             .transpose()
             .map_err(|e| fail(e, &uri, id.clone()))?;
         let total = scry_resp.get("total").and_then(Value::as_u64).unwrap_or(0);
-        let took_ms = scry_resp
-            .get("tookMs")
-            .and_then(Value::as_u64)
-            .unwrap_or(0);
+        let took_ms = scry_resp.get("tookMs").and_then(Value::as_u64).unwrap_or(0);
         let facets_val = if facets == "none" {
             json!({})
         } else {
@@ -1441,10 +1439,7 @@ async fn search_offer_facets(
             )
         })?;
         let facets = serialize_json_value(&scry_facets_to_opensearch(scry_facets));
-        let took_ms = scry_resp
-            .get("tookMs")
-            .and_then(Value::as_u64)
-            .unwrap_or(0);
+        let took_ms = scry_resp.get("tookMs").and_then(Value::as_u64).unwrap_or(0);
         let meta = json!({
             "country": rp.country,
             "region": rp.region,
@@ -2392,10 +2387,7 @@ async fn search_changelog(
             None
         };
         let total = scry_resp.get("total").and_then(Value::as_u64).unwrap_or(0);
-        let took_ms = scry_resp
-            .get("tookMs")
-            .and_then(Value::as_u64)
-            .unwrap_or(0);
+        let took_ms = scry_resp.get("tookMs").and_then(Value::as_u64).unwrap_or(0);
         let pagination_meta = egdata_core::v1::page_meta(limit, has_more, next).with_total(total);
         if let Some(ref key) = empty_cache_key {
             v1_cache_set(
@@ -2823,16 +2815,22 @@ async fn multisearch_offers(
             .scry
             .multisearch_offers(&scry_req)
             .await
-            .map_err(|_| scry_unavailable_error(&uri, &id, "Offer search is temporarily unavailable."))?;
+            .map_err(|_| {
+                scry_unavailable_error(&uri, &id, "Offer search is temporarily unavailable.")
+            })?;
         let cards = require_scry_hits(&scry_resp)
-            .ok_or_else(|| scry_unavailable_error(&uri, &id, "Offer search is temporarily unavailable."))?
+            .ok_or_else(|| {
+                scry_unavailable_error(&uri, &id, "Offer search is temporarily unavailable.")
+            })?
             .clone();
         let has_more = scry_resp
             .get("hasMore")
             .and_then(Value::as_bool)
             .unwrap_or(false);
         let next = require_scry_next_cursor_array(&scry_resp, has_more)
-            .map_err(|_| scry_unavailable_error(&uri, &id, "Offer search is temporarily unavailable."))?
+            .map_err(|_| {
+                scry_unavailable_error(&uri, &id, "Offer search is temporarily unavailable.")
+            })?
             .map(|sort_vals| {
                 egdata_core::v1::cursor::encode_search_cursor(
                     &binding,
@@ -2845,10 +2843,7 @@ async fn multisearch_offers(
             .transpose()
             .map_err(|e| fail(e, &uri, id.clone()))?;
         let total = scry_resp.get("total").and_then(Value::as_u64).unwrap_or(0);
-        let took_ms = scry_resp
-            .get("tookMs")
-            .and_then(Value::as_u64)
-            .unwrap_or(0);
+        let took_ms = scry_resp.get("tookMs").and_then(Value::as_u64).unwrap_or(0);
         let pagination_meta =
             egdata_core::v1::page_meta(limit, has_more, next).with_total(json!(total));
         let result_meta = json!({ "tookMs": took_ms, "timedOut": false });
@@ -3049,13 +3044,13 @@ async fn multisearch_items(
         "searchAfter": after,
     });
     if state.config.search_backend == SearchBackend::Scry {
-        let scry_resp = state
-            .scry
-            .multisearch_items(&scry_req)
-            .await
-            .map_err(|_| scry_unavailable_error(&uri, &id, "Item search is temporarily unavailable."))?;
+        let scry_resp = state.scry.multisearch_items(&scry_req).await.map_err(|_| {
+            scry_unavailable_error(&uri, &id, "Item search is temporarily unavailable.")
+        })?;
         let raw_hits = require_scry_hits(&scry_resp)
-            .ok_or_else(|| scry_unavailable_error(&uri, &id, "Item search is temporarily unavailable."))?
+            .ok_or_else(|| {
+                scry_unavailable_error(&uri, &id, "Item search is temporarily unavailable.")
+            })?
             .clone();
         let data: Vec<_> = raw_hits
             .iter()
@@ -3076,7 +3071,9 @@ async fn multisearch_items(
             .and_then(Value::as_bool)
             .unwrap_or(false);
         let next = require_scry_next_cursor_array(&scry_resp, has_more)
-            .map_err(|_| scry_unavailable_error(&uri, &id, "Item search is temporarily unavailable."))?
+            .map_err(|_| {
+                scry_unavailable_error(&uri, &id, "Item search is temporarily unavailable.")
+            })?
             .map(|sort_vals| {
                 egdata_core::v1::cursor::encode_search_cursor(
                     &binding,
@@ -3089,10 +3086,7 @@ async fn multisearch_items(
             .transpose()
             .map_err(|e| fail(e, &uri, id.clone()))?;
         let total = scry_resp.get("total").and_then(Value::as_u64).unwrap_or(0);
-        let took_ms = scry_resp
-            .get("tookMs")
-            .and_then(Value::as_u64)
-            .unwrap_or(0);
+        let took_ms = scry_resp.get("tookMs").and_then(Value::as_u64).unwrap_or(0);
         let pagination_meta =
             egdata_core::v1::page_meta(limit, has_more, next).with_total(json!(total));
         let result_meta = json!({ "tookMs": took_ms, "timedOut": false });
@@ -3273,7 +3267,9 @@ async fn multisearch_sellers(
             .scry
             .multisearch_sellers(&scry_req)
             .await
-            .map_err(|_| scry_unavailable_error(&uri, &id, "Seller search is temporarily unavailable."))?;
+            .map_err(|_| {
+                scry_unavailable_error(&uri, &id, "Seller search is temporarily unavailable.")
+            })?;
         let raw_hits = require_scry_hits(&scry_resp)
             .ok_or_else(|| {
                 scry_unavailable_error(&uri, &id, "Seller search is temporarily unavailable.")
@@ -3290,10 +3286,7 @@ async fn multisearch_sellers(
                 egdata_core::v1::serialize_seller(&seller_doc)
             })
             .collect();
-        let took_ms = scry_resp
-            .get("tookMs")
-            .and_then(Value::as_u64)
-            .unwrap_or(0);
+        let took_ms = scry_resp.get("tookMs").and_then(Value::as_u64).unwrap_or(0);
         let result_meta = json!({ "tookMs": took_ms, "timedOut": false });
         v1_cache_set(
             state.cache.as_ref(),
@@ -3401,7 +3394,7 @@ async fn multisearch_sellers(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{test_support::test_app_state, state::ApiConfig};
+    use crate::{state::ApiConfig, test_support::test_app_state};
     use async_trait::async_trait;
     use axum::{Router, body::Body, http::Request};
     use bson::{Bson, Document};
@@ -3733,9 +3726,10 @@ mod tests {
 
     #[tokio::test]
     async fn search_http_matches_node_oracle_fixture() {
-        let expected: Vec<Value> =
-            serde_json::from_str(include_str!("../../egdata-api/tests/fixtures/search-http-node.json"))
-                .unwrap();
+        let expected: Vec<Value> = serde_json::from_str(include_str!(
+            "../../egdata-api/tests/fixtures/search-http-node.json"
+        ))
+        .unwrap();
         let repeated_count_case = expected
             .iter()
             .find(|case| case["name"] == "cached_search_count_repeat_cache_hit")
@@ -4699,7 +4693,10 @@ mod tests {
     #[async_trait]
     impl egdata_core::ports::ScryPort for MockScry {
         async fn search_offers(&self, body: &Value) -> Result<Value, CoreError> {
-            self.calls.lock().await.push(("offers".into(), body.clone()));
+            self.calls
+                .lock()
+                .await
+                .push(("offers".into(), body.clone()));
             Ok(json!({
                 "total": 2,
                 "hits": [{"id": "scry-1", "title": "Scry Offer", "price": null}],
@@ -4713,7 +4710,10 @@ mod tests {
             }))
         }
         async fn search_facets(&self, body: &Value) -> Result<Value, CoreError> {
-            self.calls.lock().await.push(("facets".into(), body.clone()));
+            self.calls
+                .lock()
+                .await
+                .push(("facets".into(), body.clone()));
             Ok(json!({
                 "facets": {
                     "offerType": [{"key": "BASE_GAME", "docCount": 5}]
@@ -4721,7 +4721,14 @@ mod tests {
                 "tookMs": 1
             }))
         }
-        async fn autocomplete(&self, _: &str, _: usize, _: &str, _: &str) -> Result<Value, CoreError> {
+        async fn autocomplete(
+            &self,
+            _: &str,
+            _: usize,
+            _: &str,
+            _: &str,
+            _: Option<&str>,
+        ) -> Result<Value, CoreError> {
             Ok(json!({"total": 0, "hits": [], "hasMore": false, "tookMs": 0}))
         }
         async fn multisearch_offers(&self, _: &Value) -> Result<Value, CoreError> {
@@ -4731,7 +4738,10 @@ mod tests {
             Ok(json!({"total": 0, "hits": [], "hasMore": false, "tookMs": 0}))
         }
         async fn multisearch_sellers(&self, body: &Value) -> Result<Value, CoreError> {
-            self.calls.lock().await.push(("sellers".into(), body.clone()));
+            self.calls
+                .lock()
+                .await
+                .push(("sellers".into(), body.clone()));
             Ok(json!({
                 "total": 1,
                 "hits": [{
@@ -4989,7 +4999,14 @@ mod tests {
         async fn search_facets(&self, _: &Value) -> Result<Value, CoreError> {
             Ok(self.payload.clone())
         }
-        async fn autocomplete(&self, _: &str, _: usize, _: &str, _: &str) -> Result<Value, CoreError> {
+        async fn autocomplete(
+            &self,
+            _: &str,
+            _: usize,
+            _: &str,
+            _: &str,
+            _: Option<&str>,
+        ) -> Result<Value, CoreError> {
             Ok(self.payload.clone())
         }
         async fn multisearch_offers(&self, _: &Value) -> Result<Value, CoreError> {
