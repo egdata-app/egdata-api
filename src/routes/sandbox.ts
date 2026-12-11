@@ -13,7 +13,11 @@ import {
   PriceEngine,
 } from "../models/index.js";
 import { searchAbuseResource } from "../services/abuse-search.js";
-import { type BuildDocument, buildSummary } from "../utils/builds.js";
+import {
+  BUILD_CHANGELOG_PROJECTION,
+  type BuildDocument,
+  buildSummary,
+} from "../utils/builds.js";
 import { regions } from "../utils/countries.js";
 import { consola } from "../utils/logger.js";
 import { toOfferCards, wantsExpandedOffers } from "../utils/offer-card.js";
@@ -753,6 +757,9 @@ app.get("/:sandboxId/changelog", async (c) => {
                 $match: {
                   $expr: { $eq: ["$_id", "$$contextId"] },
                 },
+              },
+              {
+                $project: BUILD_CHANGELOG_PROJECTION,
               },
             ],
             as: "buildDoc",

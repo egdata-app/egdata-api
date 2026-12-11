@@ -16,6 +16,53 @@ use crate::state::AppState;
 pub mod stored;
 
 
+pub fn build_changelog_projection() -> Document {
+    doc! {
+        "_id": 1,
+        "appName": 1,
+        "buildVersion": 1,
+        "labelName": 1,
+        "platform": 1,
+        "hash": 1,
+        "sourceManifestHash": 1,
+        "manifestId": 1,
+        "manifestStatus": 1,
+        "manifestParserVersion": 1,
+        "manifestProcessedAt": 1,
+        "manifestFileCount": 1,
+        "manifestFileBytes": 1,
+        "manifestErrorCode": 1,
+        "downloadSizeBytes": 1,
+        "installedSizeBytes": 1,
+        "technologies": 1,
+        "firstSeenAt": 1,
+        "lastSeenAt": 1,
+        "createdAt": 1,
+        "updatedAt": 1,
+        "previousObservedBuildId": 1,
+    }
+}
+
+pub fn build_files_projection() -> Document {
+    doc! {
+        "_id": 1,
+        "manifestHash": 1,
+        "manifestId": 1,
+        "snapshotVerification": 1,
+        "appName": 1,
+        "buildVersion": 1,
+        "appLabel": 1,
+        "fileName": 1,
+        "symlinkTarget": 1,
+        "fileHash": 1,
+        "fileMetaFlags": 1,
+        "installTags": 1,
+        "fileSize": 1,
+        "mimeType": 1,
+        "depth": 1,
+    }
+}
+
 pub fn stored_build_summary(
     row: &Value,
     asset: Option<&Value>,
@@ -676,4 +723,71 @@ pub fn tag_key(tag: &Bson) -> Option<TagKey> {
         PrimitiveId::Number(n) => TagKey::Number(n),
         PrimitiveId::Text(s) => TagKey::Text(s.into()),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{build_changelog_projection, build_files_projection};
+
+    #[test]
+    fn build_changelog_projection_excludes_manifest_urls_and_signing_flags() {
+        let proj = build_changelog_projection();
+        for key in [
+            "_id",
+            "appName",
+            "buildVersion",
+            "labelName",
+            "platform",
+            "hash",
+            "sourceManifestHash",
+            "manifestId",
+            "manifestStatus",
+            "manifestParserVersion",
+            "manifestProcessedAt",
+            "manifestFileCount",
+            "manifestFileBytes",
+            "manifestErrorCode",
+            "downloadSizeBytes",
+            "installedSizeBytes",
+            "technologies",
+            "firstSeenAt",
+            "lastSeenAt",
+            "createdAt",
+            "updatedAt",
+            "previousObservedBuildId",
+        ] {
+            assert_eq!(proj.get_i32(key).unwrap(), 1, "missing {key}");
+        }
+        assert_eq!(proj.len(), 22);
+        assert!(!proj.contains_key("manifests"));
+        assert!(!proj.contains_key("useSignedUrl"));
+    }
+
+    #[test]
+    fn build_files_projection_excludes_chunk_and_manifest_assembly_fields() {
+        let proj = build_files_projection();
+        for key in [
+            "_id",
+            "manifestHash",
+            "manifestId",
+            "snapshotVerification",
+            "appName",
+            "buildVersion",
+            "appLabel",
+            "fileName",
+            "symlinkTarget",
+            "fileHash",
+            "fileMetaFlags",
+            "installTags",
+            "fileSize",
+            "mimeType",
+            "depth",
+        ] {
+            assert_eq!(proj.get_i32(key).unwrap(), 1, "missing {key}");
+        }
+        assert_eq!(proj.len(), 15);
+        for excluded in ["chunkParts", "chunkList", "chunkDataList", "parentGuid", "manifests"] {
+            assert!(!proj.contains_key(excluded));
+        }
+    }
 }

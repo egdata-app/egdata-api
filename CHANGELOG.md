@@ -40,6 +40,33 @@ Record: [fix-franchise-igdb-collection](https://github.com/egdata-app/egdata-api
 
 Verification: cd rust && cargo test --workspace; node rust/scripts/check-http-oracles.mjs; pnpm test; pnpm release:check --base origin/main.
 
+## 2026-12-11 — Apply explicit allowlist projections to build changelog lookups and build file listings
+
+Record: [project-build-changelog-and-files](https://github.com/egdata-app/egdata-api/blob/main/changes/records/project-build-changelog-and-files.json).
+
+- **v1 GET /v1/items/&#123;id&#125;/changelog** (getItemChangelog; fixed; compatible)
+  - Before: GET /v1/items/&#123;id&#125;/changelog joined build changelog entries using an unprojected $lookup into the builds collection, returning raw build documents including internal crawler fields such as manifests and useSignedUrl when present.
+  - After: GET /v1/items/&#123;id&#125;/changelog projects an explicit allowlist of public build metadata fields (_id, appName, buildVersion, labelName, platform, hash, sourceManifestHash, manifestId, manifestStatus, manifestParserVersion, manifestProcessedAt, manifestFileCount, manifestFileBytes, manifestErrorCode, downloadSizeBytes, installedSizeBytes, technologies, firstSeenAt, lastSeenAt, createdAt, updatedAt, previousObservedBuildId) in the builds $lookup pipeline so manifests and useSignedUrl are never exposed.
+  - Client action: None
+- **legacy GET /items/&#123;id&#125;/changelog** (getItemChangelog; fixed; compatible)
+  - Before: GET /items/&#123;id&#125;/changelog joined build changelog entries using an unprojected $lookup into the builds collection, returning raw build documents including internal crawler fields such as manifests and useSignedUrl when present.
+  - After: GET /items/&#123;id&#125;/changelog projects an explicit allowlist of public build metadata fields (_id, appName, buildVersion, labelName, platform, hash, sourceManifestHash, manifestId, manifestStatus, manifestParserVersion, manifestProcessedAt, manifestFileCount, manifestFileBytes, manifestErrorCode, downloadSizeBytes, installedSizeBytes, technologies, firstSeenAt, lastSeenAt, createdAt, updatedAt, previousObservedBuildId) in the builds $lookup pipeline so manifests and useSignedUrl are never exposed.
+  - Client action: None
+- **legacy GET /sandboxes/&#123;sandboxId&#125;/changelog** (listSandboxChangelog; fixed; compatible)
+  - Before: GET /sandboxes/&#123;sandboxId&#125;/changelog joined build changelog entries using an unprojected $lookup into the builds collection, returning raw build documents including internal crawler fields such as manifests and useSignedUrl when present.
+  - After: GET /sandboxes/&#123;sandboxId&#125;/changelog projects an explicit allowlist of public build metadata fields (_id, appName, buildVersion, labelName, platform, hash, sourceManifestHash, manifestId, manifestStatus, manifestParserVersion, manifestProcessedAt, manifestFileCount, manifestFileBytes, manifestErrorCode, downloadSizeBytes, installedSizeBytes, technologies, firstSeenAt, lastSeenAt, createdAt, updatedAt, previousObservedBuildId) in the builds $lookup pipeline so manifests and useSignedUrl are never exposed.
+  - Client action: None
+- **v1 GET /v1/builds/&#123;id&#125;/files** (listBuildFiles; changed; compatible)
+  - Before: GET /v1/builds/&#123;id&#125;/files queried the files collection without an explicit MongoDB projection.
+  - After: GET /v1/builds/&#123;id&#125;/files applies an explicit allowlist MongoDB projection covering the 15 public file metadata fields (_id, manifestHash, manifestId, snapshotVerification, appName, buildVersion, appLabel, fileName, symlinkTarget, fileHash, fileMetaFlags, installTags, fileSize, mimeType, depth) so no undocumented or internal fields can be exposed.
+  - Client action: None
+- **legacy GET /builds/&#123;id&#125;/files** (listBuildFiles; changed; compatible)
+  - Before: GET /builds/&#123;id&#125;/files queried the files collection without an explicit MongoDB projection.
+  - After: GET /builds/&#123;id&#125;/files applies an explicit allowlist MongoDB projection covering the 15 public file metadata fields (_id, manifestHash, manifestId, snapshotVerification, appName, buildVersion, appLabel, fileName, symlinkTarget, fileHash, fileMetaFlags, installTags, fileSize, mimeType, depth) so no undocumented or internal fields can be exposed.
+  - Client action: None
+
+Verification: cd rust && cargo test -p egdata-http-core -p egdata-routes-v1 -p egdata-api; node rust/scripts/check-http-oracles.mjs; pnpm test; pnpm release:check --base origin/main.
+
 ## 2026-12-09 — Support DYNAMIC_BUNDLE offer type across bundle, free-games search, catalog hydration, bulk item-offer, and sandbox hub endpoints
 
 Record: [dynamic-bundle-support](https://github.com/egdata-app/egdata-api/blob/main/changes/records/dynamic-bundle-support.json).

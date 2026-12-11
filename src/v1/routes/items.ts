@@ -3,6 +3,7 @@ import { ObjectId } from "mongodb";
 import { db } from "../../db/index.js";
 import { Asset, Item, Offer, PriceEngine } from "../../models/index.js";
 import {
+  BUILD_CHANGELOG_PROJECTION,
   type BuildDocument,
   buildSummary,
   effectiveBuildPlatform,
@@ -425,6 +426,9 @@ app.get("/items/:id/changelog", async (c) => {
                         $eq: [{ $toString: "$_id" }, "$$contextId"],
                       },
                     },
+                  },
+                  {
+                    $project: BUILD_CHANGELOG_PROJECTION,
                   },
                 ],
                 as: "buildDoc",

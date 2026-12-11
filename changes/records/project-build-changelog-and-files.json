@@ -1,0 +1,68 @@
+{
+  "id": "project-build-changelog-and-files",
+  "recordedDate": "2026-12-11",
+  "title": "Apply explicit allowlist projections to build changelog lookups and build file listings",
+  "endpoints": [
+    {
+      "apiVersion": "v1",
+      "operationId": "getItemChangelog",
+      "method": "GET",
+      "path": "/v1/items/{id}/changelog",
+      "type": "fixed",
+      "compatibility": "compatible",
+      "before": "GET /v1/items/{id}/changelog joined build changelog entries using an unprojected $lookup into the builds collection, returning raw build documents including internal crawler fields such as manifests and useSignedUrl when present.",
+      "after": "GET /v1/items/{id}/changelog projects an explicit allowlist of public build metadata fields (_id, appName, buildVersion, labelName, platform, hash, sourceManifestHash, manifestId, manifestStatus, manifestParserVersion, manifestProcessedAt, manifestFileCount, manifestFileBytes, manifestErrorCode, downloadSizeBytes, installedSizeBytes, technologies, firstSeenAt, lastSeenAt, createdAt, updatedAt, previousObservedBuildId) in the builds $lookup pipeline so manifests and useSignedUrl are never exposed.",
+      "clientAction": "None"
+    },
+    {
+      "apiVersion": "legacy",
+      "operationId": "getItemChangelog",
+      "method": "GET",
+      "path": "/items/{id}/changelog",
+      "type": "fixed",
+      "compatibility": "compatible",
+      "before": "GET /items/{id}/changelog joined build changelog entries using an unprojected $lookup into the builds collection, returning raw build documents including internal crawler fields such as manifests and useSignedUrl when present.",
+      "after": "GET /items/{id}/changelog projects an explicit allowlist of public build metadata fields (_id, appName, buildVersion, labelName, platform, hash, sourceManifestHash, manifestId, manifestStatus, manifestParserVersion, manifestProcessedAt, manifestFileCount, manifestFileBytes, manifestErrorCode, downloadSizeBytes, installedSizeBytes, technologies, firstSeenAt, lastSeenAt, createdAt, updatedAt, previousObservedBuildId) in the builds $lookup pipeline so manifests and useSignedUrl are never exposed.",
+      "clientAction": "None"
+    },
+    {
+      "apiVersion": "legacy",
+      "operationId": "listSandboxChangelog",
+      "method": "GET",
+      "path": "/sandboxes/{sandboxId}/changelog",
+      "type": "fixed",
+      "compatibility": "compatible",
+      "before": "GET /sandboxes/{sandboxId}/changelog joined build changelog entries using an unprojected $lookup into the builds collection, returning raw build documents including internal crawler fields such as manifests and useSignedUrl when present.",
+      "after": "GET /sandboxes/{sandboxId}/changelog projects an explicit allowlist of public build metadata fields (_id, appName, buildVersion, labelName, platform, hash, sourceManifestHash, manifestId, manifestStatus, manifestParserVersion, manifestProcessedAt, manifestFileCount, manifestFileBytes, manifestErrorCode, downloadSizeBytes, installedSizeBytes, technologies, firstSeenAt, lastSeenAt, createdAt, updatedAt, previousObservedBuildId) in the builds $lookup pipeline so manifests and useSignedUrl are never exposed.",
+      "clientAction": "None"
+    },
+    {
+      "apiVersion": "v1",
+      "operationId": "listBuildFiles",
+      "method": "GET",
+      "path": "/v1/builds/{id}/files",
+      "type": "changed",
+      "compatibility": "compatible",
+      "before": "GET /v1/builds/{id}/files queried the files collection without an explicit MongoDB projection.",
+      "after": "GET /v1/builds/{id}/files applies an explicit allowlist MongoDB projection covering the 15 public file metadata fields (_id, manifestHash, manifestId, snapshotVerification, appName, buildVersion, appLabel, fileName, symlinkTarget, fileHash, fileMetaFlags, installTags, fileSize, mimeType, depth) so no undocumented or internal fields can be exposed.",
+      "clientAction": "None"
+    },
+    {
+      "apiVersion": "legacy",
+      "operationId": "listBuildFiles",
+      "method": "GET",
+      "path": "/builds/{id}/files",
+      "type": "changed",
+      "compatibility": "compatible",
+      "before": "GET /builds/{id}/files queried the files collection without an explicit MongoDB projection.",
+      "after": "GET /builds/{id}/files applies an explicit allowlist MongoDB projection covering the 15 public file metadata fields (_id, manifestHash, manifestId, snapshotVerification, appName, buildVersion, appLabel, fileName, symlinkTarget, fileHash, fileMetaFlags, installTags, fileSize, mimeType, depth) so no undocumented or internal fields can be exposed.",
+      "clientAction": "None"
+    }
+  ],
+  "verification": [
+    "cd rust && cargo test -p egdata-http-core -p egdata-routes-v1 -p egdata-api",
+    "node rust/scripts/check-http-oracles.mjs",
+    "pnpm test",
+    "pnpm release:check --base origin/main"
+  ]
+}

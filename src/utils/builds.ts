@@ -33,6 +33,49 @@ export type BuildDocument = Record<string, unknown> & {
   updatedAt?: Date;
 };
 
+export const BUILD_CHANGELOG_PROJECTION = {
+  _id: 1,
+  appName: 1,
+  buildVersion: 1,
+  labelName: 1,
+  platform: 1,
+  hash: 1,
+  sourceManifestHash: 1,
+  manifestId: 1,
+  manifestStatus: 1,
+  manifestParserVersion: 1,
+  manifestProcessedAt: 1,
+  manifestFileCount: 1,
+  manifestFileBytes: 1,
+  manifestErrorCode: 1,
+  downloadSizeBytes: 1,
+  installedSizeBytes: 1,
+  technologies: 1,
+  firstSeenAt: 1,
+  lastSeenAt: 1,
+  createdAt: 1,
+  updatedAt: 1,
+  previousObservedBuildId: 1,
+} as const;
+
+export const BUILD_FILES_PROJECTION = {
+  _id: 1,
+  manifestHash: 1,
+  manifestId: 1,
+  snapshotVerification: 1,
+  appName: 1,
+  buildVersion: 1,
+  appLabel: 1,
+  fileName: 1,
+  symlinkTarget: 1,
+  fileHash: 1,
+  fileMetaFlags: 1,
+  installTags: 1,
+  fileSize: 1,
+  mimeType: 1,
+  depth: 1,
+} as const;
+
 export function effectiveBuildPlatform(
   build: Pick<BuildDocument, "platform" | "labelName">,
 ): string {

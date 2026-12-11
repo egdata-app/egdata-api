@@ -5,6 +5,17 @@ description: History for GET /builds/{id}/files
 
 `GET /builds/{id}/files` — active. Recorded dates are not deployment dates.
 
+## 2026-12-11 — Apply explicit allowlist projections to build changelog lookups and build file listings
+
+Record: [project-build-changelog-and-files](https://github.com/egdata-app/egdata-api/blob/main/changes/records/project-build-changelog-and-files.json).
+
+- **legacy GET /builds/&#123;id&#125;/files** (listBuildFiles; changed; compatible)
+  - Before: GET /builds/&#123;id&#125;/files queried the files collection without an explicit MongoDB projection.
+  - After: GET /builds/&#123;id&#125;/files applies an explicit allowlist MongoDB projection covering the 15 public file metadata fields (_id, manifestHash, manifestId, snapshotVerification, appName, buildVersion, appLabel, fileName, symlinkTarget, fileHash, fileMetaFlags, installTags, fileSize, mimeType, depth) so no undocumented or internal fields can be exposed.
+  - Client action: None
+
+Verification: cd rust && cargo test -p egdata-http-core -p egdata-routes-v1 -p egdata-api; node rust/scripts/check-http-oracles.mjs; pnpm test; pnpm release:check --base origin/main.
+
 ## 2026-11-13 — Fix container startup after Aikido removal
 
 Record: [fix-container-startup](https://github.com/egdata-app/egdata-api/blob/main/changes/records/fix-container-startup.json); corrects remove-aikido-runtime.

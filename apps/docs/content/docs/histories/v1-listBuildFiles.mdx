@@ -5,6 +5,17 @@ description: History for GET /v1/builds/{id}/files
 
 `GET /v1/builds/{id}/files` — active. Recorded dates are not deployment dates.
 
+## 2026-12-11 — Apply explicit allowlist projections to build changelog lookups and build file listings
+
+Record: [project-build-changelog-and-files](https://github.com/egdata-app/egdata-api/blob/main/changes/records/project-build-changelog-and-files.json).
+
+- **v1 GET /v1/builds/&#123;id&#125;/files** (listBuildFiles; changed; compatible)
+  - Before: GET /v1/builds/&#123;id&#125;/files queried the files collection without an explicit MongoDB projection.
+  - After: GET /v1/builds/&#123;id&#125;/files applies an explicit allowlist MongoDB projection covering the 15 public file metadata fields (_id, manifestHash, manifestId, snapshotVerification, appName, buildVersion, appLabel, fileName, symlinkTarget, fileHash, fileMetaFlags, installTags, fileSize, mimeType, depth) so no undocumented or internal fields can be exposed.
+  - Client action: None
+
+Verification: cd rust && cargo test -p egdata-http-core -p egdata-routes-v1 -p egdata-api; node rust/scripts/check-http-oracles.mjs; pnpm test; pnpm release:check --base origin/main.
+
 ## 2026-11-16 — Accept dashboard console session key identities on v1 endpoints
 
 Record: [console-session-v1-key-context](https://github.com/egdata-app/egdata-api/blob/main/changes/records/console-session-v1-key-context.json).
