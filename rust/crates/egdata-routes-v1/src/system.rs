@@ -1058,7 +1058,7 @@ async fn get_franchise_by_slug(
                 MongoFindOptions::default(),
             ),
             state.mongo.find_many(
-                "igdbs",
+                "igdb",
                 doc! { "offerId": { "$in": offer_id_bsons } },
                 MongoFindOptions::default(),
             ),
@@ -2260,7 +2260,7 @@ Allow: /v1/sandboxes/*/og
             }],
         );
         store.find_many_map.lock().await.insert(
-            "igdbs".into(),
+            "igdb".into(),
             vec![
                 doc! {
                     "igdbId": 1942,
@@ -2298,7 +2298,7 @@ Allow: /v1/sandboxes/*/og
             .find_many_map
             .lock()
             .await
-            .insert("igdbs".into(), vec![]);
+            .insert("igdb".into(), vec![]);
         let (st2, _, body2) = send(
             &app,
             &format!("/franchises/witcher?limit=1&locale=es-ES&cursor={cursor}"),

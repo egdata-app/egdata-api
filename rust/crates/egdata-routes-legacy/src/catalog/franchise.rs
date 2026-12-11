@@ -159,7 +159,7 @@ pub(super) async fn detail(
         stats["totalAchievements"] = json!(n);
         let entries = s
             .mongo
-            .find_many("igdbs", doc! {"offerId":{"$in":&ids}}, Default::default())
+            .find_many("igdb", doc! {"offerId":{"$in":&ids}}, Default::default())
             .await?;
         let mut unique = HashSet::new();
         let mut count = 0;

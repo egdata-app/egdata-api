@@ -86,7 +86,7 @@ vi.mock("../src/models/index.js", () => ({
     }),
   },
   AchievementSet: model("achievementsets"),
-  Igdb: model("igdbs"),
+  Igdb: model("igdb"),
 }));
 vi.mock("../src/db/index.js", () => ({
   db: {
@@ -256,7 +256,7 @@ it("compares public system, statistics and discovery responses with Node", async
         },
       ],
       achievementsets: [{ achievements: [{ xp: "10" }, { xp: 5 }] }],
-      igdbs: [
+      igdb: [
         { igdbId: 1, timeToBeat: { hastily: "31", normally: 65 } },
         { igdbId: 1, timeToBeat: { hastily: 90 } },
       ],
@@ -344,7 +344,7 @@ it("compares public system, statistics and discovery responses with Node", async
     "pricev2",
     "egs_localizations",
     "achievementsets",
-    "igdbs",
+    "igdb",
   ])
     await record(
       "franchise-dependency-" + failure,
@@ -360,7 +360,7 @@ it("compares public system, statistics and discovery responses with Node", async
     rows: {
       offers: [{ id: 5 }, {}],
       achievementsets: [{ achievements: null }],
-      igdbs: [
+      igdb: [
         { igdbId: 4, timeToBeat: {} },
         { igdbId: "", timeToBeat: {} },
         {},

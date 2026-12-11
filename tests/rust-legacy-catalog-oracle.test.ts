@@ -243,7 +243,7 @@ it("executes the legacy catalog routers and records native Mongo and cache calls
     ["pricev2", "many", [price, { ...price, price: 3 }]],
     ["achievementsets", "many", [{ achievements: [{ xp: 10 }, { xp: 5 }] }]],
     [
-      "igdbs",
+      "igdb",
       "many",
       [
         { igdbId: 10, timeToBeat: { normally: 12 } },
@@ -329,7 +329,7 @@ it("executes the legacy catalog routers and records native Mongo and cache calls
       ],
     ],
     [
-      "igdbs",
+      "igdb",
       "many",
       [
         { igdbId: nativeId, timeToBeat: { hastily: 9, normally: "5" } },
@@ -395,7 +395,7 @@ it("executes the legacy catalog routers and records native Mongo and cache calls
     await get("franchise-historical-namespace-count", "/franchises/f", 200, [
       ...pre,
       ["achievementsets", "many", [{}]],
-      ["igdbs", "many", []],
+      ["igdb", "many", []],
     ]);
     for (const value of [[null], "legacy"]) {
       await get(
