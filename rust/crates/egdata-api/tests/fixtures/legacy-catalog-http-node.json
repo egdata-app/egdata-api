@@ -2460,7 +2460,7 @@
       },
       {
         "call": {
-          "collection": "igdbs",
+          "collection": "igdb",
           "method": "many",
           "query": {
             "offerId": {
@@ -3025,7 +3025,7 @@
       },
       {
         "call": {
-          "collection": "igdbs",
+          "collection": "igdb",
           "method": "many",
           "query": {
             "offerId": {
@@ -3555,7 +3555,7 @@
       },
       {
         "call": {
-          "collection": "igdbs",
+          "collection": "igdb",
           "method": "many",
           "query": {
             "offerId": {
@@ -5095,7 +5095,7 @@
       },
       {
         "call": {
-          "collection": "igdbs",
+          "collection": "igdb",
           "method": "many",
           "query": {
             "offerId": {
@@ -5416,7 +5416,7 @@
       },
       {
         "call": {
-          "collection": "igdbs",
+          "collection": "igdb",
           "method": "many",
           "query": {
             "offerId": {
@@ -5709,7 +5709,7 @@
       },
       {
         "call": {
-          "collection": "igdbs",
+          "collection": "igdb",
           "method": "many",
           "query": {
             "offerId": {

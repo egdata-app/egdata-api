@@ -1,0 +1,35 @@
+{
+  "id": "fix-franchise-igdb-collection",
+  "recordedDate": "2026-12-11",
+  "title": "Query the igdb MongoDB collection instead of igdbs in franchise detail endpoints",
+  "endpoints": [
+    {
+      "apiVersion": "v1",
+      "operationId": "getFranchise",
+      "method": "GET",
+      "path": "/v1/franchises/{slug}",
+      "type": "fixed",
+      "compatibility": "compatible",
+      "before": "GET /v1/franchises/{slug} queried the non-existent \"igdbs\" MongoDB collection, causing stats.totalTimeHastily, stats.totalTimeNormally, and stats.totalTimeCompletely to always return 0 and stats.gamesCount to always fall back to the distinct namespace count.",
+      "after": "GET /v1/franchises/{slug} queries the \"igdb\" MongoDB collection populated by the IGDB crawler so stats.totalTimeHastily, stats.totalTimeNormally, stats.totalTimeCompletely, and stats.gamesCount reflect matching IGDB entries when present.",
+      "clientAction": "None"
+    },
+    {
+      "apiVersion": "legacy",
+      "operationId": "legacyGet_franchises_slug__468d5cca",
+      "method": "GET",
+      "path": "/franchises/{slug}",
+      "type": "fixed",
+      "compatibility": "compatible",
+      "before": "GET /franchises/{slug} queried the non-existent \"igdbs\" MongoDB collection via the Igdb model and Rust catalog handler, causing stats.totalTimeHastily, stats.totalTimeNormally, and stats.totalTimeCompletely to always return 0 and stats.gamesCount to always fall back to the distinct namespace count.",
+      "after": "GET /franchises/{slug} queries the \"igdb\" MongoDB collection populated by the IGDB crawler so stats.totalTimeHastily, stats.totalTimeNormally, stats.totalTimeCompletely, and stats.gamesCount reflect matching IGDB entries when present.",
+      "clientAction": "None"
+    }
+  ],
+  "verification": [
+    "cd rust && cargo test --workspace",
+    "node rust/scripts/check-http-oracles.mjs",
+    "pnpm test",
+    "pnpm release:check --base origin/main"
+  ]
+}

@@ -5,6 +5,17 @@ description: History for GET /v1/franchises/{slug}
 
 `GET /v1/franchises/{slug}` — active. Recorded dates are not deployment dates.
 
+## 2026-12-11 — Query the igdb MongoDB collection instead of igdbs in franchise detail endpoints
+
+Record: [fix-franchise-igdb-collection](https://github.com/egdata-app/egdata-api/blob/main/changes/records/fix-franchise-igdb-collection.json).
+
+- **v1 GET /v1/franchises/&#123;slug&#125;** (getFranchise; fixed; compatible)
+  - Before: GET /v1/franchises/&#123;slug&#125; queried the non-existent "igdbs" MongoDB collection, causing stats.totalTimeHastily, stats.totalTimeNormally, and stats.totalTimeCompletely to always return 0 and stats.gamesCount to always fall back to the distinct namespace count.
+  - After: GET /v1/franchises/&#123;slug&#125; queries the "igdb" MongoDB collection populated by the IGDB crawler so stats.totalTimeHastily, stats.totalTimeNormally, stats.totalTimeCompletely, and stats.gamesCount reflect matching IGDB entries when present.
+  - Client action: None
+
+Verification: cd rust && cargo test --workspace; node rust/scripts/check-http-oracles.mjs; pnpm test; pnpm release:check --base origin/main.
+
 ## 2026-12-01 — Add standalone EG and NG USD price regions and IARC v10 age ratings for SA and TW
 
 Record: [egypt-nigeria-regions-and-iarc-v10-ratings](https://github.com/egdata-app/egdata-api/blob/main/changes/records/egypt-nigeria-regions-and-iarc-v10-ratings.json).

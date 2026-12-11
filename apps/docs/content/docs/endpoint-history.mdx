@@ -26,6 +26,21 @@ Record: [blog-sitemap](https://github.com/egdata-app/egdata-api/blob/main/change
 
 Verification: cd rust && cargo fmt --all -- --check; cd rust && cargo clippy --workspace --all-targets -- -D warnings; cd rust && cargo test --workspace --locked; cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers; node rust/scripts/check-http-oracles.mjs; pnpm build; pnpm openapi:check; pnpm docs:check; pnpm readme:check; pnpm dashboard:test; pnpm release:check --base origin/main.
 
+## 2026-12-11 — Query the igdb MongoDB collection instead of igdbs in franchise detail endpoints
+
+Record: [fix-franchise-igdb-collection](https://github.com/egdata-app/egdata-api/blob/main/changes/records/fix-franchise-igdb-collection.json).
+
+- **v1 GET /v1/franchises/&#123;slug&#125;** (getFranchise; fixed; compatible)
+  - Before: GET /v1/franchises/&#123;slug&#125; queried the non-existent "igdbs" MongoDB collection, causing stats.totalTimeHastily, stats.totalTimeNormally, and stats.totalTimeCompletely to always return 0 and stats.gamesCount to always fall back to the distinct namespace count.
+  - After: GET /v1/franchises/&#123;slug&#125; queries the "igdb" MongoDB collection populated by the IGDB crawler so stats.totalTimeHastily, stats.totalTimeNormally, stats.totalTimeCompletely, and stats.gamesCount reflect matching IGDB entries when present.
+  - Client action: None
+- **legacy GET /franchises/&#123;slug&#125;** (legacyGet_franchises_slug__468d5cca; fixed; compatible)
+  - Before: GET /franchises/&#123;slug&#125; queried the non-existent "igdbs" MongoDB collection via the Igdb model and Rust catalog handler, causing stats.totalTimeHastily, stats.totalTimeNormally, and stats.totalTimeCompletely to always return 0 and stats.gamesCount to always fall back to the distinct namespace count.
+  - After: GET /franchises/&#123;slug&#125; queries the "igdb" MongoDB collection populated by the IGDB crawler so stats.totalTimeHastily, stats.totalTimeNormally, stats.totalTimeCompletely, and stats.gamesCount reflect matching IGDB entries when present.
+  - Client action: None
+
+Verification: cd rust && cargo test --workspace; node rust/scripts/check-http-oracles.mjs; pnpm test; pnpm release:check --base origin/main.
+
 ## 2026-12-09 — Support DYNAMIC_BUNDLE offer type across bundle, free-games search, catalog hydration, bulk item-offer, and sandbox hub endpoints
 
 Record: [dynamic-bundle-support](https://github.com/egdata-app/egdata-api/blob/main/changes/records/dynamic-bundle-support.json).

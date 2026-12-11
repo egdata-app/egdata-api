@@ -1255,7 +1255,7 @@
             ]
           }
         ],
-        "igdbs": [
+        "igdb": [
           {
             "igdbId": 1,
             "timeToBeat": {
@@ -2514,7 +2514,7 @@
     }
   },
   {
-    "name": "franchise-dependency-igdbs",
+    "name": "franchise-dependency-igdb",
     "request": {
       "method": "GET",
       "path": "/v1/franchises/series?locale=es-ES"
@@ -2543,7 +2543,7 @@
           }
         ]
       },
-      "failure": "igdbs"
+      "failure": "igdb"
     },
     "pipelines": [],
     "counts": [],
@@ -2677,7 +2677,7 @@
             "achievements": null
           }
         ],
-        "igdbs": [
+        "igdb": [
           {
             "igdbId": 4,
             "timeToBeat": {}
