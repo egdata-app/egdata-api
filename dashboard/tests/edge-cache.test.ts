@@ -836,6 +836,24 @@ describe("Worker-level post-auth edge caching", () => {
     expect(upstream).toHaveBeenCalledTimes(2);
     expect(defaultCache.put).toHaveBeenCalledTimes(2);
 
+    // 2b. /blog/sitemap.xml caches for 86400s and serves HIT without API key
+    const blogFirst = await handleEdgeApiProxy(
+      new Request("https://api.egdata.app/blog/sitemap.xml"),
+      env,
+      ctx,
+    );
+    await ctx.flush();
+    expect(blogFirst.status).toBe(200);
+    const blogSecond = await handleEdgeApiProxy(
+      new Request("https://api.egdata.app/blog/sitemap.xml"),
+      env,
+      ctx,
+    );
+    await ctx.flush();
+    expect(blogSecond.status).toBe(200);
+    expect(upstream).toHaveBeenCalledTimes(3);
+    expect(defaultCache.put).toHaveBeenCalledTimes(3);
+
     // 3. Explicit origin Cache-Control: no-store or zero-age directives prevent default-TTL caching
     await handleEdgeApiProxy(
       new Request("https://api.egdata.app/profiles/sitemap.xml"),
@@ -843,7 +861,7 @@ describe("Worker-level post-auth edge caching", () => {
       ctx,
     );
     await ctx.flush();
-    expect(defaultCache.put).toHaveBeenCalledTimes(2);
+    expect(defaultCache.put).toHaveBeenCalledTimes(3);
 
     const zeroAgeCases: Array<[string, Record<string, string>]> = [
       [
@@ -876,7 +894,7 @@ describe("Worker-level post-auth edge caching", () => {
       await ctx.flush();
       expect(res.status).toBe(200);
     }
-    expect(defaultCache.put).toHaveBeenCalledTimes(2);
+    expect(defaultCache.put).toHaveBeenCalledTimes(3);
   });
 
   it("caches newly allowlisted anonymous catalog/builds routes with expected TTLs and skips Vary: Cookie / non-hex offer paths", async () => {
@@ -1300,6 +1318,7 @@ describe("Worker-level post-auth edge caching", () => {
     expect(v1EdgeCacheTtlSeconds("/v1/sitemap.xml")).toBe(86_400);
     expect(v1EdgeCacheTtlSeconds("/v1/items-sitemap.xml")).toBe(86_400);
     expect(v1EdgeCacheTtlSeconds("/v1/sandboxes/sitemap.xml")).toBe(86_400);
+    expect(v1EdgeCacheTtlSeconds("/v1/blog/sitemap.xml")).toBe(86_400);
     expect(v1EdgeCacheTtlSeconds("/v1/robots.txt")).toBe(3_600);
     expect(v1EdgeCacheTtlSeconds("/v1/offers/abc/og.webp")).toBe(3_600);
     expect(v1EdgeCacheTtlSeconds("/v1/offers/abc/hltb")).toBe(3_600);

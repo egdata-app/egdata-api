@@ -1,0 +1,64 @@
+{
+  "id": "blog-sitemap",
+  "recordedDate": "2026-12-11",
+  "title": "Add blog XML sitemap endpoints and allow blog sitemap crawling in robots.txt",
+  "endpoints": [
+    {
+      "apiVersion": "legacy",
+      "operationId": "legacyGet_blog_sitemap_xml_24b8adbe",
+      "method": "GET",
+      "path": "/blog/sitemap.xml",
+      "type": "added",
+      "compatibility": "compatible",
+      "before": "No unauthenticated legacy XML sitemap existed for website blog pages.",
+      "after": "GET /blog/sitemap.xml serves an unauthenticated application/xml sitemap listing https://egdata.app/blog and every published https://egdata.app/blog/{slug} entry with lastmod derived from updatedAt, publishedAt, or date, cached for 24 hours at the edge.",
+      "clientAction": "None"
+    },
+    {
+      "apiVersion": "v1",
+      "operationId": "getBlogSitemap",
+      "method": "GET",
+      "path": "/v1/blog/sitemap.xml",
+      "type": "added",
+      "compatibility": "compatible",
+      "before": "No /v1 XML sitemap endpoint existed for website blog pages.",
+      "after": "GET /v1/blog/sitemap.xml returns the native XML sitemap for published blog pages under catalog:read with 24-hour Worker edge caching.",
+      "clientAction": "None"
+    },
+    {
+      "apiVersion": "legacy",
+      "operationId": "legacyGet_robots_txt_deae90bd",
+      "method": "GET",
+      "path": "/robots.txt",
+      "type": "changed",
+      "compatibility": "compatible",
+      "before": "GET /robots.txt allowed crawling existing offer, item, promotion, profile, and sandbox sitemaps without /blog/sitemap.xml.",
+      "after": "GET /robots.txt also includes Allow: /blog/sitemap.xml while keeping all other crawler rules unchanged.",
+      "clientAction": "None"
+    },
+    {
+      "apiVersion": "v1",
+      "operationId": "getRobots",
+      "method": "GET",
+      "path": "/v1/robots.txt",
+      "type": "changed",
+      "compatibility": "compatible",
+      "before": "GET /v1/robots.txt allowed crawling existing /v1 sitemap paths without /v1/blog/sitemap.xml.",
+      "after": "GET /v1/robots.txt also includes Allow: /v1/blog/sitemap.xml while keeping all other crawler rules unchanged.",
+      "clientAction": "None"
+    }
+  ],
+  "verification": [
+    "cd rust && cargo fmt --all -- --check",
+    "cd rust && cargo clippy --workspace --all-targets -- -D warnings",
+    "cd rust && cargo test --workspace --locked",
+    "cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers",
+    "node rust/scripts/check-http-oracles.mjs",
+    "pnpm build",
+    "pnpm openapi:check",
+    "pnpm docs:check",
+    "pnpm readme:check",
+    "pnpm dashboard:test",
+    "pnpm release:check --base origin/main"
+  ]
+}

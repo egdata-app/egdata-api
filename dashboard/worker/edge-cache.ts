@@ -28,7 +28,7 @@ const V1_TTL_RULES: V1TtlRule[] = [
     ttlSeconds: DAY,
   },
   {
-    test: /^\/v1\/(?:items-|promotions-|sandboxes\/|profiles\/|items\/)?sitemap\.xml$/,
+    test: /^\/v1\/(?:items-|promotions-|sandboxes\/|profiles\/|items\/|blog\/)?sitemap\.xml$/,
     ttlSeconds: DAY,
   },
   {

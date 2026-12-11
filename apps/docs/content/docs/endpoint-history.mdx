@@ -3,6 +3,29 @@ title: Endpoint histories
 description: Dated API behavior changes, independent of deployment.
 ---
 
+## 2026-12-11 — Add blog XML sitemap endpoints and allow blog sitemap crawling in robots.txt
+
+Record: [blog-sitemap](https://github.com/egdata-app/egdata-api/blob/main/changes/records/blog-sitemap.json).
+
+- **legacy GET /blog/sitemap.xml** (legacyGet_blog_sitemap_xml_24b8adbe; added; compatible)
+  - Before: No unauthenticated legacy XML sitemap existed for website blog pages.
+  - After: GET /blog/sitemap.xml serves an unauthenticated application/xml sitemap listing https://egdata.app/blog and every published https://egdata.app/blog/&#123;slug&#125; entry with lastmod derived from updatedAt, publishedAt, or date, cached for 24 hours at the edge.
+  - Client action: None
+- **v1 GET /v1/blog/sitemap.xml** (getBlogSitemap; added; compatible)
+  - Before: No /v1 XML sitemap endpoint existed for website blog pages.
+  - After: GET /v1/blog/sitemap.xml returns the native XML sitemap for published blog pages under catalog:read with 24-hour Worker edge caching.
+  - Client action: None
+- **legacy GET /robots.txt** (legacyGet_robots_txt_deae90bd; changed; compatible)
+  - Before: GET /robots.txt allowed crawling existing offer, item, promotion, profile, and sandbox sitemaps without /blog/sitemap.xml.
+  - After: GET /robots.txt also includes Allow: /blog/sitemap.xml while keeping all other crawler rules unchanged.
+  - Client action: None
+- **v1 GET /v1/robots.txt** (getRobots; changed; compatible)
+  - Before: GET /v1/robots.txt allowed crawling existing /v1 sitemap paths without /v1/blog/sitemap.xml.
+  - After: GET /v1/robots.txt also includes Allow: /v1/blog/sitemap.xml while keeping all other crawler rules unchanged.
+  - Client action: None
+
+Verification: cd rust && cargo fmt --all -- --check; cd rust && cargo clippy --workspace --all-targets -- -D warnings; cd rust && cargo test --workspace --locked; cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers; node rust/scripts/check-http-oracles.mjs; pnpm build; pnpm openapi:check; pnpm docs:check; pnpm readme:check; pnpm dashboard:test; pnpm release:check --base origin/main.
+
 ## 2026-12-09 — Support DYNAMIC_BUNDLE offer type across bundle, free-games search, catalog hydration, bulk item-offer, and sandbox hub endpoints
 
 Record: [dynamic-bundle-support](https://github.com/egdata-app/egdata-api/blob/main/changes/records/dynamic-bundle-support.json).

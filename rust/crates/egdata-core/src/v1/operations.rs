@@ -1,4 +1,4 @@
-//! Static metadata registry for all 167 `/v1` API operations.
+//! Static metadata registry for all 168 `/v1` API operations.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -1080,6 +1080,10 @@ fn native_operations() -> Vec<V1OperationMetadata> {
             .kind(V1ResponseKind::Xml)
             .params(vec![sitemap_page()])
             .leg(&["/sandboxes/sitemap.xml"]),
+        op("getBlogSitemap", V1HttpMethod::Get, "/v1/blog/sitemap.xml", "Blog sitemap", &["Native", "Blog"], V1Scope::CatalogRead, V1AuthMode::Key)
+            .desc("Native XML sitemap for published website blog pages (`https://egdata.app/blog` and `https://egdata.app/blog/{slug}`).")
+            .kind(V1ResponseKind::Xml)
+            .leg(&["/blog/sitemap.xml"]),
     ]
 }
 
@@ -1910,11 +1914,11 @@ fn blog_operations() -> Vec<V1OperationMetadata> {
     ]
 }
 
-/// Returns the complete static slice of all 167 `/v1` operations.
+/// Returns the complete static slice of all 168 `/v1` operations.
 pub fn v1_operations() -> &'static [V1OperationMetadata] {
     static OPERATIONS: OnceLock<Vec<V1OperationMetadata>> = OnceLock::new();
     OPERATIONS.get_or_init(|| {
-        let mut ops = Vec::with_capacity(167);
+        let mut ops = Vec::with_capacity(168);
         ops.extend(system_operations());
         ops.extend(catalog_operations());
         ops.extend(offers_operations());
@@ -1991,12 +1995,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_all_167_operations_registered_and_unique() {
+    fn test_all_168_operations_registered_and_unique() {
         let all = v1_operations();
-        assert_eq!(all.len(), 167);
+        assert_eq!(all.len(), 168);
 
         let public = v1_public_operations();
-        // 6 XML + 4 Image = 10 excluded -> 157 public operations
+        // 7 XML + 4 Image = 11 excluded -> 157 public operations
         assert_eq!(public.len(), 157);
 
         let legacy_map = v1_operations_by_legacy_path();

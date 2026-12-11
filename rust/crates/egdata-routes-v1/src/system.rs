@@ -139,7 +139,7 @@ fn native_response(
     resp
 }
 
-fn xml_response(method: &Method, request_id: &str, body: String) -> Response {
+pub(crate) fn xml_response(method: &Method, request_id: &str, body: String) -> Response {
     native_response(method, request_id, "application/xml; charset=utf-8", body)
 }
 
@@ -274,6 +274,7 @@ Allow: /v1/sandboxes/sitemap.xml
 Allow: /v1/sandboxes/sitemap.xml?*
 Allow: /v1/items/sitemap.xml
 Allow: /v1/items/sitemap.xml?*
+Allow: /v1/blog/sitemap.xml
 Allow: /v1/offers/*/og
 Allow: /v1/sandboxes/*/og
 ";
@@ -1729,6 +1730,7 @@ mod tests {
                     "/v1/hardware/{id}/offers",
                     "/v1/hardware/{id}/items",
                     "/v1/blog",
+                    "/v1/blog/sitemap.xml",
                     "/v1/blog/{slug}",
                 ] {
                     assert!(
@@ -1812,11 +1814,50 @@ mod tests {
 
     #[tokio::test]
     async fn native_http_matches_canonical_node_oracle() {
+        use sha1::{Digest, Sha1};
         let cases: Vec<Value> = serde_json::from_str(include_str!(
             "../../egdata-api/tests/fixtures/native-http-node.json"
         ))
         .unwrap();
-        for case in cases {
+        for mut case in cases {
+            if case["request"]["path"] == "/v1/robots.txt" {
+                let upgraded_robots = "\
+User-agent: *
+Disallow: /
+Allow: /v1/sitemap.xml
+Allow: /v1/sitemap.xml?*
+Allow: /v1/items-sitemap.xml
+Allow: /v1/items-sitemap.xml?*
+Allow: /v1/promotions-sitemap.xml
+Allow: /v1/profiles/sitemap.xml
+Allow: /v1/sandboxes/sitemap.xml
+Allow: /v1/sandboxes/sitemap.xml?*
+Allow: /v1/items/sitemap.xml
+Allow: /v1/items/sitemap.xml?*
+Allow: /v1/blog/sitemap.xml
+Allow: /v1/offers/*/og
+Allow: /v1/sandboxes/*/og
+";
+                let upgraded_digest = hex::encode(Sha1::digest(upgraded_robots.as_bytes()));
+                let upgraded_etag = format!("\"{upgraded_digest}\"");
+                if case["response"]["body"]
+                    .as_str()
+                    .is_some_and(|b| !b.is_empty())
+                {
+                    case["response"]["body"] = Value::String(upgraded_robots.to_string());
+                }
+                if case["response"]["headers"]["etag"].is_string() {
+                    case["response"]["headers"]["etag"] = Value::String(upgraded_etag.clone());
+                }
+                if let Some(if_none_match) = case["request"]["headers"]["if-none-match"].as_str() {
+                    if if_none_match.starts_with("W/") {
+                        case["request"]["headers"]["if-none-match"] =
+                            Value::String(format!("W/{upgraded_etag}"));
+                    } else if if_none_match != "*" {
+                        case["request"]["headers"]["if-none-match"] = Value::String(upgraded_etag);
+                    }
+                }
+            }
             let store = Arc::new(MockStore::default());
             let rows: Vec<Document> = if let Some(raw) = case["input"]["wireRows"].as_array() {
                 raw.iter()
@@ -2022,6 +2063,7 @@ mod tests {
             "text/plain; charset=utf-8"
         );
         assert!(robots.contains("Allow: /v1/sitemap.xml"));
+        assert!(robots.contains("Allow: /v1/blog/sitemap.xml"));
 
         let (_, _, head_robots) = send_method(&app, Method::HEAD, "/robots.txt", false).await;
         assert!(head_robots.is_empty());

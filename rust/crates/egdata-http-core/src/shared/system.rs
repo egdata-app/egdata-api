@@ -8,10 +8,12 @@ use egdata_core::localization::{
     apply_offer_localization_fields, get_offer_localization_entity_id,
 };
 use egdata_core::ports::MongoFindOptions;
-use egdata_core::v1::{
-    CursorSortValue, ProblemError, bson_to_serialized_json, serialize_offer,
-};
+use egdata_core::sitemap::{BlogSitemapArticle, SITEMAP_URL_LIMIT, render_blog_sitemap_urlset};
 pub use egdata_core::v1::serialization::js_truthy;
+use egdata_core::v1::{
+    CursorSortValue, ProblemError, bson_to_serialized_json, serialization::bson_iso_or_null,
+    serialize_offer,
+};
 use serde_json::{Map, Value, json};
 
 use crate::state::AppState;
@@ -542,5 +544,228 @@ pub fn truthy(value: &Bson) -> bool {
         Bson::Int64(number) => *number != 0,
         Bson::Double(number) => *number != 0. && !number.is_nan(),
         _ => true,
+    }
+}
+
+const BLOG_SITEMAP_BATCH_SIZE: usize = 1_000;
+
+/// Load published blog articles from MongoDB and render the blog `<urlset>` XML body.
+pub async fn load_blog_sitemap_urlset(state: &AppState) -> Result<String, ProblemError> {
+    load_blog_sitemap_urlset_with_limit(state, SITEMAP_URL_LIMIT - 1).await
+}
+
+async fn load_blog_sitemap_urlset_with_limit(
+    state: &AppState,
+    max_articles: usize,
+) -> Result<String, ProblemError> {
+    let mut articles = Vec::new();
+    let mut skip = 0_u64;
+
+    loop {
+        let docs = state
+            .mongo
+            .find_many(
+                "blog-articles",
+                doc! { "status": "published" },
+                MongoFindOptions {
+                    projection: Some(doc! {
+                        "slug": 1,
+                        "updatedAt": 1,
+                        "publishedAt": 1,
+                        "date": 1,
+                    }),
+                    sort: Some(doc! { "publishedAt": -1, "date": -1, "_id": -1 }),
+                    skip: Some(skip),
+                    limit: Some(BLOG_SITEMAP_BATCH_SIZE as i64),
+                    ..Default::default()
+                },
+            )
+            .await
+            .map_err(|_| internal_error())?;
+
+        let batch_len = docs.len();
+        for row in docs {
+            let Some(slug) = row
+                .get_str("slug")
+                .ok()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+            else {
+                continue;
+            };
+            let lastmod = row
+                .get("updatedAt")
+                .and_then(bson_iso_or_null)
+                .or_else(|| row.get("publishedAt").and_then(bson_iso_or_null))
+                .or_else(|| row.get("date").and_then(bson_iso_or_null));
+            articles.push(BlogSitemapArticle {
+                slug: slug.to_owned(),
+                lastmod,
+            });
+            if articles.len() >= max_articles {
+                return Ok(render_blog_sitemap_urlset(&articles));
+            }
+        }
+
+        if batch_len < BLOG_SITEMAP_BATCH_SIZE {
+            break;
+        }
+        skip = skip.saturating_add(BLOG_SITEMAP_BATCH_SIZE as u64);
+    }
+
+    Ok(render_blog_sitemap_urlset(&articles))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use async_trait::async_trait;
+    use chrono::DateTime;
+    use egdata_api_test_support::test_app_state;
+    use egdata_core::error::CoreError;
+    use egdata_core::ports::MongoStorePort;
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+
+    struct BlogSitemapMock {
+        docs: Vec<Document>,
+        fail: bool,
+        calls: AtomicUsize,
+    }
+
+    #[async_trait]
+    impl MongoStorePort for BlogSitemapMock {
+        async fn find_one(
+            &self,
+            _: &str,
+            _: Document,
+            _: Option<Document>,
+        ) -> Result<Option<Document>, CoreError> {
+            Ok(None)
+        }
+
+        async fn find_many(
+            &self,
+            collection: &str,
+            filter: Document,
+            options: MongoFindOptions,
+        ) -> Result<Vec<Document>, CoreError> {
+            assert_eq!(collection, "blog-articles");
+            assert_eq!(filter, doc! { "status": "published" });
+            self.calls.fetch_add(1, Ordering::Relaxed);
+            if self.fail {
+                return Err(CoreError::Internal("mongo down".into()));
+            }
+            let skip = options.skip.unwrap_or(0) as usize;
+            let limit = options.limit.unwrap_or(i64::MAX) as usize;
+            Ok(self.docs.iter().skip(skip).take(limit).cloned().collect())
+        }
+
+        async fn aggregate(&self, _: &str, _: Vec<Document>) -> Result<Vec<Document>, CoreError> {
+            Ok(Vec::new())
+        }
+
+        async fn count_documents(&self, _: &str, _: Document) -> Result<u64, CoreError> {
+            Ok(0)
+        }
+
+        async fn distinct(&self, _: &str, _: &str, _: Document) -> Result<Vec<Bson>, CoreError> {
+            Ok(Vec::new())
+        }
+
+        async fn insert_one(&self, _: &str, _: Document) -> Result<(), CoreError> {
+            Ok(())
+        }
+
+        async fn update_one(
+            &self,
+            _: &str,
+            _: Document,
+            _: Document,
+            _: bool,
+        ) -> Result<u64, CoreError> {
+            Ok(0)
+        }
+
+        async fn delete_one(&self, _: &str, _: Document) -> Result<u64, CoreError> {
+            Ok(0)
+        }
+
+        async fn ping(&self) -> Result<bool, CoreError> {
+            Ok(true)
+        }
+    }
+
+    fn dt(raw: &str) -> bson::DateTime {
+        bson::DateTime::from_chrono(DateTime::parse_from_rfc3339(raw).unwrap().to_utc())
+    }
+
+    #[tokio::test]
+    async fn load_blog_sitemap_urlset_handles_lastmod_batches_limit_and_errors() {
+        let mut state = test_app_state(Default::default());
+        let docs = vec![
+            doc! { "slug": "  " },
+            doc! {
+                "slug": "from-updated",
+                "updatedAt": dt("2026-12-01T10:00:00Z"),
+                "publishedAt": dt("2026-11-01T10:00:00Z"),
+                "date": dt("2026-10-01T10:00:00Z"),
+            },
+            doc! {
+                "slug": "from-published",
+                "publishedAt": dt("2026-11-15T12:00:00Z"),
+                "date": dt("2026-10-01T10:00:00Z"),
+            },
+            doc! {
+                "slug": "from-date",
+                "date": dt("2026-10-05T08:00:00Z"),
+            },
+            doc! {
+                "slug": "no-dates",
+            },
+        ];
+        state.mongo = Arc::new(BlogSitemapMock {
+            docs: docs.clone(),
+            fail: false,
+            calls: AtomicUsize::new(0),
+        });
+        let xml = load_blog_sitemap_urlset(&state).await.unwrap();
+        assert!(xml.contains(
+            "<loc>https://egdata.app/blog</loc>\n    <lastmod>2026-12-01T10:00:00.000Z</lastmod>"
+        ));
+        assert!(xml.contains("https://egdata.app/blog/from-updated"));
+        assert!(xml.contains("https://egdata.app/blog/from-published"));
+        assert!(xml.contains("https://egdata.app/blog/from-date"));
+        assert!(xml.contains("https://egdata.app/blog/no-dates"));
+
+        let limited = load_blog_sitemap_urlset_with_limit(&state, 2)
+            .await
+            .unwrap();
+        assert!(limited.contains("from-updated"));
+        assert!(limited.contains("from-published"));
+        assert!(!limited.contains("from-date"));
+
+        let mut paged_docs = Vec::with_capacity(BLOG_SITEMAP_BATCH_SIZE + 1);
+        for i in 0..=BLOG_SITEMAP_BATCH_SIZE {
+            paged_docs.push(doc! { "slug": format!("post-{i}") });
+        }
+        let paged_mock = Arc::new(BlogSitemapMock {
+            docs: paged_docs,
+            fail: false,
+            calls: AtomicUsize::new(0),
+        });
+        state.mongo = paged_mock.clone();
+        let paged_xml = load_blog_sitemap_urlset(&state).await.unwrap();
+        assert_eq!(paged_mock.calls.load(Ordering::Relaxed), 2);
+        assert!(paged_xml.contains(&format!("post-{BLOG_SITEMAP_BATCH_SIZE}")));
+
+        state.mongo = Arc::new(BlogSitemapMock {
+            docs: Vec::new(),
+            fail: true,
+            calls: AtomicUsize::new(0),
+        });
+        assert!(load_blog_sitemap_urlset(&state).await.is_err());
     }
 }

@@ -16,6 +16,7 @@ use egdata_core::{
     ports::MongoFindOptions,
     sitemap::{OFFER_SITEMAP_PAGE_LIMIT, get_offer_sitemap_entries},
 };
+use egdata_http_core::shared::system::load_blog_sitemap_urlset;
 use egdata_infra::bson_json::{bson_datetime_to_iso_string, bson_doc_to_js_json};
 
 pub(super) fn routes() -> Routes {
@@ -24,6 +25,7 @@ pub(super) fn routes() -> Routes {
         .get("/items-sitemap.xml", paged)
         .get("/items/sitemap.xml", paged)
         .get("/promotions-sitemap.xml", promotions)
+        .get("/blog/sitemap.xml", blog)
 }
 fn xml(body: String, cache: &'static str) -> Response {
     Response::builder()
@@ -149,4 +151,231 @@ async fn promotions(State(s): State<AppState>) -> Result<Response> {
     }
     body.push_str("</urlset>");
     Ok(xml(body, "max-age=86400, stale-while-revalidate=604800"))
+}
+
+async fn blog(State(s): State<AppState>) -> Result<Response> {
+    let body = load_blog_sitemap_urlset(&s).await?;
+    Ok(xml(
+        body,
+        "public, max-age=86400, stale-while-revalidate=604800",
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use async_trait::async_trait;
+    use axum::{body::Body, http::Request};
+    use bson::{Bson, Document, doc};
+    use chrono::DateTime;
+    use egdata_api_test_support::{capture_response, test_app_state};
+    use egdata_core::error::CoreError;
+    use egdata_core::ports::{MongoFindOptions, MongoStorePort};
+    use egdata_http_core::state::ApiConfig;
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+    use tower::ServiceExt;
+
+    struct LegacyBlogMongo {
+        docs: Vec<Document>,
+        fail: bool,
+        calls: AtomicUsize,
+    }
+
+    #[async_trait]
+    impl MongoStorePort for LegacyBlogMongo {
+        async fn find_one(
+            &self,
+            _: &str,
+            _: Document,
+            _: Option<Document>,
+        ) -> Result<Option<Document>, CoreError> {
+            Ok(None)
+        }
+
+        async fn find_many(
+            &self,
+            collection: &str,
+            filter: Document,
+            options: MongoFindOptions,
+        ) -> Result<Vec<Document>, CoreError> {
+            assert_eq!(collection, "blog-articles");
+            assert_eq!(filter, doc! { "status": "published" });
+            self.calls.fetch_add(1, Ordering::Relaxed);
+            if self.fail {
+                return Err(CoreError::Internal("mongo down".into()));
+            }
+            let skip = options.skip.unwrap_or(0) as usize;
+            let limit = options.limit.unwrap_or(i64::MAX) as usize;
+            Ok(self.docs.iter().skip(skip).take(limit).cloned().collect())
+        }
+
+        async fn aggregate(&self, _: &str, _: Vec<Document>) -> Result<Vec<Document>, CoreError> {
+            Ok(Vec::new())
+        }
+
+        async fn count_documents(&self, _: &str, _: Document) -> Result<u64, CoreError> {
+            Ok(0)
+        }
+
+        async fn distinct(&self, _: &str, _: &str, _: Document) -> Result<Vec<Bson>, CoreError> {
+            Ok(Vec::new())
+        }
+
+        async fn insert_one(&self, _: &str, _: Document) -> Result<(), CoreError> {
+            Ok(())
+        }
+
+        async fn update_one(
+            &self,
+            _: &str,
+            _: Document,
+            _: Document,
+            _: bool,
+        ) -> Result<u64, CoreError> {
+            Ok(0)
+        }
+
+        async fn delete_one(&self, _: &str, _: Document) -> Result<u64, CoreError> {
+            Ok(0)
+        }
+
+        async fn ping(&self) -> Result<bool, CoreError> {
+            Ok(true)
+        }
+    }
+
+    fn dt(raw: &str) -> bson::DateTime {
+        bson::DateTime::from_chrono(DateTime::parse_from_rfc3339(raw).unwrap().to_utc())
+    }
+
+    #[tokio::test]
+    async fn legacy_blog_sitemap_renders_published_entries_batches_empty_and_errors() {
+        let mut state = test_app_state(ApiConfig::default());
+        state.mongo = Arc::new(LegacyBlogMongo {
+            docs: vec![
+                doc! { "slug": "" },
+                doc! {
+                    "slug": "weekly-free-games",
+                    "updatedAt": dt("2026-12-01T10:00:00Z"),
+                    "publishedAt": dt("2026-11-20T16:00:00Z"),
+                },
+                doc! {
+                    "slug": "autumn-deals",
+                    "publishedAt": dt("2026-11-18T12:00:00Z"),
+                },
+                doc! {
+                    "slug": "legacy-date-only",
+                    "date": dt("2026-10-10T00:00:00Z"),
+                },
+                doc! { "slug": "undated" },
+            ],
+            fail: false,
+            calls: AtomicUsize::new(0),
+        });
+        let app = egdata_api::runtime::application(state.clone());
+        let res = capture_response(
+            app.oneshot(
+                Request::builder()
+                    .uri("/blog/sitemap.xml")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+        )
+        .await;
+        assert_eq!(res["status"], 200);
+        assert_eq!(res["headers"]["content-type"], "application/xml");
+        assert_eq!(
+            res["headers"]["cache-control"],
+            "public, max-age=86400, stale-while-revalidate=604800"
+        );
+        let body = res["body"].as_str().unwrap();
+        assert!(body.starts_with("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset"));
+        assert!(body.contains(
+            "<loc>https://egdata.app/blog</loc>\n    <lastmod>2026-12-01T10:00:00.000Z</lastmod>"
+        ));
+        assert!(body.contains("https://egdata.app/blog/weekly-free-games"));
+        assert!(body.contains("https://egdata.app/blog/autumn-deals"));
+        assert!(body.contains("https://egdata.app/blog/legacy-date-only"));
+        assert!(body.contains("https://egdata.app/blog/undated"));
+
+        // Empty collection
+        let mut empty_state = test_app_state(ApiConfig::default());
+        empty_state.mongo = Arc::new(LegacyBlogMongo {
+            docs: Vec::new(),
+            fail: false,
+            calls: AtomicUsize::new(0),
+        });
+        let empty_res = capture_response(
+            egdata_api::runtime::application(empty_state)
+                .oneshot(
+                    Request::builder()
+                        .uri("/blog/sitemap.xml")
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(empty_res["status"], 200);
+        assert!(
+            empty_res["body"]
+                .as_str()
+                .unwrap()
+                .contains("<loc>https://egdata.app/blog</loc>\n  </url>")
+        );
+
+        // Multi-batch pagination (>1000 rows)
+        let mut batch_docs = Vec::with_capacity(1001);
+        for i in 0..1001 {
+            batch_docs.push(doc! { "slug": format!("post-{i}") });
+        }
+        let batch_mongo = Arc::new(LegacyBlogMongo {
+            docs: batch_docs,
+            fail: false,
+            calls: AtomicUsize::new(0),
+        });
+        let mut batch_state = test_app_state(ApiConfig::default());
+        batch_state.mongo = batch_mongo.clone();
+        let batch_res = capture_response(
+            egdata_api::runtime::application(batch_state)
+                .oneshot(
+                    Request::builder()
+                        .uri("/blog/sitemap.xml")
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(batch_res["status"], 200);
+        assert_eq!(batch_mongo.calls.load(Ordering::Relaxed), 2);
+        assert!(batch_res["body"].as_str().unwrap().contains("post-1000"));
+
+        // Mongo error -> 500
+        let mut err_state = test_app_state(ApiConfig::default());
+        err_state.mongo = Arc::new(LegacyBlogMongo {
+            docs: Vec::new(),
+            fail: true,
+            calls: AtomicUsize::new(0),
+        });
+        let err_res = capture_response(
+            egdata_api::runtime::application(err_state)
+                .oneshot(
+                    Request::builder()
+                        .uri("/blog/sitemap.xml")
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(err_res["status"], 500);
+    }
 }

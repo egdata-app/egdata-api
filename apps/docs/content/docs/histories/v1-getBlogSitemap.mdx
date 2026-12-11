@@ -1,0 +1,17 @@
+---
+title: v1 getBlogSitemap
+description: History for GET /v1/blog/sitemap.xml
+---
+
+`GET /v1/blog/sitemap.xml` — active. Recorded dates are not deployment dates.
+
+## 2026-12-11 — Add blog XML sitemap endpoints and allow blog sitemap crawling in robots.txt
+
+Record: [blog-sitemap](https://github.com/egdata-app/egdata-api/blob/main/changes/records/blog-sitemap.json).
+
+- **v1 GET /v1/blog/sitemap.xml** (getBlogSitemap; added; compatible)
+  - Before: No /v1 XML sitemap endpoint existed for website blog pages.
+  - After: GET /v1/blog/sitemap.xml returns the native XML sitemap for published blog pages under catalog:read with 24-hour Worker edge caching.
+  - Client action: None
+
+Verification: cd rust && cargo fmt --all -- --check; cd rust && cargo clippy --workspace --all-targets -- -D warnings; cd rust && cargo test --workspace --locked; cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers; node rust/scripts/check-http-oracles.mjs; pnpm build; pnpm openapi:check; pnpm docs:check; pnpm readme:check; pnpm dashboard:test; pnpm release:check --base origin/main.
