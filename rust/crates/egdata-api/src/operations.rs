@@ -4,7 +4,8 @@ use anyhow::{Context, Result, bail};
 use clap::Subcommand;
 use egdata_infra::{
     catalog_mongo::{
-        MongoDatabaseSource, V1_INDEX_PLAN, ensure_v1_indexes, ensure_v1_search_mappings,
+        MongoDatabaseSource, V1_INDEX_PLAN, V1_PARTIAL_INDEX_PLAN, ensure_v1_indexes,
+        ensure_v1_search_mappings,
     },
     mongo::{MongoConfig, connect_mongo},
     search_clients::{OpenSearchClient, OpenSearchConfig},
@@ -49,7 +50,7 @@ pub async fn run(command: Command, env: &BTreeMap<String, String>) -> Result<()>
             client.shutdown().await;
             println!(
                 "v1 index plan checked: {} indexes, {} ensured, {} failed.",
-                V1_INDEX_PLAN.len(),
+                V1_INDEX_PLAN.len() + V1_PARTIAL_INDEX_PLAN.len(),
                 result.created,
                 result.failed
             );

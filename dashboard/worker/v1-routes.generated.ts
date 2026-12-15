@@ -99,6 +99,15 @@ export const generatedV1Routes: GeneratedV1Route[] = [
     "scope": "catalog:read"
   },
   {
+    "operationId": "getSaleHistory",
+    "path": "/v1/sales/history",
+    "methods": [
+      "GET"
+    ],
+    "scope": "catalog:read",
+    "expensive": "heavy"
+  },
+  {
     "operationId": "getBaseGame",
     "path": "/v1/base-game/{namespace}",
     "methods": [

@@ -1,0 +1,28 @@
+{
+  "id": "sales-history-v1",
+  "recordedDate": "2026-12-15",
+  "title": "Add GET /v1/sales/history for historical promotional sale lookups",
+  "endpoints": [
+    {
+      "apiVersion": "v1",
+      "operationId": "getSaleHistory",
+      "method": "GET",
+      "path": "/v1/sales/history",
+      "type": "added",
+      "compatibility": "compatible",
+      "before": "No /v1 endpoint existed to query offers and summary metadata for a historical promotional sale by rule name.",
+      "after": "GET /v1/sales/history aggregates discounted entries from pricev2_historical for the requested applied rule name and region, caches the regional sale summary in Redis for 3600 seconds, supports sorting by discountPct, price, releaseDate, or title with optional title search and cursor pagination, and returns localized offers with historical salePrice and sale summary metadata.",
+      "clientAction": "None"
+    }
+  ],
+  "verification": [
+    "cd rust && cargo fmt --all -- --check",
+    "cd rust && cargo clippy --workspace --all-targets -- -D warnings",
+    "cd rust && cargo test --workspace",
+    "cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers",
+    "pnpm openapi:check",
+    "pnpm docs:check",
+    "pnpm release:check --base origin/main",
+    "pnpm test -- tests/rust-legacy-contract-oracle.test.ts"
+  ]
+}

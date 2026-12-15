@@ -2911,6 +2911,17 @@
   },
   {
     "apiVersion": "v1",
+    "operationId": "getSaleHistory",
+    "method": "GET",
+    "path": "/v1/sales/history",
+    "sources": [
+      "src/v1/router.ts",
+      "rust/crates/egdata-routes-v1/src/sale_history.rs"
+    ],
+    "status": "active"
+  },
+  {
+    "apiVersion": "v1",
     "operationId": "getSandbox",
     "method": "GET",
     "path": "/v1/sandboxes/{sandboxId}",
