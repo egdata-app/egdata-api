@@ -24,6 +24,9 @@ fn data_schema(operation: &V1OperationMetadata) -> Value {
     if operation.operation_id == "getBlogArticle" {
         return json!({"$ref": "#/components/schemas/BlogArticle"});
     }
+    if operation.operation_id == "getSaleHistory" {
+        return json!({"type": "array", "items": {"$ref": "#/components/schemas/Offer"}});
+    }
     let resource = if id.contains("offer") || (id.contains("search") && !id.contains("changelog")) {
         Some("Offer")
     } else if id.contains("item") {
@@ -291,7 +294,7 @@ mod tests {
         let expected = serde_json::from_str(CANONICAL_V1).unwrap();
         let differences = contract_differences(&expected, &build_v1_document());
         assert!(differences.is_empty(), "{}", differences.join("\n"));
-        assert_eq!(v1_operations().len(), 169);
+        assert_eq!(v1_operations().len(), 170);
         let expected_bytes = serde_json::to_vec(&expected).unwrap();
         let actual_bytes = serde_json::to_vec(&build_v1_document()).unwrap();
         assert!(

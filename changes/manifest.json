@@ -2913,6 +2913,17 @@
     },
     {
       "apiVersion": "v1",
+      "operationId": "getSaleHistory",
+      "method": "GET",
+      "path": "/v1/sales/history",
+      "sources": [
+        "src/v1/router.ts",
+        "rust/crates/egdata-routes-v1/src/sale_history.rs"
+      ],
+      "status": "active"
+    },
+    {
+      "apiVersion": "v1",
       "operationId": "getSandbox",
       "method": "GET",
       "path": "/v1/sandboxes/{sandboxId}",
@@ -3908,6 +3919,38 @@
       },
       "contentHash": "c1a55cfa1a27619f973c4b46df2154c595d15bc28854f6c4df46cc70be86fced",
       "source": "changes/records/offer-compatibility-v1.json"
+    },
+    {
+      "record": {
+        "id": "sales-history-v1",
+        "recordedDate": "2026-12-15",
+        "title": "Add GET /v1/sales/history for historical promotional sale lookups",
+        "endpoints": [
+          {
+            "apiVersion": "v1",
+            "operationId": "getSaleHistory",
+            "method": "GET",
+            "path": "/v1/sales/history",
+            "type": "added",
+            "compatibility": "compatible",
+            "before": "No /v1 endpoint existed to query offers and summary metadata for a historical promotional sale by rule name.",
+            "after": "GET /v1/sales/history aggregates discounted entries from pricev2_historical for the requested applied rule name and region, caches the regional sale summary in Redis for 3600 seconds, supports sorting by discountPct, price, releaseDate, or title with optional title search and cursor pagination, and returns localized offers with historical salePrice and sale summary metadata.",
+            "clientAction": "None"
+          }
+        ],
+        "verification": [
+          "cd rust && cargo fmt --all -- --check",
+          "cd rust && cargo clippy --workspace --all-targets -- -D warnings",
+          "cd rust && cargo test --workspace",
+          "cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers",
+          "pnpm openapi:check",
+          "pnpm docs:check",
+          "pnpm release:check --base origin/main",
+          "pnpm test -- tests/rust-legacy-contract-oracle.test.ts"
+        ]
+      },
+      "contentHash": "fc8101b8bca750ee5dbe7cbcef0b04f796c0d27ad58b0f63ba71cc39fee6e362",
+      "source": "changes/records/sales-history-v1.json"
     },
     {
       "record": {

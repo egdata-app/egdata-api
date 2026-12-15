@@ -1769,6 +1769,11 @@
     },
     {
       "method": "GET",
+      "path": "/v1/sales/history",
+      "file": "rust/crates/egdata-routes-v1/src/sale_history.rs"
+    },
+    {
+      "method": "GET",
       "path": "/v1/sandboxes",
       "file": "rust/crates/egdata-routes-v1/src/catalog_list/sandboxes.rs"
     },

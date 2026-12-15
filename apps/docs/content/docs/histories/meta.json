@@ -259,6 +259,7 @@
     "v1-getRegion",
     "v1-getRelatedOffers",
     "v1-getRobots",
+    "v1-getSaleHistory",
     "v1-getSandbox",
     "v1-getSandboxBaseGame",
     "v1-getSandboxChangelog",

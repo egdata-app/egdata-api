@@ -26,6 +26,7 @@ pub mod og;
 pub mod profiles;
 pub mod promotions;
 pub mod radar;
+pub mod sale_history;
 pub use egdata_http_core::shared::scry_adapter;
 pub mod search;
 pub mod ssr_telemetry;
@@ -141,6 +142,7 @@ pub fn routes() -> RouteGroup {
         .merge(build_launcher::route_group("/v1"))
         .merge(tech_intelligence::route_group("/v1"))
         .merge(radar::route_group("/v1"))
+        .merge(sale_history::route_group("/v1"))
         .merge(search::route_group("/v1"))
         .merge(catalog_list::route_group("/v1"))
 }
@@ -330,7 +332,7 @@ mod tests {
             "{:?}",
             coverage.undocumented_handlers
         );
-        assert_eq!(coverage.documented, 169);
+        assert_eq!(coverage.documented, 170);
         assert_eq!(coverage.implemented, coverage.documented);
         assert!(coverage.missing_handlers.is_empty());
     }

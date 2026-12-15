@@ -1,0 +1,17 @@
+---
+title: v1 getSaleHistory
+description: History for GET /v1/sales/history
+---
+
+`GET /v1/sales/history` — active. Recorded dates are not deployment dates.
+
+## 2026-12-15 — Add GET /v1/sales/history for historical promotional sale lookups
+
+Record: [sales-history-v1](https://github.com/egdata-app/egdata-api/blob/main/changes/records/sales-history-v1.json).
+
+- **v1 GET /v1/sales/history** (getSaleHistory; added; compatible)
+  - Before: No /v1 endpoint existed to query offers and summary metadata for a historical promotional sale by rule name.
+  - After: GET /v1/sales/history aggregates discounted entries from pricev2_historical for the requested applied rule name and region, caches the regional sale summary in Redis for 3600 seconds, supports sorting by discountPct, price, releaseDate, or title with optional title search and cursor pagination, and returns localized offers with historical salePrice and sale summary metadata.
+  - Client action: None
+
+Verification: cd rust && cargo fmt --all -- --check; cd rust && cargo clippy --workspace --all-targets -- -D warnings; cd rust && cargo test --workspace; cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers; pnpm openapi:check; pnpm docs:check; pnpm release:check --base origin/main; pnpm test -- tests/rust-legacy-contract-oracle.test.ts.

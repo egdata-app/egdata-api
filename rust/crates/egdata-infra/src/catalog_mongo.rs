@@ -466,6 +466,18 @@ pub trait CatalogMongoDataSource: Send + Sync {
         name: &str,
         background: bool,
     ) -> Result<(), CatalogMongoError>;
+
+    async fn create_partial_index(
+        &self,
+        collection: &str,
+        keys: Document,
+        name: &str,
+        background: bool,
+        partial_filter: Option<Document>,
+    ) -> Result<(), CatalogMongoError> {
+        let _ = partial_filter;
+        self.create_index(collection, keys, name, background).await
+    }
 }
 
 /// Live `mongodb::Database` implementation of [`CatalogMongoDataSource`].
@@ -521,6 +533,26 @@ impl CatalogMongoDataSource for MongoDatabaseSource {
         _background: bool,
     ) -> Result<(), CatalogMongoError> {
         let opts = IndexOptions::builder().name(name.to_string()).build();
+        let model = IndexModel::builder().keys(keys).options(opts).build();
+        self.db
+            .collection::<Document>(collection)
+            .create_index(model)
+            .await?;
+        Ok(())
+    }
+
+    async fn create_partial_index(
+        &self,
+        collection: &str,
+        keys: Document,
+        name: &str,
+        _background: bool,
+        partial_filter: Option<Document>,
+    ) -> Result<(), CatalogMongoError> {
+        let opts = IndexOptions::builder()
+            .name(name.to_string())
+            .partial_filter_expression(partial_filter)
+            .build();
         let model = IndexModel::builder().keys(keys).options(opts).build();
         self.db
             .collection::<Document>(collection)
@@ -1305,6 +1337,21 @@ pub const V1_INDEX_PLAN: &[V1IndexPlanEntry] = &[
     },
 ];
 
+#[derive(Debug, Clone)]
+pub struct V1PartialIndexPlanEntry {
+    pub collection: &'static str,
+    pub keys: &'static [(&'static str, i32)],
+    pub name: &'static str,
+    pub partial_filter: fn() -> Document,
+}
+
+pub const V1_PARTIAL_INDEX_PLAN: &[V1PartialIndexPlanEntry] = &[V1PartialIndexPlanEntry {
+    collection: "pricev2_historical",
+    keys: &[("appliedRules.name", 1), ("region", 1), ("updatedAt", -1)],
+    name: "v1_price_history_rule_name_region_updated",
+    partial_filter: || doc! { "price.discount": { "$gt": 0 } },
+}];
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EnsureV1IndexesResult {
     pub created: usize,
@@ -1349,6 +1396,32 @@ pub async fn ensure_v1_indexes_with_guard(
                 failed += 1;
                 warn!(
                     "[v1] Could not create index {}.{}: {err}",
+                    plan.collection, plan.name
+                );
+            }
+        }
+    }
+
+    for plan in V1_PARTIAL_INDEX_PLAN {
+        let mut keys_doc = Document::new();
+        for &(field, order) in plan.keys {
+            keys_doc.insert(field, order);
+        }
+        match source
+            .create_partial_index(
+                plan.collection,
+                keys_doc,
+                plan.name,
+                true,
+                Some((plan.partial_filter)()),
+            )
+            .await
+        {
+            Ok(()) => created += 1,
+            Err(err) => {
+                failed += 1;
+                warn!(
+                    "[v1] Could not create partial index {}.{}: {err}",
                     plan.collection, plan.name
                 );
             }
@@ -1839,10 +1912,13 @@ mod tests {
         );
     }
 
+    type RecordedPartialIndex = (String, String, bool, Option<Document>);
+
     #[derive(Default)]
     struct MockMongoSource {
         collections: Mutex<HashMap<String, Vec<Document>>>,
         created_indexes: Mutex<Vec<(String, String, bool)>>,
+        created_partial_indexes: Mutex<Vec<RecordedPartialIndex>>,
         fail_index_names: Mutex<HashSet<String>>,
         reads_until_failure: Mutex<Option<u64>>,
     }
@@ -2014,6 +2090,26 @@ mod tests {
                 collection.to_string(),
                 name.to_string(),
                 background,
+            ));
+            Ok(())
+        }
+
+        async fn create_partial_index(
+            &self,
+            collection: &str,
+            _keys: Document,
+            name: &str,
+            background: bool,
+            partial_filter: Option<Document>,
+        ) -> Result<(), CatalogMongoError> {
+            if self.fail_index_names.lock().unwrap().contains(name) {
+                return Err(CatalogMongoError::Projection("index failed".into()));
+            }
+            self.created_partial_indexes.lock().unwrap().push((
+                collection.to_string(),
+                name.to_string(),
+                background,
+                partial_filter,
             ));
             Ok(())
         }
@@ -2363,6 +2459,7 @@ mod tests {
         assert_eq!(source.created_indexes.lock().unwrap().len(), 5);
 
         source.created_indexes.lock().unwrap().clear();
+        source.created_partial_indexes.lock().unwrap().clear();
         source
             .fail_index_names
             .lock()
@@ -2370,17 +2467,113 @@ mod tests {
             .insert("v1_offer_id".into());
         let flag = AtomicBool::new(false);
         let first = ensure_v1_indexes_with_guard(&source, &flag, false).await;
-        assert_eq!(first.created, V1_INDEX_PLAN.len() - 1);
+        assert_eq!(
+            first.created,
+            V1_INDEX_PLAN.len() + V1_PARTIAL_INDEX_PLAN.len() - 1
+        );
         assert_eq!(first.failed, 1);
+        let partial = source.created_partial_indexes.lock().unwrap().clone();
+        assert_eq!(
+            partial,
+            vec![(
+                "pricev2_historical".to_string(),
+                "v1_price_history_rule_name_region_updated".to_string(),
+                true,
+                Some(doc! { "price.discount": { "$gt": 0 } }),
+            )]
+        );
 
         // Guard skips without force
         let skipped = ensure_v1_indexes_with_guard(&source, &flag, false).await;
         assert_eq!(skipped.created, 0);
         assert_eq!(skipped.failed, 0);
 
+        // Partial index failure path
+        source.created_partial_indexes.lock().unwrap().clear();
+        source
+            .fail_index_names
+            .lock()
+            .unwrap()
+            .insert("v1_price_history_rule_name_region_updated".into());
+        let partial_fail_flag = AtomicBool::new(false);
+        let partial_fail = ensure_v1_indexes_with_guard(&source, &partial_fail_flag, false).await;
+        assert_eq!(
+            partial_fail.created,
+            V1_INDEX_PLAN.len() + V1_PARTIAL_INDEX_PLAN.len() - 2
+        );
+        assert_eq!(partial_fail.failed, 2);
+
         // Force re-runs
+        source.fail_index_names.lock().unwrap().clear();
+        source.created_partial_indexes.lock().unwrap().clear();
         let forced = ensure_v1_indexes(&source, true).await;
-        assert_eq!(forced.created + forced.failed, V1_INDEX_PLAN.len());
+        assert_eq!(
+            forced.created,
+            V1_INDEX_PLAN.len() + V1_PARTIAL_INDEX_PLAN.len()
+        );
+        assert_eq!(forced.failed, 0);
+        assert_eq!(
+            source.created_partial_indexes.lock().unwrap().len(),
+            V1_PARTIAL_INDEX_PLAN.len()
+        );
+
+        // Default trait create_partial_index delegates to create_index
+        struct DelegatingIndexSource {
+            indexes: Mutex<Vec<(String, String, bool)>>,
+        }
+        #[async_trait]
+        impl CatalogMongoDataSource for DelegatingIndexSource {
+            async fn find_one(
+                &self,
+                _collection: &str,
+                _filter: Document,
+            ) -> Result<Option<Document>, CatalogMongoError> {
+                Ok(None)
+            }
+            async fn find_limited(
+                &self,
+                _collection: &str,
+                _filter: Document,
+                _limit: i64,
+            ) -> Result<Vec<Document>, CatalogMongoError> {
+                Ok(vec![])
+            }
+            async fn create_index(
+                &self,
+                collection: &str,
+                _keys: Document,
+                name: &str,
+                background: bool,
+            ) -> Result<(), CatalogMongoError> {
+                self.indexes.lock().unwrap().push((
+                    collection.to_string(),
+                    name.to_string(),
+                    background,
+                ));
+                Ok(())
+            }
+        }
+        let delegating = DelegatingIndexSource {
+            indexes: Mutex::new(vec![]),
+        };
+        delegating
+            .create_partial_index(
+                "pricev2_historical",
+                doc! { "appliedRules.name": 1 },
+                "idx_delegate",
+                true,
+                Some(doc! { "price.discount": { "$gt": 0 } }),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            delegating.indexes.lock().unwrap().as_slice(),
+            &[(
+                "pricev2_historical".to_string(),
+                "idx_delegate".to_string(),
+                true,
+            )]
+        );
 
         // Search mappings
         let os = MockOpenSearchMappings::default();
@@ -2468,6 +2661,17 @@ mod tests {
             live.create_index("items", doc! { "id": 1 }, "idx", true)
                 .await
                 .is_err()
+        );
+        assert!(
+            live.create_partial_index(
+                "pricev2_historical",
+                doc! { "appliedRules.name": 1 },
+                "partial_idx",
+                true,
+                Some(doc! { "price.discount": { "$gt": 0 } }),
+            )
+            .await
+            .is_err()
         );
     }
 }

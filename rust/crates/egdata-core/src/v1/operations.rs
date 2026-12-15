@@ -1,4 +1,4 @@
-//! Static metadata registry for all 169 `/v1` API operations.
+//! Static metadata registry for all 170 `/v1` API operations.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -343,6 +343,21 @@ fn catalog_operations() -> Vec<V1OperationMetadata> {
             .page()
             .params(vec![country_parameter(), locale_parameter(), limit_parameter(50), cursor_parameter()])
             .leg(&["/active-sales"]),
+        op("getSaleHistory", V1HttpMethod::Get, "/v1/sales/history", "Historical promotional sale offers", &["Catalog", "Prices"], V1Scope::CatalogRead, V1AuthMode::Key)
+            .desc("Returns offers that participated in a historical promotional sale identified by its applied rule name, with regional historical discount pricing, current live prices, and sale summary metadata. Aggregated sale summaries are cached for 1 hour.")
+            .page()
+            .policy(V1ExpensivePolicy::Heavy)
+            .params(vec![
+                query_parameter("name", "Applied promotional rule name.", json!({ "type": "string", "minLength": 1, "maxLength": 200 }), Some(true)),
+                query_parameter("q", "Case-insensitive offer title filter.", json!({ "type": "string", "maxLength": 120 }), Some(false)),
+                query_parameter("sortBy", "Sort field.", json!({ "type": "string", "enum": ["discountPct", "price", "releaseDate", "title"], "default": "discountPct" }), Some(false)),
+                query_parameter("sortDir", "Sort direction.", json!({ "type": "string", "enum": ["asc", "desc"], "default": "desc" }), Some(false)),
+                country_parameter(),
+                locale_parameter(),
+                limit_parameter(50),
+                cursor_parameter(),
+            ])
+            .resp_desc("`data` is the page of expanded localized offers with historical `salePrice` metadata; `meta.sale` carries `name`, `startDate`, `endDate`, `offerCount`, `averageDiscountPct`, and `coverImage`, and `meta.pagination` carries `limit`, `hasMore`, `nextCursor`, and `total`."),
         op("getBaseGame", V1HttpMethod::Get, "/v1/base-game/{namespace}", "Resolve a namespace's base game", &["Catalog"], V1Scope::CatalogRead, V1AuthMode::Key)
             .params(vec![path_parameter("namespace", "Epic namespace."), country_parameter(), locale_parameter()])
             .leg(&["/base-game/{namespace}"]),
@@ -1917,11 +1932,11 @@ fn blog_operations() -> Vec<V1OperationMetadata> {
     ]
 }
 
-/// Returns the complete static slice of all 169 `/v1` operations.
+/// Returns the complete static slice of all 170 `/v1` operations.
 pub fn v1_operations() -> &'static [V1OperationMetadata] {
     static OPERATIONS: OnceLock<Vec<V1OperationMetadata>> = OnceLock::new();
     OPERATIONS.get_or_init(|| {
-        let mut ops = Vec::with_capacity(169);
+        let mut ops = Vec::with_capacity(170);
         ops.extend(system_operations());
         ops.extend(catalog_operations());
         ops.extend(offers_operations());
@@ -1998,13 +2013,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_all_169_operations_registered_and_unique() {
+    fn test_all_170_operations_registered_and_unique() {
         let all = v1_operations();
-        assert_eq!(all.len(), 169);
+        assert_eq!(all.len(), 170);
 
         let public = v1_public_operations();
-        // 7 XML + 4 Image = 11 excluded -> 158 public operations
-        assert_eq!(public.len(), 158);
+        // 7 XML + 4 Image = 11 excluded -> 159 public operations
+        assert_eq!(public.len(), 159);
 
         let legacy_map = v1_operations_by_legacy_path();
         assert_eq!(
