@@ -1,0 +1,27 @@
+{
+  "id": "offer-compatibility-v1",
+  "recordedDate": "2026-12-15",
+  "title": "Add GET /v1/offers/{id}/compatibility for aggregated compatibility data",
+  "endpoints": [
+    {
+      "apiVersion": "v1",
+      "operationId": "getOfferCompatibility",
+      "method": "GET",
+      "path": "/v1/offers/{id}/compatibility",
+      "type": "added",
+      "compatibility": "compatible",
+      "before": "No /v1 endpoint existed to serve aggregated GeForce NOW, ProtonDB, Steam Deck, and PCGamingWiki compatibility data for an Epic offer.",
+      "after": "GET /v1/offers/{id}/compatibility verifies the offer exists, queries geforce_now_offers, offer_compatibility, and pcgamingwiki_offers in parallel, resolves steamAppId with fallback, caches the response for 3600 seconds, and returns the unified compatibility payload.",
+      "clientAction": "None"
+    }
+  ],
+  "verification": [
+    "cd rust && cargo fmt --all -- --check",
+    "cd rust && cargo clippy --workspace --all-targets -- -D warnings",
+    "cd rust && cargo test --workspace",
+    "cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers",
+    "pnpm openapi:check",
+    "pnpm docs:check",
+    "pnpm release:check --base origin/main"
+  ]
+}
