@@ -2424,6 +2424,17 @@
     },
     {
       "apiVersion": "v1",
+      "operationId": "getOfferCompatibility",
+      "method": "GET",
+      "path": "/v1/offers/{id}/compatibility",
+      "sources": [
+        "src/v1/router.ts",
+        "rust/crates/egdata-routes-v1/src/offer_compatibility.rs"
+      ],
+      "status": "active"
+    },
+    {
+      "apiVersion": "v1",
       "operationId": "getOfferEneba",
       "method": "GET",
       "path": "/v1/offers/{id}/eneba",
@@ -3867,6 +3878,37 @@
     }
   ],
   "records": [
+    {
+      "record": {
+        "id": "offer-compatibility-v1",
+        "recordedDate": "2026-12-15",
+        "title": "Add GET /v1/offers/{id}/compatibility for aggregated compatibility data",
+        "endpoints": [
+          {
+            "apiVersion": "v1",
+            "operationId": "getOfferCompatibility",
+            "method": "GET",
+            "path": "/v1/offers/{id}/compatibility",
+            "type": "added",
+            "compatibility": "compatible",
+            "before": "No /v1 endpoint existed to serve aggregated GeForce NOW, ProtonDB, Steam Deck, and PCGamingWiki compatibility data for an Epic offer.",
+            "after": "GET /v1/offers/{id}/compatibility verifies the offer exists, queries geforce_now_offers, offer_compatibility, and pcgamingwiki_offers in parallel, resolves steamAppId with fallback, caches the response for 3600 seconds, and returns the unified compatibility payload.",
+            "clientAction": "None"
+          }
+        ],
+        "verification": [
+          "cd rust && cargo fmt --all -- --check",
+          "cd rust && cargo clippy --workspace --all-targets -- -D warnings",
+          "cd rust && cargo test --workspace",
+          "cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers",
+          "pnpm openapi:check",
+          "pnpm docs:check",
+          "pnpm release:check --base origin/main"
+        ]
+      },
+      "contentHash": "c1a55cfa1a27619f973c4b46df2154c595d15bc28854f6c4df46cc70be86fced",
+      "source": "changes/records/offer-compatibility-v1.json"
+    },
     {
       "record": {
         "id": "blog-sitemap",
