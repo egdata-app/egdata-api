@@ -3,6 +3,21 @@ title: Endpoint histories
 description: Dated API behavior changes, independent of deployment.
 ---
 
+## 2026-12-17 — Default /v1/search fields projection to card
+
+Record: [search-fields-default-card](https://github.com/egdata-app/egdata-api/blob/main/changes/records/search-fields-default-card.json).
+
+- **v1 GET /v1/search** (searchOffers; changed; breaking)
+  - Before: GET /v1/search defaulted the fields query parameter to full, returning complete offer documents (~130-160 KB gzipped per 100-item page) when fields was omitted.
+  - After: GET /v1/search defaults the fields query parameter to card, returning the slim offer card projection when fields is omitted. Callers can still pass fields=full explicitly to request complete offer documents.
+  - Client action: Pass fields=full on GET /v1/search if you require fields outside the card projection.
+- **v1 POST /v1/search** (searchOffersRedirect; changed; breaking)
+  - Before: POST /v1/search documented fields default as full and redirected omitted fields to GET /v1/search using the full projection.
+  - After: POST /v1/search documents fields default as card and redirects omitted fields to GET /v1/search using the card projection. Callers can still send fields: "full" in the request body.
+  - Client action: Pass fields: "full" in the POST /v1/search body if you require fields outside the card projection.
+
+Verification: cargo test -p egdata-routes-v1 search; pnpm vitest run tests/rust-search-oracle.test.ts tests/v1-router.test.ts tests/v1-pagination-totals.test.ts tests/v1-operations.test.ts; pnpm openapi:check && pnpm docs:check && pnpm release:check --base origin/main.
+
 ## 2026-12-15 — Add GET /v1/offers/&#123;id&#125;/compatibility for aggregated compatibility data
 
 Record: [offer-compatibility-v1](https://github.com/egdata-app/egdata-api/blob/main/changes/records/offer-compatibility-v1.json).

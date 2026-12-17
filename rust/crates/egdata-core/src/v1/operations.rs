@@ -796,8 +796,8 @@ fn search_operations() -> Vec<V1OperationMetadata> {
         ),
         query_parameter(
             "fields",
-            "Offer projection. `card` returns only the fields rendered by egdata.app search cards; `full` keeps the complete offer document.",
-            json!({ "type": "string", "enum": ["full", "card"], "default": "full" }),
+            "Offer projection. `card` (default) returns only the fields rendered by egdata.app search cards; `full` returns the complete offer document.",
+            json!({ "type": "string", "enum": ["full", "card"], "default": "card" }),
             Some(false),
         ),
         country_parameter(),
@@ -939,7 +939,7 @@ fn search_operations() -> Vec<V1OperationMetadata> {
                         "sortBy": { "type": "string" },
                         "sortDir": { "type": "string", "enum": ["asc", "desc"] },
                         "facets": { "type": "string", "enum": ["full", "minimal", "none"] },
-                        "fields": { "type": "string", "enum": ["full", "card"], "default": "full" },
+                        "fields": { "type": "string", "enum": ["full", "card"], "default": "card" },
                         "price": {
                             "type": "object",
                             "additionalProperties": false,

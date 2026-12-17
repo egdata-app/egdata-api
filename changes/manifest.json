@@ -3891,6 +3891,44 @@
   "records": [
     {
       "record": {
+        "id": "search-fields-default-card",
+        "recordedDate": "2026-12-17",
+        "title": "Default /v1/search fields projection to card",
+        "endpoints": [
+          {
+            "apiVersion": "v1",
+            "operationId": "searchOffers",
+            "method": "GET",
+            "path": "/v1/search",
+            "type": "changed",
+            "compatibility": "breaking",
+            "before": "GET /v1/search defaulted the fields query parameter to full, returning complete offer documents (~130-160 KB gzipped per 100-item page) when fields was omitted.",
+            "after": "GET /v1/search defaults the fields query parameter to card, returning the slim offer card projection when fields is omitted. Callers can still pass fields=full explicitly to request complete offer documents.",
+            "clientAction": "Pass fields=full on GET /v1/search if you require fields outside the card projection."
+          },
+          {
+            "apiVersion": "v1",
+            "operationId": "searchOffersRedirect",
+            "method": "POST",
+            "path": "/v1/search",
+            "type": "changed",
+            "compatibility": "breaking",
+            "before": "POST /v1/search documented fields default as full and redirected omitted fields to GET /v1/search using the full projection.",
+            "after": "POST /v1/search documents fields default as card and redirects omitted fields to GET /v1/search using the card projection. Callers can still send fields: \"full\" in the request body.",
+            "clientAction": "Pass fields: \"full\" in the POST /v1/search body if you require fields outside the card projection."
+          }
+        ],
+        "verification": [
+          "cargo test -p egdata-routes-v1 search",
+          "pnpm vitest run tests/rust-search-oracle.test.ts tests/v1-router.test.ts tests/v1-pagination-totals.test.ts tests/v1-operations.test.ts",
+          "pnpm openapi:check && pnpm docs:check && pnpm release:check --base origin/main"
+        ]
+      },
+      "contentHash": "6170e437b24ef48f99eb70d5ee08aedf6861cff232f53ef60482a5de31450e9d",
+      "source": "changes/records/search-fields-default-card.json"
+    },
+    {
+      "record": {
         "id": "offer-compatibility-v1",
         "recordedDate": "2026-12-15",
         "title": "Add GET /v1/offers/{id}/compatibility for aggregated compatibility data",

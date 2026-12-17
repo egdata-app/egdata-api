@@ -5,6 +5,17 @@ description: History for GET /v1/search
 
 `GET /v1/search` — active. Recorded dates are not deployment dates.
 
+## 2026-12-17 — Default /v1/search fields projection to card
+
+Record: [search-fields-default-card](https://github.com/egdata-app/egdata-api/blob/main/changes/records/search-fields-default-card.json).
+
+- **v1 GET /v1/search** (searchOffers; changed; breaking)
+  - Before: GET /v1/search defaulted the fields query parameter to full, returning complete offer documents (~130-160 KB gzipped per 100-item page) when fields was omitted.
+  - After: GET /v1/search defaults the fields query parameter to card, returning the slim offer card projection when fields is omitted. Callers can still pass fields=full explicitly to request complete offer documents.
+  - Client action: Pass fields=full on GET /v1/search if you require fields outside the card projection.
+
+Verification: cargo test -p egdata-routes-v1 search; pnpm vitest run tests/rust-search-oracle.test.ts tests/v1-router.test.ts tests/v1-pagination-totals.test.ts tests/v1-operations.test.ts; pnpm openapi:check && pnpm docs:check && pnpm release:check --base origin/main.
+
 ## 2026-12-01 — Add standalone EG and NG USD price regions and IARC v10 age ratings for SA and TW
 
 Record: [egypt-nigeria-regions-and-iarc-v10-ratings](https://github.com/egdata-app/egdata-api/blob/main/changes/records/egypt-nigeria-regions-and-iarc-v10-ratings.json).
