@@ -4766,11 +4766,11 @@
         }
       },
       "opensearchCalled": true,
-      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":\"game\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"de-DE\":ordering=\"_score:desc,id:asc\":region=\"EURO\"",
-      "cacheWriteValue": "{\"offers\":[{\"_id\":null,\"id\":\"offer-a\",\"namespace\":null,\"title\":\"Game\",\"description\":null,\"longDescription\":null,\"offerType\":\"BASE_GAME\",\"effectiveDate\":null,\"creationDate\":null,\"lastModifiedDate\":null,\"isCodeRedemptionOnly\":null,\"keyImages\":null,\"currentPrice\":null,\"seller\":null,\"productSlug\":null,\"offerMappings\":null,\"urlSlug\":null,\"url\":null,\"tags\":null,\"items\":null,\"categories\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"prePurchase\":null,\"releaseDate\":null,\"pcReleaseDate\":null,\"viewableDate\":null,\"expiryDate\":null,\"countriesBlacklist\":null,\"countriesWhitelist\":null,\"refundType\":null,\"customAttributes\":{},\"price\":null,\"locale\":\"de-DE\",\"localeStatus\":\"fallback\",\"canonicalLocale\":\"en-US\"}],\"pagination\":{\"limit\":1,\"hasMore\":false,\"nextCursor\":null,\"total\":1},\"facets\":{},\"result\":{\"tookMs\":5,\"timedOut\":false}}",
+      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":\"game\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"de-DE\":ordering=\"_score:desc,id:asc\":region=\"EURO\"",
+      "cacheWriteValue": "{\"offers\":[{\"id\":\"offer-a\",\"namespace\":null,\"title\":\"Game\",\"offerType\":\"BASE_GAME\",\"keyImages\":null,\"seller\":null,\"tags\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"prePurchase\":null,\"releaseDate\":null,\"price\":null,\"locale\":\"de-DE\",\"localeStatus\":\"fallback\",\"canonicalLocale\":\"en-US\"}],\"pagination\":{\"limit\":1,\"hasMore\":false,\"nextCursor\":null,\"total\":1},\"facets\":{},\"result\":{\"tookMs\":5,\"timedOut\":false}}",
       "cacheWriteTtl": 60,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":\"game\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"de-DE\":ordering=\"_score:desc,id:asc\":region=\"EURO\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":\"game\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"de-DE\":ordering=\"_score:desc,id:asc\":region=\"EURO\""
       ],
       "aggregateCalled": false
     },
@@ -4787,38 +4787,17 @@
       "body": {
         "data": [
           {
-            "_id": null,
             "id": "offer-a",
             "namespace": null,
             "title": "Game",
-            "description": null,
-            "longDescription": null,
             "offerType": "BASE_GAME",
-            "effectiveDate": null,
-            "creationDate": null,
-            "lastModifiedDate": null,
-            "isCodeRedemptionOnly": null,
             "keyImages": null,
-            "currentPrice": null,
             "seller": null,
-            "productSlug": null,
-            "offerMappings": null,
-            "urlSlug": null,
-            "url": null,
             "tags": null,
-            "items": null,
-            "categories": null,
             "developerDisplayName": null,
             "publisherDisplayName": null,
             "prePurchase": null,
             "releaseDate": null,
-            "pcReleaseDate": null,
-            "viewableDate": null,
-            "expiryDate": null,
-            "countriesBlacklist": null,
-            "countriesWhitelist": null,
-            "refundType": null,
-            "customAttributes": {},
             "price": null,
             "locale": "de-DE",
             "localeStatus": "fallback",
@@ -5184,11 +5163,11 @@
         }
       },
       "opensearchCalled": true,
-      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"lastModifiedDate:desc,id:asc\":region=\"US\"",
+      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"lastModifiedDate:desc,id:asc\":region=\"US\"",
       "cacheWriteValue": "{\"offers\":[],\"pagination\":{\"limit\":20,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{},\"result\":{\"tookMs\":0,\"timedOut\":false}}",
       "cacheWriteTtl": 60,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"lastModifiedDate:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"lastModifiedDate:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -5328,7 +5307,7 @@
       },
       "opensearchCalled": true,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":\"unavailable\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":\"unavailable\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -5457,11 +5436,11 @@
         }
       },
       "opensearchCalled": true,
-      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":\"page\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\"",
-      "cacheWriteValue": "{\"offers\":[{\"_id\":null,\"id\":\"offer-page-one\",\"namespace\":null,\"title\":\"Page offer-page-one\",\"description\":null,\"longDescription\":null,\"offerType\":\"BASE_GAME\",\"effectiveDate\":null,\"creationDate\":null,\"lastModifiedDate\":\"2026-11-16T00:00:00.000Z\",\"isCodeRedemptionOnly\":null,\"keyImages\":null,\"currentPrice\":null,\"seller\":null,\"productSlug\":null,\"offerMappings\":null,\"urlSlug\":null,\"url\":null,\"tags\":null,\"items\":null,\"categories\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"prePurchase\":null,\"releaseDate\":null,\"pcReleaseDate\":null,\"viewableDate\":null,\"expiryDate\":null,\"countriesBlacklist\":null,\"countriesWhitelist\":null,\"refundType\":null,\"customAttributes\":{},\"price\":null,\"locale\":\"en-US\",\"localeStatus\":\"canonical\"}],\"pagination\":{\"limit\":1,\"hasMore\":true,\"nextCursor\":\"eyJ2IjoxLCJvcGVyYXRpb24iOiJzZWFyY2gub2ZmZXJzIiwiZmlsdGVycyI6eyJ0aXRsZSI6InBhZ2UiLCJvZmZlclR5cGUiOm51bGwsInRhZ3MiOltdLCJjYXRlZ29yaWVzIjpbXSwiY3VzdG9tQXR0cmlidXRlcyI6W10sInRlY2hub2xvZ2llcyI6W10sInNlbGxlciI6bnVsbCwiZGV2ZWxvcGVyRGlzcGxheU5hbWUiOm51bGwsInB1Ymxpc2hlckRpc3BsYXlOYW1lIjpudWxsLCJyZWZ1bmRUeXBlIjpudWxsLCJpc0NvZGVSZWRlbXB0aW9uT25seSI6bnVsbCwiZXhjbHVkZUJsb2NrY2hhaW4iOm51bGwsIm9uU2FsZSI6bnVsbCwicGFzdEdpdmVhd2F5cyI6bnVsbCwiaXNMb3dlc3RQcmljZSI6bnVsbCwiaXNMb3dlc3RQcmljZUV2ZXIiOm51bGwsInByaWNlIjpudWxsfSwiZmlsdGVySGFzaCI6ImE0ZjE2YTQzYjFkZjc1MDc0ODcxMTEwYWUyNTQwZjI1ZGZmNWE1Nzk1NWMyOGMxNjcyMTg1NzhiOWFlNWU4N2MiLCJvcmRlcmluZyI6Il9zY29yZTpkZXNjLGlkOmFzYyIsImNvdW50cnkiOiJVUyIsImxvY2FsZSI6ImVuLVVTIiwibGltaXQiOjEsImlhdCI6MTc5NDg3MzYwMDAwMCwibGFzdCI6WyIyMDI2LTExLTE2VDAwOjAwOjAwLjAwMFoiLCJvZmZlci1wYWdlLW9uZSJdfQ.sTxgoA53weme0zC451pEGIILAHzSMA0nnQAtmGxjDGw\",\"total\":null},\"facets\":{},\"result\":{\"tookMs\":6,\"timedOut\":false}}",
+      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":\"page\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\"",
+      "cacheWriteValue": "{\"offers\":[{\"id\":\"offer-page-one\",\"namespace\":null,\"title\":\"Page offer-page-one\",\"offerType\":\"BASE_GAME\",\"keyImages\":null,\"seller\":null,\"tags\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"prePurchase\":null,\"releaseDate\":null,\"price\":null,\"locale\":\"en-US\",\"localeStatus\":\"canonical\"}],\"pagination\":{\"limit\":1,\"hasMore\":true,\"nextCursor\":\"eyJ2IjoxLCJvcGVyYXRpb24iOiJzZWFyY2gub2ZmZXJzIiwiZmlsdGVycyI6eyJ0aXRsZSI6InBhZ2UiLCJvZmZlclR5cGUiOm51bGwsInRhZ3MiOltdLCJjYXRlZ29yaWVzIjpbXSwiY3VzdG9tQXR0cmlidXRlcyI6W10sInRlY2hub2xvZ2llcyI6W10sInNlbGxlciI6bnVsbCwiZGV2ZWxvcGVyRGlzcGxheU5hbWUiOm51bGwsInB1Ymxpc2hlckRpc3BsYXlOYW1lIjpudWxsLCJyZWZ1bmRUeXBlIjpudWxsLCJpc0NvZGVSZWRlbXB0aW9uT25seSI6bnVsbCwiZXhjbHVkZUJsb2NrY2hhaW4iOm51bGwsIm9uU2FsZSI6bnVsbCwicGFzdEdpdmVhd2F5cyI6bnVsbCwiaXNMb3dlc3RQcmljZSI6bnVsbCwiaXNMb3dlc3RQcmljZUV2ZXIiOm51bGwsInByaWNlIjpudWxsfSwiZmlsdGVySGFzaCI6ImE0ZjE2YTQzYjFkZjc1MDc0ODcxMTEwYWUyNTQwZjI1ZGZmNWE1Nzk1NWMyOGMxNjcyMTg1NzhiOWFlNWU4N2MiLCJvcmRlcmluZyI6Il9zY29yZTpkZXNjLGlkOmFzYyIsImNvdW50cnkiOiJVUyIsImxvY2FsZSI6ImVuLVVTIiwibGltaXQiOjEsImlhdCI6MTc5NDg3MzYwMDAwMCwibGFzdCI6WyIyMDI2LTExLTE2VDAwOjAwOjAwLjAwMFoiLCJvZmZlci1wYWdlLW9uZSJdfQ.sTxgoA53weme0zC451pEGIILAHzSMA0nnQAtmGxjDGw\",\"total\":null},\"facets\":{},\"result\":{\"tookMs\":6,\"timedOut\":false}}",
       "cacheWriteTtl": 60,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":\"page\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":\"page\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -5478,38 +5457,17 @@
       "body": {
         "data": [
           {
-            "_id": null,
             "id": "offer-page-one",
             "namespace": null,
             "title": "Page offer-page-one",
-            "description": null,
-            "longDescription": null,
             "offerType": "BASE_GAME",
-            "effectiveDate": null,
-            "creationDate": null,
-            "lastModifiedDate": "2026-11-16T00:00:00.000Z",
-            "isCodeRedemptionOnly": null,
             "keyImages": null,
-            "currentPrice": null,
             "seller": null,
-            "productSlug": null,
-            "offerMappings": null,
-            "urlSlug": null,
-            "url": null,
             "tags": null,
-            "items": null,
-            "categories": null,
             "developerDisplayName": null,
             "publisherDisplayName": null,
             "prePurchase": null,
             "releaseDate": null,
-            "pcReleaseDate": null,
-            "viewableDate": null,
-            "expiryDate": null,
-            "countriesBlacklist": null,
-            "countriesWhitelist": null,
-            "refundType": null,
-            "customAttributes": {},
             "price": null,
             "locale": "en-US",
             "localeStatus": "canonical"
@@ -5628,11 +5586,11 @@
         }
       },
       "opensearchCalled": true,
-      "cacheWriteKey": "v1:search.offers:cursor=\"eyJ2IjoxLCJvcGVyYXRpb24iOiJzZWFyY2gub2ZmZXJzIiwiZmlsdGVycyI6eyJ0aXRsZSI6InBhZ2UiLCJvZmZlclR5cGUiOm51bGwsInRhZ3MiOltdLCJjYXRlZ29yaWVzIjpbXSwiY3VzdG9tQXR0cmlidXRlcyI6W10sInRlY2hub2xvZ2llcyI6W10sInNlbGxlciI6bnVsbCwiZGV2ZWxvcGVyRGlzcGxheU5hbWUiOm51bGwsInB1Ymxpc2hlckRpc3BsYXlOYW1lIjpudWxsLCJyZWZ1bmRUeXBlIjpudWxsLCJpc0NvZGVSZWRlbXB0aW9uT25seSI6bnVsbCwiZXhjbHVkZUJsb2NrY2hhaW4iOm51bGwsIm9uU2FsZSI6bnVsbCwicGFzdEdpdmVhd2F5cyI6bnVsbCwiaXNMb3dlc3RQcmljZSI6bnVsbCwiaXNMb3dlc3RQcmljZUV2ZXIiOm51bGwsInByaWNlIjpudWxsfSwiZmlsdGVySGFzaCI6ImE0ZjE2YTQzYjFkZjc1MDc0ODcxMTEwYWUyNTQwZjI1ZGZmNWE1Nzk1NWMyOGMxNjcyMTg1NzhiOWFlNWU4N2MiLCJvcmRlcmluZyI6Il9zY29yZTpkZXNjLGlkOmFzYyIsImNvdW50cnkiOiJVUyIsImxvY2FsZSI6ImVuLVVTIiwibGltaXQiOjEsImlhdCI6MTc5NDg3MzYwMDAwMCwibGFzdCI6WyIyMDI2LTExLTE2VDAwOjAwOjAwLjAwMFoiLCJvZmZlci1wYWdlLW9uZSJdfQ.sTxgoA53weme0zC451pEGIILAHzSMA0nnQAtmGxjDGw\":facets=\"none\":fields=\"full\":filters={\"title\":\"page\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\"",
-      "cacheWriteValue": "{\"offers\":[{\"_id\":null,\"id\":\"offer-page-two\",\"namespace\":null,\"title\":\"Page offer-page-two\",\"description\":null,\"longDescription\":null,\"offerType\":\"BASE_GAME\",\"effectiveDate\":null,\"creationDate\":null,\"lastModifiedDate\":\"2026-11-15T00:00:00.000Z\",\"isCodeRedemptionOnly\":null,\"keyImages\":null,\"currentPrice\":null,\"seller\":null,\"productSlug\":null,\"offerMappings\":null,\"urlSlug\":null,\"url\":null,\"tags\":null,\"items\":null,\"categories\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"prePurchase\":null,\"releaseDate\":null,\"pcReleaseDate\":null,\"viewableDate\":null,\"expiryDate\":null,\"countriesBlacklist\":null,\"countriesWhitelist\":null,\"refundType\":null,\"customAttributes\":{},\"price\":null,\"locale\":\"en-US\",\"localeStatus\":\"canonical\"}],\"pagination\":{\"limit\":1,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{},\"result\":{\"tookMs\":2,\"timedOut\":false}}",
+      "cacheWriteKey": "v1:search.offers:cursor=\"eyJ2IjoxLCJvcGVyYXRpb24iOiJzZWFyY2gub2ZmZXJzIiwiZmlsdGVycyI6eyJ0aXRsZSI6InBhZ2UiLCJvZmZlclR5cGUiOm51bGwsInRhZ3MiOltdLCJjYXRlZ29yaWVzIjpbXSwiY3VzdG9tQXR0cmlidXRlcyI6W10sInRlY2hub2xvZ2llcyI6W10sInNlbGxlciI6bnVsbCwiZGV2ZWxvcGVyRGlzcGxheU5hbWUiOm51bGwsInB1Ymxpc2hlckRpc3BsYXlOYW1lIjpudWxsLCJyZWZ1bmRUeXBlIjpudWxsLCJpc0NvZGVSZWRlbXB0aW9uT25seSI6bnVsbCwiZXhjbHVkZUJsb2NrY2hhaW4iOm51bGwsIm9uU2FsZSI6bnVsbCwicGFzdEdpdmVhd2F5cyI6bnVsbCwiaXNMb3dlc3RQcmljZSI6bnVsbCwiaXNMb3dlc3RQcmljZUV2ZXIiOm51bGwsInByaWNlIjpudWxsfSwiZmlsdGVySGFzaCI6ImE0ZjE2YTQzYjFkZjc1MDc0ODcxMTEwYWUyNTQwZjI1ZGZmNWE1Nzk1NWMyOGMxNjcyMTg1NzhiOWFlNWU4N2MiLCJvcmRlcmluZyI6Il9zY29yZTpkZXNjLGlkOmFzYyIsImNvdW50cnkiOiJVUyIsImxvY2FsZSI6ImVuLVVTIiwibGltaXQiOjEsImlhdCI6MTc5NDg3MzYwMDAwMCwibGFzdCI6WyIyMDI2LTExLTE2VDAwOjAwOjAwLjAwMFoiLCJvZmZlci1wYWdlLW9uZSJdfQ.sTxgoA53weme0zC451pEGIILAHzSMA0nnQAtmGxjDGw\":facets=\"none\":fields=\"card\":filters={\"title\":\"page\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\"",
+      "cacheWriteValue": "{\"offers\":[{\"id\":\"offer-page-two\",\"namespace\":null,\"title\":\"Page offer-page-two\",\"offerType\":\"BASE_GAME\",\"keyImages\":null,\"seller\":null,\"tags\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"prePurchase\":null,\"releaseDate\":null,\"price\":null,\"locale\":\"en-US\",\"localeStatus\":\"canonical\"}],\"pagination\":{\"limit\":1,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{},\"result\":{\"tookMs\":2,\"timedOut\":false}}",
       "cacheWriteTtl": 60,
       "cacheReadKeys": [
-        "v1:search.offers:cursor=\"eyJ2IjoxLCJvcGVyYXRpb24iOiJzZWFyY2gub2ZmZXJzIiwiZmlsdGVycyI6eyJ0aXRsZSI6InBhZ2UiLCJvZmZlclR5cGUiOm51bGwsInRhZ3MiOltdLCJjYXRlZ29yaWVzIjpbXSwiY3VzdG9tQXR0cmlidXRlcyI6W10sInRlY2hub2xvZ2llcyI6W10sInNlbGxlciI6bnVsbCwiZGV2ZWxvcGVyRGlzcGxheU5hbWUiOm51bGwsInB1Ymxpc2hlckRpc3BsYXlOYW1lIjpudWxsLCJyZWZ1bmRUeXBlIjpudWxsLCJpc0NvZGVSZWRlbXB0aW9uT25seSI6bnVsbCwiZXhjbHVkZUJsb2NrY2hhaW4iOm51bGwsIm9uU2FsZSI6bnVsbCwicGFzdEdpdmVhd2F5cyI6bnVsbCwiaXNMb3dlc3RQcmljZSI6bnVsbCwiaXNMb3dlc3RQcmljZUV2ZXIiOm51bGwsInByaWNlIjpudWxsfSwiZmlsdGVySGFzaCI6ImE0ZjE2YTQzYjFkZjc1MDc0ODcxMTEwYWUyNTQwZjI1ZGZmNWE1Nzk1NWMyOGMxNjcyMTg1NzhiOWFlNWU4N2MiLCJvcmRlcmluZyI6Il9zY29yZTpkZXNjLGlkOmFzYyIsImNvdW50cnkiOiJVUyIsImxvY2FsZSI6ImVuLVVTIiwibGltaXQiOjEsImlhdCI6MTc5NDg3MzYwMDAwMCwibGFzdCI6WyIyMDI2LTExLTE2VDAwOjAwOjAwLjAwMFoiLCJvZmZlci1wYWdlLW9uZSJdfQ.sTxgoA53weme0zC451pEGIILAHzSMA0nnQAtmGxjDGw\":facets=\"none\":fields=\"full\":filters={\"title\":\"page\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
+        "v1:search.offers:cursor=\"eyJ2IjoxLCJvcGVyYXRpb24iOiJzZWFyY2gub2ZmZXJzIiwiZmlsdGVycyI6eyJ0aXRsZSI6InBhZ2UiLCJvZmZlclR5cGUiOm51bGwsInRhZ3MiOltdLCJjYXRlZ29yaWVzIjpbXSwiY3VzdG9tQXR0cmlidXRlcyI6W10sInRlY2hub2xvZ2llcyI6W10sInNlbGxlciI6bnVsbCwiZGV2ZWxvcGVyRGlzcGxheU5hbWUiOm51bGwsInB1Ymxpc2hlckRpc3BsYXlOYW1lIjpudWxsLCJyZWZ1bmRUeXBlIjpudWxsLCJpc0NvZGVSZWRlbXB0aW9uT25seSI6bnVsbCwiZXhjbHVkZUJsb2NrY2hhaW4iOm51bGwsIm9uU2FsZSI6bnVsbCwicGFzdEdpdmVhd2F5cyI6bnVsbCwiaXNMb3dlc3RQcmljZSI6bnVsbCwiaXNMb3dlc3RQcmljZUV2ZXIiOm51bGwsInByaWNlIjpudWxsfSwiZmlsdGVySGFzaCI6ImE0ZjE2YTQzYjFkZjc1MDc0ODcxMTEwYWUyNTQwZjI1ZGZmNWE1Nzk1NWMyOGMxNjcyMTg1NzhiOWFlNWU4N2MiLCJvcmRlcmluZyI6Il9zY29yZTpkZXNjLGlkOmFzYyIsImNvdW50cnkiOiJVUyIsImxvY2FsZSI6ImVuLVVTIiwibGltaXQiOjEsImlhdCI6MTc5NDg3MzYwMDAwMCwibGFzdCI6WyIyMDI2LTExLTE2VDAwOjAwOjAwLjAwMFoiLCJvZmZlci1wYWdlLW9uZSJdfQ.sTxgoA53weme0zC451pEGIILAHzSMA0nnQAtmGxjDGw\":facets=\"none\":fields=\"card\":filters={\"title\":\"page\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -5649,38 +5607,17 @@
       "body": {
         "data": [
           {
-            "_id": null,
             "id": "offer-page-two",
             "namespace": null,
             "title": "Page offer-page-two",
-            "description": null,
-            "longDescription": null,
             "offerType": "BASE_GAME",
-            "effectiveDate": null,
-            "creationDate": null,
-            "lastModifiedDate": "2026-11-15T00:00:00.000Z",
-            "isCodeRedemptionOnly": null,
             "keyImages": null,
-            "currentPrice": null,
             "seller": null,
-            "productSlug": null,
-            "offerMappings": null,
-            "urlSlug": null,
-            "url": null,
             "tags": null,
-            "items": null,
-            "categories": null,
             "developerDisplayName": null,
             "publisherDisplayName": null,
             "prePurchase": null,
             "releaseDate": null,
-            "pcReleaseDate": null,
-            "viewableDate": null,
-            "expiryDate": null,
-            "countriesBlacklist": null,
-            "countriesWhitelist": null,
-            "refundType": null,
-            "customAttributes": {},
             "price": null,
             "locale": "en-US",
             "localeStatus": "canonical"
@@ -5712,10 +5649,10 @@
       "path": "/v1/search?title=page&limit=1&facets=none"
     },
     "input": {
-      "cachePayload": "{\"offers\":[{\"_id\":null,\"id\":\"offer-page-one\",\"namespace\":null,\"title\":\"Page offer-page-one\",\"description\":null,\"longDescription\":null,\"offerType\":\"BASE_GAME\",\"effectiveDate\":null,\"creationDate\":null,\"lastModifiedDate\":\"2026-11-16T00:00:00.000Z\",\"isCodeRedemptionOnly\":null,\"keyImages\":null,\"currentPrice\":null,\"seller\":null,\"productSlug\":null,\"offerMappings\":null,\"urlSlug\":null,\"url\":null,\"tags\":null,\"items\":null,\"categories\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"prePurchase\":null,\"releaseDate\":null,\"pcReleaseDate\":null,\"viewableDate\":null,\"expiryDate\":null,\"countriesBlacklist\":null,\"countriesWhitelist\":null,\"refundType\":null,\"customAttributes\":{},\"price\":null,\"locale\":\"en-US\",\"localeStatus\":\"canonical\"}],\"pagination\":{\"limit\":1,\"hasMore\":true,\"nextCursor\":\"eyJ2IjoxLCJvcGVyYXRpb24iOiJzZWFyY2gub2ZmZXJzIiwiZmlsdGVycyI6eyJ0aXRsZSI6InBhZ2UiLCJvZmZlclR5cGUiOm51bGwsInRhZ3MiOltdLCJjYXRlZ29yaWVzIjpbXSwiY3VzdG9tQXR0cmlidXRlcyI6W10sInRlY2hub2xvZ2llcyI6W10sInNlbGxlciI6bnVsbCwiZGV2ZWxvcGVyRGlzcGxheU5hbWUiOm51bGwsInB1Ymxpc2hlckRpc3BsYXlOYW1lIjpudWxsLCJyZWZ1bmRUeXBlIjpudWxsLCJpc0NvZGVSZWRlbXB0aW9uT25seSI6bnVsbCwiZXhjbHVkZUJsb2NrY2hhaW4iOm51bGwsIm9uU2FsZSI6bnVsbCwicGFzdEdpdmVhd2F5cyI6bnVsbCwiaXNMb3dlc3RQcmljZSI6bnVsbCwiaXNMb3dlc3RQcmljZUV2ZXIiOm51bGwsInByaWNlIjpudWxsfSwiZmlsdGVySGFzaCI6ImE0ZjE2YTQzYjFkZjc1MDc0ODcxMTEwYWUyNTQwZjI1ZGZmNWE1Nzk1NWMyOGMxNjcyMTg1NzhiOWFlNWU4N2MiLCJvcmRlcmluZyI6Il9zY29yZTpkZXNjLGlkOmFzYyIsImNvdW50cnkiOiJVUyIsImxvY2FsZSI6ImVuLVVTIiwibGltaXQiOjEsImlhdCI6MTc5NDg3MzYwMDAwMCwibGFzdCI6WyIyMDI2LTExLTE2VDAwOjAwOjAwLjAwMFoiLCJvZmZlci1wYWdlLW9uZSJdfQ.sTxgoA53weme0zC451pEGIILAHzSMA0nnQAtmGxjDGw\",\"total\":null},\"facets\":{},\"result\":{\"tookMs\":6,\"timedOut\":false}}",
+      "cachePayload": "{\"offers\":[{\"id\":\"offer-page-one\",\"namespace\":null,\"title\":\"Page offer-page-one\",\"offerType\":\"BASE_GAME\",\"keyImages\":null,\"seller\":null,\"tags\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"prePurchase\":null,\"releaseDate\":null,\"price\":null,\"locale\":\"en-US\",\"localeStatus\":\"canonical\"}],\"pagination\":{\"limit\":1,\"hasMore\":true,\"nextCursor\":\"eyJ2IjoxLCJvcGVyYXRpb24iOiJzZWFyY2gub2ZmZXJzIiwiZmlsdGVycyI6eyJ0aXRsZSI6InBhZ2UiLCJvZmZlclR5cGUiOm51bGwsInRhZ3MiOltdLCJjYXRlZ29yaWVzIjpbXSwiY3VzdG9tQXR0cmlidXRlcyI6W10sInRlY2hub2xvZ2llcyI6W10sInNlbGxlciI6bnVsbCwiZGV2ZWxvcGVyRGlzcGxheU5hbWUiOm51bGwsInB1Ymxpc2hlckRpc3BsYXlOYW1lIjpudWxsLCJyZWZ1bmRUeXBlIjpudWxsLCJpc0NvZGVSZWRlbXB0aW9uT25seSI6bnVsbCwiZXhjbHVkZUJsb2NrY2hhaW4iOm51bGwsIm9uU2FsZSI6bnVsbCwicGFzdEdpdmVhd2F5cyI6bnVsbCwiaXNMb3dlc3RQcmljZSI6bnVsbCwiaXNMb3dlc3RQcmljZUV2ZXIiOm51bGwsInByaWNlIjpudWxsfSwiZmlsdGVySGFzaCI6ImE0ZjE2YTQzYjFkZjc1MDc0ODcxMTEwYWUyNTQwZjI1ZGZmNWE1Nzk1NWMyOGMxNjcyMTg1NzhiOWFlNWU4N2MiLCJvcmRlcmluZyI6Il9zY29yZTpkZXNjLGlkOmFzYyIsImNvdW50cnkiOiJVUyIsImxvY2FsZSI6ImVuLVVTIiwibGltaXQiOjEsImlhdCI6MTc5NDg3MzYwMDAwMCwibGFzdCI6WyIyMDI2LTExLTE2VDAwOjAwOjAwLjAwMFoiLCJvZmZlci1wYWdlLW9uZSJdfQ.sTxgoA53weme0zC451pEGIILAHzSMA0nnQAtmGxjDGw\",\"total\":null},\"facets\":{},\"result\":{\"tookMs\":6,\"timedOut\":false}}",
       "opensearchCalled": false,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":\"page\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":\"page\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -5732,38 +5669,17 @@
       "body": {
         "data": [
           {
-            "_id": null,
             "id": "offer-page-one",
             "namespace": null,
             "title": "Page offer-page-one",
-            "description": null,
-            "longDescription": null,
             "offerType": "BASE_GAME",
-            "effectiveDate": null,
-            "creationDate": null,
-            "lastModifiedDate": "2026-11-16T00:00:00.000Z",
-            "isCodeRedemptionOnly": null,
             "keyImages": null,
-            "currentPrice": null,
             "seller": null,
-            "productSlug": null,
-            "offerMappings": null,
-            "urlSlug": null,
-            "url": null,
             "tags": null,
-            "items": null,
-            "categories": null,
             "developerDisplayName": null,
             "publisherDisplayName": null,
             "prePurchase": null,
             "releaseDate": null,
-            "pcReleaseDate": null,
-            "viewableDate": null,
-            "expiryDate": null,
-            "countriesBlacklist": null,
-            "countriesWhitelist": null,
-            "refundType": null,
-            "customAttributes": {},
             "price": null,
             "locale": "en-US",
             "localeStatus": "canonical"
@@ -6414,11 +6330,11 @@
         }
       },
       "opensearchCalled": true,
-      "cacheWriteKey": "v1:search.offers:facets=\"minimal\":fields=\"full\":filters={\"title\":\"game\",\"offerType\":\"DLC\",\"tags\":[\"a\",\"b\"],\"categories\":[\"hot\",\"new\"],\"customAttributes\":[\"pass\"],\"technologies\":[\"x\",\"y\"],\"seller\":\"shop\",\"developerDisplayName\":\"Dev\",\"publisherDisplayName\":\"Pub\",\"refundType\":\"SELF\",\"isCodeRedemptionOnly\":true,\"excludeBlockchain\":true,\"onSale\":null,\"pastGiveaways\":true,\"isLowestPrice\":true,\"isLowestPriceEver\":true,\"price\":{\"min\":10,\"max\":20}}:limit=20:locale=\"en-US\":ordering=\"discountPercent:desc,id:asc\":region=\"EURO\"",
+      "cacheWriteKey": "v1:search.offers:facets=\"minimal\":fields=\"card\":filters={\"title\":\"game\",\"offerType\":\"DLC\",\"tags\":[\"a\",\"b\"],\"categories\":[\"hot\",\"new\"],\"customAttributes\":[\"pass\"],\"technologies\":[\"x\",\"y\"],\"seller\":\"shop\",\"developerDisplayName\":\"Dev\",\"publisherDisplayName\":\"Pub\",\"refundType\":\"SELF\",\"isCodeRedemptionOnly\":true,\"excludeBlockchain\":true,\"onSale\":null,\"pastGiveaways\":true,\"isLowestPrice\":true,\"isLowestPriceEver\":true,\"price\":{\"min\":10,\"max\":20}}:limit=20:locale=\"en-US\":ordering=\"discountPercent:desc,id:asc\":region=\"EURO\"",
       "cacheWriteValue": "{\"offers\":[],\"pagination\":{\"limit\":20,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{},\"result\":{\"tookMs\":1,\"timedOut\":false}}",
       "cacheWriteTtl": 60,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"minimal\":fields=\"full\":filters={\"title\":\"game\",\"offerType\":\"DLC\",\"tags\":[\"a\",\"b\"],\"categories\":[\"hot\",\"new\"],\"customAttributes\":[\"pass\"],\"technologies\":[\"x\",\"y\"],\"seller\":\"shop\",\"developerDisplayName\":\"Dev\",\"publisherDisplayName\":\"Pub\",\"refundType\":\"SELF\",\"isCodeRedemptionOnly\":true,\"excludeBlockchain\":true,\"onSale\":null,\"pastGiveaways\":true,\"isLowestPrice\":true,\"isLowestPriceEver\":true,\"price\":{\"min\":10,\"max\":20}}:limit=20:locale=\"en-US\":ordering=\"discountPercent:desc,id:asc\":region=\"EURO\""
+        "v1:search.offers:facets=\"minimal\":fields=\"card\":filters={\"title\":\"game\",\"offerType\":\"DLC\",\"tags\":[\"a\",\"b\"],\"categories\":[\"hot\",\"new\"],\"customAttributes\":[\"pass\"],\"technologies\":[\"x\",\"y\"],\"seller\":\"shop\",\"developerDisplayName\":\"Dev\",\"publisherDisplayName\":\"Pub\",\"refundType\":\"SELF\",\"isCodeRedemptionOnly\":true,\"excludeBlockchain\":true,\"onSale\":null,\"pastGiveaways\":true,\"isLowestPrice\":true,\"isLowestPriceEver\":true,\"price\":{\"min\":10,\"max\":20}}:limit=20:locale=\"en-US\":ordering=\"discountPercent:desc,id:asc\":region=\"EURO\""
       ],
       "aggregateCalled": false
     },
@@ -6507,11 +6423,11 @@
         }
       },
       "opensearchCalled": true,
-      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":true,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"lastModifiedDate:desc,id:asc\":region=\"US\"",
+      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":true,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"lastModifiedDate:desc,id:asc\":region=\"US\"",
       "cacheWriteValue": "{\"offers\":[],\"pagination\":{\"limit\":20,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{},\"result\":{\"tookMs\":1,\"timedOut\":false}}",
       "cacheWriteTtl": 60,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":true,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"lastModifiedDate:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":true,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"lastModifiedDate:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -6619,11 +6535,11 @@
         }
       },
       "opensearchCalled": true,
-      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":\"space\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\"",
+      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":\"space\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\"",
       "cacheWriteValue": "{\"offers\":[],\"pagination\":{\"limit\":20,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{},\"result\":{\"tookMs\":1,\"timedOut\":false}}",
       "cacheWriteTtl": 60,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":\"space\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":\"space\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -6707,11 +6623,11 @@
         }
       },
       "opensearchCalled": true,
-      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"releaseDate:asc,id:asc\":region=\"US\"",
+      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"releaseDate:asc,id:asc\":region=\"US\"",
       "cacheWriteValue": "{\"offers\":[],\"pagination\":{\"limit\":20,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{},\"result\":{\"tookMs\":1,\"timedOut\":false}}",
       "cacheWriteTtl": 60,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"releaseDate:asc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"releaseDate:asc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -8112,11 +8028,11 @@
         }
       },
       "opensearchCalled": true,
-      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"en-US\":ordering=\"lastModifiedDate:desc,id:asc\":region=\"US\"",
-      "cacheWriteValue": "{\"offers\":[{\"_id\":null,\"id\":\"a\",\"namespace\":null,\"title\":null,\"description\":null,\"longDescription\":null,\"offerType\":null,\"effectiveDate\":null,\"creationDate\":null,\"lastModifiedDate\":null,\"isCodeRedemptionOnly\":null,\"keyImages\":null,\"currentPrice\":null,\"seller\":null,\"productSlug\":null,\"offerMappings\":null,\"urlSlug\":null,\"url\":null,\"tags\":null,\"items\":null,\"categories\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"prePurchase\":null,\"releaseDate\":null,\"pcReleaseDate\":null,\"viewableDate\":null,\"expiryDate\":null,\"countriesBlacklist\":null,\"countriesWhitelist\":null,\"refundType\":null,\"customAttributes\":null,\"price\":null,\"locale\":\"en-US\",\"localeStatus\":\"canonical\"}],\"pagination\":{\"limit\":1,\"hasMore\":true,\"nextCursor\":null,\"total\":null},\"facets\":{},\"result\":{\"tookMs\":0,\"timedOut\":false}}",
+      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"en-US\":ordering=\"lastModifiedDate:desc,id:asc\":region=\"US\"",
+      "cacheWriteValue": "{\"offers\":[{\"id\":\"a\",\"namespace\":null,\"title\":null,\"offerType\":null,\"keyImages\":null,\"seller\":null,\"tags\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"prePurchase\":null,\"releaseDate\":null,\"price\":null,\"locale\":\"en-US\",\"localeStatus\":\"canonical\"}],\"pagination\":{\"limit\":1,\"hasMore\":true,\"nextCursor\":null,\"total\":null},\"facets\":{},\"result\":{\"tookMs\":0,\"timedOut\":false}}",
       "cacheWriteTtl": 60,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"en-US\":ordering=\"lastModifiedDate:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"en-US\":ordering=\"lastModifiedDate:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -8133,38 +8049,17 @@
       "body": {
         "data": [
           {
-            "_id": null,
             "id": "a",
             "namespace": null,
             "title": null,
-            "description": null,
-            "longDescription": null,
             "offerType": null,
-            "effectiveDate": null,
-            "creationDate": null,
-            "lastModifiedDate": null,
-            "isCodeRedemptionOnly": null,
             "keyImages": null,
-            "currentPrice": null,
             "seller": null,
-            "productSlug": null,
-            "offerMappings": null,
-            "urlSlug": null,
-            "url": null,
             "tags": null,
-            "items": null,
-            "categories": null,
             "developerDisplayName": null,
             "publisherDisplayName": null,
             "prePurchase": null,
             "releaseDate": null,
-            "pcReleaseDate": null,
-            "viewableDate": null,
-            "expiryDate": null,
-            "countriesBlacklist": null,
-            "countriesWhitelist": null,
-            "refundType": null,
-            "customAttributes": null,
             "price": null,
             "locale": "en-US",
             "localeStatus": "canonical"
@@ -8554,11 +8449,11 @@
         }
       },
       "opensearchCalled": true,
-      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\"",
-      "cacheWriteValue": "{\"offers\":[{\"_id\":null,\"id\":null,\"namespace\":null,\"title\":null,\"description\":null,\"longDescription\":null,\"offerType\":null,\"effectiveDate\":null,\"creationDate\":null,\"lastModifiedDate\":null,\"isCodeRedemptionOnly\":null,\"keyImages\":null,\"currentPrice\":null,\"seller\":null,\"productSlug\":null,\"offerMappings\":null,\"urlSlug\":null,\"url\":null,\"tags\":null,\"items\":null,\"categories\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"prePurchase\":null,\"releaseDate\":null,\"pcReleaseDate\":null,\"viewableDate\":null,\"expiryDate\":null,\"countriesBlacklist\":null,\"countriesWhitelist\":null,\"refundType\":null,\"customAttributes\":null,\"price\":null,\"locale\":\"en-US\",\"localeStatus\":\"canonical\"},{\"_id\":null,\"id\":null,\"namespace\":null,\"title\":null,\"description\":null,\"longDescription\":null,\"offerType\":null,\"effectiveDate\":null,\"creationDate\":null,\"lastModifiedDate\":null,\"isCodeRedemptionOnly\":null,\"keyImages\":null,\"currentPrice\":null,\"seller\":null,\"productSlug\":null,\"offerMappings\":null,\"urlSlug\":null,\"url\":null,\"tags\":null,\"items\":null,\"categories\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"prePurchase\":null,\"releaseDate\":null,\"pcReleaseDate\":null,\"viewableDate\":null,\"expiryDate\":null,\"countriesBlacklist\":null,\"countriesWhitelist\":null,\"refundType\":null,\"customAttributes\":null,\"price\":null,\"locale\":\"en-US\",\"localeStatus\":\"canonical\"}],\"pagination\":{\"limit\":20,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{},\"result\":{\"tookMs\":0,\"timedOut\":true}}",
+      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\"",
+      "cacheWriteValue": "{\"offers\":[{\"id\":null,\"namespace\":null,\"title\":null,\"offerType\":null,\"keyImages\":null,\"seller\":null,\"tags\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"prePurchase\":null,\"releaseDate\":null,\"price\":null,\"locale\":\"en-US\",\"localeStatus\":\"canonical\"},{\"id\":null,\"namespace\":null,\"title\":null,\"offerType\":null,\"keyImages\":null,\"seller\":null,\"tags\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"prePurchase\":null,\"releaseDate\":null,\"price\":null,\"locale\":\"en-US\",\"localeStatus\":\"canonical\"}],\"pagination\":{\"limit\":20,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{},\"result\":{\"tookMs\":0,\"timedOut\":true}}",
       "cacheWriteTtl": 60,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -8575,75 +8470,33 @@
       "body": {
         "data": [
           {
-            "_id": null,
             "id": null,
             "namespace": null,
             "title": null,
-            "description": null,
-            "longDescription": null,
             "offerType": null,
-            "effectiveDate": null,
-            "creationDate": null,
-            "lastModifiedDate": null,
-            "isCodeRedemptionOnly": null,
             "keyImages": null,
-            "currentPrice": null,
             "seller": null,
-            "productSlug": null,
-            "offerMappings": null,
-            "urlSlug": null,
-            "url": null,
             "tags": null,
-            "items": null,
-            "categories": null,
             "developerDisplayName": null,
             "publisherDisplayName": null,
             "prePurchase": null,
             "releaseDate": null,
-            "pcReleaseDate": null,
-            "viewableDate": null,
-            "expiryDate": null,
-            "countriesBlacklist": null,
-            "countriesWhitelist": null,
-            "refundType": null,
-            "customAttributes": null,
             "price": null,
             "locale": "en-US",
             "localeStatus": "canonical"
           },
           {
-            "_id": null,
             "id": null,
             "namespace": null,
             "title": null,
-            "description": null,
-            "longDescription": null,
             "offerType": null,
-            "effectiveDate": null,
-            "creationDate": null,
-            "lastModifiedDate": null,
-            "isCodeRedemptionOnly": null,
             "keyImages": null,
-            "currentPrice": null,
             "seller": null,
-            "productSlug": null,
-            "offerMappings": null,
-            "urlSlug": null,
-            "url": null,
             "tags": null,
-            "items": null,
-            "categories": null,
             "developerDisplayName": null,
             "publisherDisplayName": null,
             "prePurchase": null,
             "releaseDate": null,
-            "pcReleaseDate": null,
-            "viewableDate": null,
-            "expiryDate": null,
-            "countriesBlacklist": null,
-            "countriesWhitelist": null,
-            "refundType": null,
-            "customAttributes": null,
             "price": null,
             "locale": "en-US",
             "localeStatus": "canonical"
@@ -8737,7 +8590,7 @@
       },
       "opensearchCalled": true,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -8831,11 +8684,11 @@
         }
       },
       "opensearchCalled": true,
-      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\"",
+      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\"",
       "cacheWriteValue": "{\"offers\":[],\"pagination\":{\"limit\":20,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{},\"result\":{\"tookMs\":0,\"timedOut\":false}}",
       "cacheWriteTtl": 60,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -8943,7 +8796,7 @@
       },
       "opensearchCalled": true,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -10413,11 +10266,11 @@
         }
       },
       "opensearchCalled": true,
-      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"upcoming:desc,id:asc\":region=\"US\"",
+      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"upcoming:desc,id:asc\":region=\"US\"",
       "cacheWriteValue": "{\"offers\":[],\"pagination\":{\"limit\":20,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{},\"result\":{\"tookMs\":1,\"timedOut\":false}}",
       "cacheWriteTtl": 60,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"upcoming:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"upcoming:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -10499,11 +10352,11 @@
         }
       },
       "opensearchCalled": true,
-      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"giveawayDate:desc,id:asc\":region=\"US\"",
+      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"giveawayDate:desc,id:asc\":region=\"US\"",
       "cacheWriteValue": "{\"offers\":[],\"pagination\":{\"limit\":20,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{},\"result\":{\"tookMs\":1,\"timedOut\":false}}",
       "cacheWriteTtl": 60,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"giveawayDate:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"giveawayDate:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -10579,11 +10432,11 @@
         }
       },
       "opensearchCalled": true,
-      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"price:asc,id:asc\":region=\"US\"",
+      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"price:asc,id:asc\":region=\"US\"",
       "cacheWriteValue": "{\"offers\":[],\"pagination\":{\"limit\":20,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{},\"result\":{\"tookMs\":1,\"timedOut\":false}}",
       "cacheWriteTtl": 60,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"price:asc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"price:asc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -10659,11 +10512,11 @@
         }
       },
       "opensearchCalled": true,
-      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"price:desc,id:asc\":region=\"US\"",
+      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"price:desc,id:asc\":region=\"US\"",
       "cacheWriteValue": "{\"offers\":[],\"pagination\":{\"limit\":20,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{},\"result\":{\"tookMs\":1,\"timedOut\":false}}",
       "cacheWriteTtl": 60,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"price:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"price:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -11232,11 +11085,11 @@
         }
       },
       "opensearchCalled": true,
-      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":\"space\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\"",
-      "cacheWriteValue": "{\"offers\":[{\"_id\":null,\"id\":\"one\",\"namespace\":null,\"title\":null,\"description\":null,\"longDescription\":null,\"offerType\":null,\"effectiveDate\":null,\"creationDate\":null,\"lastModifiedDate\":null,\"isCodeRedemptionOnly\":null,\"keyImages\":null,\"currentPrice\":null,\"seller\":null,\"productSlug\":null,\"offerMappings\":null,\"urlSlug\":null,\"url\":null,\"tags\":null,\"items\":null,\"categories\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"prePurchase\":null,\"releaseDate\":null,\"pcReleaseDate\":null,\"viewableDate\":null,\"expiryDate\":null,\"countriesBlacklist\":null,\"countriesWhitelist\":null,\"refundType\":null,\"customAttributes\":null,\"price\":null,\"locale\":\"en-US\",\"localeStatus\":\"canonical\"}],\"pagination\":{\"limit\":1,\"hasMore\":true,\"nextCursor\":\"eyJ2IjoxLCJvcGVyYXRpb24iOiJzZWFyY2gub2ZmZXJzIiwiZmlsdGVycyI6eyJ0aXRsZSI6InNwYWNlIiwib2ZmZXJUeXBlIjpudWxsLCJ0YWdzIjpbXSwiY2F0ZWdvcmllcyI6W10sImN1c3RvbUF0dHJpYnV0ZXMiOltdLCJ0ZWNobm9sb2dpZXMiOltdLCJzZWxsZXIiOm51bGwsImRldmVsb3BlckRpc3BsYXlOYW1lIjpudWxsLCJwdWJsaXNoZXJEaXNwbGF5TmFtZSI6bnVsbCwicmVmdW5kVHlwZSI6bnVsbCwiaXNDb2RlUmVkZW1wdGlvbk9ubHkiOm51bGwsImV4Y2x1ZGVCbG9ja2NoYWluIjpudWxsLCJvblNhbGUiOm51bGwsInBhc3RHaXZlYXdheXMiOm51bGwsImlzTG93ZXN0UHJpY2UiOm51bGwsImlzTG93ZXN0UHJpY2VFdmVyIjpudWxsLCJwcmljZSI6bnVsbH0sImZpbHRlckhhc2giOiJjNzNkMGQyMTFkOGFiOGJkOWFjZTQ2ZmU1ZDkyOTE4YWQ0MTc1YTE3YjYyMTc4MjhmOGZkNDUxNzQyZWZiNWEwIiwib3JkZXJpbmciOiJfc2NvcmU6ZGVzYyxpZDphc2MiLCJjb3VudHJ5IjoiVVMiLCJsb2NhbGUiOiJlbi1VUyIsImxpbWl0IjoxLCJpYXQiOjE3OTQ4NzM2MDAwMDAsImxhc3QiOlszLjUsbnVsbCwib25lIl19.FXH3i7W-vri8gPZALAziWR9zt4shX2MB23qt73H1g2g\",\"total\":null},\"facets\":{},\"result\":{\"tookMs\":3,\"timedOut\":false}}",
+      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":\"space\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\"",
+      "cacheWriteValue": "{\"offers\":[{\"id\":\"one\",\"namespace\":null,\"title\":null,\"offerType\":null,\"keyImages\":null,\"seller\":null,\"tags\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"prePurchase\":null,\"releaseDate\":null,\"price\":null,\"locale\":\"en-US\",\"localeStatus\":\"canonical\"}],\"pagination\":{\"limit\":1,\"hasMore\":true,\"nextCursor\":\"eyJ2IjoxLCJvcGVyYXRpb24iOiJzZWFyY2gub2ZmZXJzIiwiZmlsdGVycyI6eyJ0aXRsZSI6InNwYWNlIiwib2ZmZXJUeXBlIjpudWxsLCJ0YWdzIjpbXSwiY2F0ZWdvcmllcyI6W10sImN1c3RvbUF0dHJpYnV0ZXMiOltdLCJ0ZWNobm9sb2dpZXMiOltdLCJzZWxsZXIiOm51bGwsImRldmVsb3BlckRpc3BsYXlOYW1lIjpudWxsLCJwdWJsaXNoZXJEaXNwbGF5TmFtZSI6bnVsbCwicmVmdW5kVHlwZSI6bnVsbCwiaXNDb2RlUmVkZW1wdGlvbk9ubHkiOm51bGwsImV4Y2x1ZGVCbG9ja2NoYWluIjpudWxsLCJvblNhbGUiOm51bGwsInBhc3RHaXZlYXdheXMiOm51bGwsImlzTG93ZXN0UHJpY2UiOm51bGwsImlzTG93ZXN0UHJpY2VFdmVyIjpudWxsLCJwcmljZSI6bnVsbH0sImZpbHRlckhhc2giOiJjNzNkMGQyMTFkOGFiOGJkOWFjZTQ2ZmU1ZDkyOTE4YWQ0MTc1YTE3YjYyMTc4MjhmOGZkNDUxNzQyZWZiNWEwIiwib3JkZXJpbmciOiJfc2NvcmU6ZGVzYyxpZDphc2MiLCJjb3VudHJ5IjoiVVMiLCJsb2NhbGUiOiJlbi1VUyIsImxpbWl0IjoxLCJpYXQiOjE3OTQ4NzM2MDAwMDAsImxhc3QiOlszLjUsbnVsbCwib25lIl19.FXH3i7W-vri8gPZALAziWR9zt4shX2MB23qt73H1g2g\",\"total\":null},\"facets\":{},\"result\":{\"tookMs\":3,\"timedOut\":false}}",
       "cacheWriteTtl": 60,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":\"space\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":\"space\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -11253,38 +11106,17 @@
       "body": {
         "data": [
           {
-            "_id": null,
             "id": "one",
             "namespace": null,
             "title": null,
-            "description": null,
-            "longDescription": null,
             "offerType": null,
-            "effectiveDate": null,
-            "creationDate": null,
-            "lastModifiedDate": null,
-            "isCodeRedemptionOnly": null,
             "keyImages": null,
-            "currentPrice": null,
             "seller": null,
-            "productSlug": null,
-            "offerMappings": null,
-            "urlSlug": null,
-            "url": null,
             "tags": null,
-            "items": null,
-            "categories": null,
             "developerDisplayName": null,
             "publisherDisplayName": null,
             "prePurchase": null,
             "releaseDate": null,
-            "pcReleaseDate": null,
-            "viewableDate": null,
-            "expiryDate": null,
-            "countriesBlacklist": null,
-            "countriesWhitelist": null,
-            "refundType": null,
-            "customAttributes": null,
             "price": null,
             "locale": "en-US",
             "localeStatus": "canonical"
@@ -11387,11 +11219,11 @@
         }
       },
       "opensearchCalled": true,
-      "cacheWriteKey": "v1:search.offers:cursor=\"eyJ2IjoxLCJvcGVyYXRpb24iOiJzZWFyY2gub2ZmZXJzIiwiZmlsdGVycyI6eyJ0aXRsZSI6InNwYWNlIiwib2ZmZXJUeXBlIjpudWxsLCJ0YWdzIjpbXSwiY2F0ZWdvcmllcyI6W10sImN1c3RvbUF0dHJpYnV0ZXMiOltdLCJ0ZWNobm9sb2dpZXMiOltdLCJzZWxsZXIiOm51bGwsImRldmVsb3BlckRpc3BsYXlOYW1lIjpudWxsLCJwdWJsaXNoZXJEaXNwbGF5TmFtZSI6bnVsbCwicmVmdW5kVHlwZSI6bnVsbCwiaXNDb2RlUmVkZW1wdGlvbk9ubHkiOm51bGwsImV4Y2x1ZGVCbG9ja2NoYWluIjpudWxsLCJvblNhbGUiOm51bGwsInBhc3RHaXZlYXdheXMiOm51bGwsImlzTG93ZXN0UHJpY2UiOm51bGwsImlzTG93ZXN0UHJpY2VFdmVyIjpudWxsLCJwcmljZSI6bnVsbH0sImZpbHRlckhhc2giOiJjNzNkMGQyMTFkOGFiOGJkOWFjZTQ2ZmU1ZDkyOTE4YWQ0MTc1YTE3YjYyMTc4MjhmOGZkNDUxNzQyZWZiNWEwIiwib3JkZXJpbmciOiJfc2NvcmU6ZGVzYyxpZDphc2MiLCJjb3VudHJ5IjoiVVMiLCJsb2NhbGUiOiJlbi1VUyIsImxpbWl0IjoxLCJpYXQiOjE3OTQ4NzM2MDAwMDAsImxhc3QiOlszLjUsbnVsbCwib25lIl19.FXH3i7W-vri8gPZALAziWR9zt4shX2MB23qt73H1g2g\":facets=\"none\":fields=\"full\":filters={\"title\":\"space\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\"",
+      "cacheWriteKey": "v1:search.offers:cursor=\"eyJ2IjoxLCJvcGVyYXRpb24iOiJzZWFyY2gub2ZmZXJzIiwiZmlsdGVycyI6eyJ0aXRsZSI6InNwYWNlIiwib2ZmZXJUeXBlIjpudWxsLCJ0YWdzIjpbXSwiY2F0ZWdvcmllcyI6W10sImN1c3RvbUF0dHJpYnV0ZXMiOltdLCJ0ZWNobm9sb2dpZXMiOltdLCJzZWxsZXIiOm51bGwsImRldmVsb3BlckRpc3BsYXlOYW1lIjpudWxsLCJwdWJsaXNoZXJEaXNwbGF5TmFtZSI6bnVsbCwicmVmdW5kVHlwZSI6bnVsbCwiaXNDb2RlUmVkZW1wdGlvbk9ubHkiOm51bGwsImV4Y2x1ZGVCbG9ja2NoYWluIjpudWxsLCJvblNhbGUiOm51bGwsInBhc3RHaXZlYXdheXMiOm51bGwsImlzTG93ZXN0UHJpY2UiOm51bGwsImlzTG93ZXN0UHJpY2VFdmVyIjpudWxsLCJwcmljZSI6bnVsbH0sImZpbHRlckhhc2giOiJjNzNkMGQyMTFkOGFiOGJkOWFjZTQ2ZmU1ZDkyOTE4YWQ0MTc1YTE3YjYyMTc4MjhmOGZkNDUxNzQyZWZiNWEwIiwib3JkZXJpbmciOiJfc2NvcmU6ZGVzYyxpZDphc2MiLCJjb3VudHJ5IjoiVVMiLCJsb2NhbGUiOiJlbi1VUyIsImxpbWl0IjoxLCJpYXQiOjE3OTQ4NzM2MDAwMDAsImxhc3QiOlszLjUsbnVsbCwib25lIl19.FXH3i7W-vri8gPZALAziWR9zt4shX2MB23qt73H1g2g\":facets=\"none\":fields=\"card\":filters={\"title\":\"space\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\"",
       "cacheWriteValue": "{\"offers\":[],\"pagination\":{\"limit\":1,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{},\"result\":{\"tookMs\":1,\"timedOut\":false}}",
       "cacheWriteTtl": 60,
       "cacheReadKeys": [
-        "v1:search.offers:cursor=\"eyJ2IjoxLCJvcGVyYXRpb24iOiJzZWFyY2gub2ZmZXJzIiwiZmlsdGVycyI6eyJ0aXRsZSI6InNwYWNlIiwib2ZmZXJUeXBlIjpudWxsLCJ0YWdzIjpbXSwiY2F0ZWdvcmllcyI6W10sImN1c3RvbUF0dHJpYnV0ZXMiOltdLCJ0ZWNobm9sb2dpZXMiOltdLCJzZWxsZXIiOm51bGwsImRldmVsb3BlckRpc3BsYXlOYW1lIjpudWxsLCJwdWJsaXNoZXJEaXNwbGF5TmFtZSI6bnVsbCwicmVmdW5kVHlwZSI6bnVsbCwiaXNDb2RlUmVkZW1wdGlvbk9ubHkiOm51bGwsImV4Y2x1ZGVCbG9ja2NoYWluIjpudWxsLCJvblNhbGUiOm51bGwsInBhc3RHaXZlYXdheXMiOm51bGwsImlzTG93ZXN0UHJpY2UiOm51bGwsImlzTG93ZXN0UHJpY2VFdmVyIjpudWxsLCJwcmljZSI6bnVsbH0sImZpbHRlckhhc2giOiJjNzNkMGQyMTFkOGFiOGJkOWFjZTQ2ZmU1ZDkyOTE4YWQ0MTc1YTE3YjYyMTc4MjhmOGZkNDUxNzQyZWZiNWEwIiwib3JkZXJpbmciOiJfc2NvcmU6ZGVzYyxpZDphc2MiLCJjb3VudHJ5IjoiVVMiLCJsb2NhbGUiOiJlbi1VUyIsImxpbWl0IjoxLCJpYXQiOjE3OTQ4NzM2MDAwMDAsImxhc3QiOlszLjUsbnVsbCwib25lIl19.FXH3i7W-vri8gPZALAziWR9zt4shX2MB23qt73H1g2g\":facets=\"none\":fields=\"full\":filters={\"title\":\"space\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
+        "v1:search.offers:cursor=\"eyJ2IjoxLCJvcGVyYXRpb24iOiJzZWFyY2gub2ZmZXJzIiwiZmlsdGVycyI6eyJ0aXRsZSI6InNwYWNlIiwib2ZmZXJUeXBlIjpudWxsLCJ0YWdzIjpbXSwiY2F0ZWdvcmllcyI6W10sImN1c3RvbUF0dHJpYnV0ZXMiOltdLCJ0ZWNobm9sb2dpZXMiOltdLCJzZWxsZXIiOm51bGwsImRldmVsb3BlckRpc3BsYXlOYW1lIjpudWxsLCJwdWJsaXNoZXJEaXNwbGF5TmFtZSI6bnVsbCwicmVmdW5kVHlwZSI6bnVsbCwiaXNDb2RlUmVkZW1wdGlvbk9ubHkiOm51bGwsImV4Y2x1ZGVCbG9ja2NoYWluIjpudWxsLCJvblNhbGUiOm51bGwsInBhc3RHaXZlYXdheXMiOm51bGwsImlzTG93ZXN0UHJpY2UiOm51bGwsImlzTG93ZXN0UHJpY2VFdmVyIjpudWxsLCJwcmljZSI6bnVsbH0sImZpbHRlckhhc2giOiJjNzNkMGQyMTFkOGFiOGJkOWFjZTQ2ZmU1ZDkyOTE4YWQ0MTc1YTE3YjYyMTc4MjhmOGZkNDUxNzQyZWZiNWEwIiwib3JkZXJpbmciOiJfc2NvcmU6ZGVzYyxpZDphc2MiLCJjb3VudHJ5IjoiVVMiLCJsb2NhbGUiOiJlbi1VUyIsImxpbWl0IjoxLCJpYXQiOjE3OTQ4NzM2MDAwMDAsImxhc3QiOlszLjUsbnVsbCwib25lIl19.FXH3i7W-vri8gPZALAziWR9zt4shX2MB23qt73H1g2g\":facets=\"none\":fields=\"card\":filters={\"title\":\"space\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -11913,7 +11745,7 @@
       },
       "opensearchCalled": true,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"lastModifiedDate:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"lastModifiedDate:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -14118,11 +13950,11 @@
         }
       },
       "opensearchCalled": true,
-      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"viewableDate:desc,id:asc\":region=\"US\"",
+      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"viewableDate:desc,id:asc\":region=\"US\"",
       "cacheWriteValue": "{\"offers\":[],\"pagination\":{\"limit\":20,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{},\"result\":{\"tookMs\":1,\"timedOut\":false}}",
       "cacheWriteTtl": 60,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"viewableDate:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"viewableDate:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -14206,11 +14038,11 @@
         }
       },
       "opensearchCalled": true,
-      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"upcoming:asc,id:asc\":region=\"US\"",
+      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"upcoming:asc,id:asc\":region=\"US\"",
       "cacheWriteValue": "{\"offers\":[],\"pagination\":{\"limit\":20,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{},\"result\":{\"tookMs\":1,\"timedOut\":false}}",
       "cacheWriteTtl": 60,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"upcoming:asc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"upcoming:asc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -14836,7 +14668,7 @@
     "input": {
       "opensearchCalled": false,
       "cacheReadKeys": [
-        "v1:search.offers:cursor=\"wrong\":facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"lastModifiedDate:desc,id:asc\":region=\"US\""
+        "v1:search.offers:cursor=\"wrong\":facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"lastModifiedDate:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -15263,11 +15095,11 @@
         }
       },
       "opensearchCalled": true,
-      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"discount:desc,id:asc\":region=\"US\"",
+      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"discount:desc,id:asc\":region=\"US\"",
       "cacheWriteValue": "{\"offers\":[],\"pagination\":{\"limit\":20,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{},\"result\":{\"tookMs\":1,\"timedOut\":false}}",
       "cacheWriteTtl": 60,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"discount:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"discount:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -15343,11 +15175,11 @@
         }
       },
       "opensearchCalled": true,
-      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"priceUpdatedAt:desc,id:asc\":region=\"US\"",
+      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"priceUpdatedAt:desc,id:asc\":region=\"US\"",
       "cacheWriteValue": "{\"offers\":[],\"pagination\":{\"limit\":20,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{},\"result\":{\"tookMs\":1,\"timedOut\":false}}",
       "cacheWriteTtl": 60,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"priceUpdatedAt:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"priceUpdatedAt:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -15423,11 +15255,11 @@
         }
       },
       "opensearchCalled": true,
-      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"priceAsc:desc,id:asc\":region=\"US\"",
+      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"priceAsc:desc,id:asc\":region=\"US\"",
       "cacheWriteValue": "{\"offers\":[],\"pagination\":{\"limit\":20,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{},\"result\":{\"tookMs\":1,\"timedOut\":false}}",
       "cacheWriteTtl": 60,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"priceAsc:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"priceAsc:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -15503,11 +15335,11 @@
         }
       },
       "opensearchCalled": true,
-      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"priceDesc:desc,id:asc\":region=\"US\"",
+      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"priceDesc:desc,id:asc\":region=\"US\"",
       "cacheWriteValue": "{\"offers\":[],\"pagination\":{\"limit\":20,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{},\"result\":{\"tookMs\":1,\"timedOut\":false}}",
       "cacheWriteTtl": 60,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"priceDesc:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"priceDesc:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -15591,11 +15423,11 @@
         }
       },
       "opensearchCalled": true,
-      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"releaseDate:desc,id:asc\":region=\"US\"",
+      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"releaseDate:desc,id:asc\":region=\"US\"",
       "cacheWriteValue": "{\"offers\":[],\"pagination\":{\"limit\":20,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{},\"result\":{\"tookMs\":1,\"timedOut\":false}}",
       "cacheWriteTtl": 60,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"releaseDate:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"releaseDate:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -16107,11 +15939,11 @@
         }
       },
       "opensearchCalled": true,
-      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"en-US\":ordering=\"upcoming:desc,id:asc\":region=\"US\"",
-      "cacheWriteValue": "{\"offers\":[{\"_id\":null,\"id\":\"a\",\"namespace\":null,\"title\":\"A\",\"description\":null,\"longDescription\":null,\"offerType\":null,\"effectiveDate\":null,\"creationDate\":null,\"lastModifiedDate\":null,\"isCodeRedemptionOnly\":null,\"keyImages\":null,\"currentPrice\":null,\"seller\":null,\"productSlug\":null,\"offerMappings\":null,\"urlSlug\":null,\"url\":null,\"tags\":null,\"items\":null,\"categories\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"prePurchase\":null,\"releaseDate\":null,\"pcReleaseDate\":null,\"viewableDate\":null,\"expiryDate\":null,\"countriesBlacklist\":null,\"countriesWhitelist\":null,\"refundType\":null,\"customAttributes\":null,\"price\":null,\"locale\":\"en-US\",\"localeStatus\":\"canonical\"}],\"pagination\":{\"limit\":1,\"hasMore\":true,\"nextCursor\":\"eyJ2IjoxLCJvcGVyYXRpb24iOiJzZWFyY2gub2ZmZXJzIiwiZmlsdGVycyI6eyJ0aXRsZSI6bnVsbCwib2ZmZXJUeXBlIjpudWxsLCJ0YWdzIjpbXSwiY2F0ZWdvcmllcyI6W10sImN1c3RvbUF0dHJpYnV0ZXMiOltdLCJ0ZWNobm9sb2dpZXMiOltdLCJzZWxsZXIiOm51bGwsImRldmVsb3BlckRpc3BsYXlOYW1lIjpudWxsLCJwdWJsaXNoZXJEaXNwbGF5TmFtZSI6bnVsbCwicmVmdW5kVHlwZSI6bnVsbCwiaXNDb2RlUmVkZW1wdGlvbk9ubHkiOm51bGwsImV4Y2x1ZGVCbG9ja2NoYWluIjpudWxsLCJvblNhbGUiOm51bGwsInBhc3RHaXZlYXdheXMiOm51bGwsImlzTG93ZXN0UHJpY2UiOm51bGwsImlzTG93ZXN0UHJpY2VFdmVyIjpudWxsLCJwcmljZSI6bnVsbH0sImZpbHRlckhhc2giOiIyYzI4NTEwMWY5MDhmZjgxZDlhNmQ5Y2NhNDI4NWE0MmI1ZGU5Yjk5OTFiN2VkNmVlMDc0ZjRiZWE2MDFjZmNlIiwib3JkZXJpbmciOiJ1cGNvbWluZzpkZXNjLGlkOmFzYyIsImNvdW50cnkiOiJVUyIsImxvY2FsZSI6ImVuLVVTIiwibGltaXQiOjEsImlhdCI6MTc5NDg3MzYwMDAwMCwibGFzdCI6W3RydWUsbnVsbCwxZS03LDFlKzIxLDMuMjUsInRleHQiLHsiYiI6MSwiYSI6Mn0sWzIsMV1dfQ.HODd-NhZEYkO678JYiw5fvRp3cfvUITmjRCKz2wP09I\",\"total\":2},\"facets\":{},\"result\":{\"tookMs\":0.125,\"timedOut\":false}}",
+      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"en-US\":ordering=\"upcoming:desc,id:asc\":region=\"US\"",
+      "cacheWriteValue": "{\"offers\":[{\"id\":\"a\",\"namespace\":null,\"title\":\"A\",\"offerType\":null,\"keyImages\":null,\"seller\":null,\"tags\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"prePurchase\":null,\"releaseDate\":null,\"price\":null,\"locale\":\"en-US\",\"localeStatus\":\"canonical\"}],\"pagination\":{\"limit\":1,\"hasMore\":true,\"nextCursor\":\"eyJ2IjoxLCJvcGVyYXRpb24iOiJzZWFyY2gub2ZmZXJzIiwiZmlsdGVycyI6eyJ0aXRsZSI6bnVsbCwib2ZmZXJUeXBlIjpudWxsLCJ0YWdzIjpbXSwiY2F0ZWdvcmllcyI6W10sImN1c3RvbUF0dHJpYnV0ZXMiOltdLCJ0ZWNobm9sb2dpZXMiOltdLCJzZWxsZXIiOm51bGwsImRldmVsb3BlckRpc3BsYXlOYW1lIjpudWxsLCJwdWJsaXNoZXJEaXNwbGF5TmFtZSI6bnVsbCwicmVmdW5kVHlwZSI6bnVsbCwiaXNDb2RlUmVkZW1wdGlvbk9ubHkiOm51bGwsImV4Y2x1ZGVCbG9ja2NoYWluIjpudWxsLCJvblNhbGUiOm51bGwsInBhc3RHaXZlYXdheXMiOm51bGwsImlzTG93ZXN0UHJpY2UiOm51bGwsImlzTG93ZXN0UHJpY2VFdmVyIjpudWxsLCJwcmljZSI6bnVsbH0sImZpbHRlckhhc2giOiIyYzI4NTEwMWY5MDhmZjgxZDlhNmQ5Y2NhNDI4NWE0MmI1ZGU5Yjk5OTFiN2VkNmVlMDc0ZjRiZWE2MDFjZmNlIiwib3JkZXJpbmciOiJ1cGNvbWluZzpkZXNjLGlkOmFzYyIsImNvdW50cnkiOiJVUyIsImxvY2FsZSI6ImVuLVVTIiwibGltaXQiOjEsImlhdCI6MTc5NDg3MzYwMDAwMCwibGFzdCI6W3RydWUsbnVsbCwxZS03LDFlKzIxLDMuMjUsInRleHQiLHsiYiI6MSwiYSI6Mn0sWzIsMV1dfQ.HODd-NhZEYkO678JYiw5fvRp3cfvUITmjRCKz2wP09I\",\"total\":2},\"facets\":{},\"result\":{\"tookMs\":0.125,\"timedOut\":false}}",
       "cacheWriteTtl": 60,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"en-US\":ordering=\"upcoming:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"en-US\":ordering=\"upcoming:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -16128,38 +15960,17 @@
       "body": {
         "data": [
           {
-            "_id": null,
             "id": "a",
             "namespace": null,
             "title": "A",
-            "description": null,
-            "longDescription": null,
             "offerType": null,
-            "effectiveDate": null,
-            "creationDate": null,
-            "lastModifiedDate": null,
-            "isCodeRedemptionOnly": null,
             "keyImages": null,
-            "currentPrice": null,
             "seller": null,
-            "productSlug": null,
-            "offerMappings": null,
-            "urlSlug": null,
-            "url": null,
             "tags": null,
-            "items": null,
-            "categories": null,
             "developerDisplayName": null,
             "publisherDisplayName": null,
             "prePurchase": null,
             "releaseDate": null,
-            "pcReleaseDate": null,
-            "viewableDate": null,
-            "expiryDate": null,
-            "countriesBlacklist": null,
-            "countriesWhitelist": null,
-            "refundType": null,
-            "customAttributes": null,
             "price": null,
             "locale": "en-US",
             "localeStatus": "canonical"
@@ -16249,11 +16060,11 @@
         }
       },
       "opensearchCalled": true,
-      "cacheWriteKey": "v1:search.offers:cursor=\"eyJ2IjoxLCJvcGVyYXRpb24iOiJzZWFyY2gub2ZmZXJzIiwiZmlsdGVycyI6eyJ0aXRsZSI6bnVsbCwib2ZmZXJUeXBlIjpudWxsLCJ0YWdzIjpbXSwiY2F0ZWdvcmllcyI6W10sImN1c3RvbUF0dHJpYnV0ZXMiOltdLCJ0ZWNobm9sb2dpZXMiOltdLCJzZWxsZXIiOm51bGwsImRldmVsb3BlckRpc3BsYXlOYW1lIjpudWxsLCJwdWJsaXNoZXJEaXNwbGF5TmFtZSI6bnVsbCwicmVmdW5kVHlwZSI6bnVsbCwiaXNDb2RlUmVkZW1wdGlvbk9ubHkiOm51bGwsImV4Y2x1ZGVCbG9ja2NoYWluIjpudWxsLCJvblNhbGUiOm51bGwsInBhc3RHaXZlYXdheXMiOm51bGwsImlzTG93ZXN0UHJpY2UiOm51bGwsImlzTG93ZXN0UHJpY2VFdmVyIjpudWxsLCJwcmljZSI6bnVsbH0sImZpbHRlckhhc2giOiIyYzI4NTEwMWY5MDhmZjgxZDlhNmQ5Y2NhNDI4NWE0MmI1ZGU5Yjk5OTFiN2VkNmVlMDc0ZjRiZWE2MDFjZmNlIiwib3JkZXJpbmciOiJ1cGNvbWluZzpkZXNjLGlkOmFzYyIsImNvdW50cnkiOiJVUyIsImxvY2FsZSI6ImVuLVVTIiwibGltaXQiOjEsImlhdCI6MTc5NDg3MzYwMDAwMCwibGFzdCI6W3RydWUsbnVsbCwxZS03LDFlKzIxLDMuMjUsInRleHQiLHsiYiI6MSwiYSI6Mn0sWzIsMV1dfQ.HODd-NhZEYkO678JYiw5fvRp3cfvUITmjRCKz2wP09I\":facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"en-US\":ordering=\"upcoming:desc,id:asc\":region=\"US\"",
+      "cacheWriteKey": "v1:search.offers:cursor=\"eyJ2IjoxLCJvcGVyYXRpb24iOiJzZWFyY2gub2ZmZXJzIiwiZmlsdGVycyI6eyJ0aXRsZSI6bnVsbCwib2ZmZXJUeXBlIjpudWxsLCJ0YWdzIjpbXSwiY2F0ZWdvcmllcyI6W10sImN1c3RvbUF0dHJpYnV0ZXMiOltdLCJ0ZWNobm9sb2dpZXMiOltdLCJzZWxsZXIiOm51bGwsImRldmVsb3BlckRpc3BsYXlOYW1lIjpudWxsLCJwdWJsaXNoZXJEaXNwbGF5TmFtZSI6bnVsbCwicmVmdW5kVHlwZSI6bnVsbCwiaXNDb2RlUmVkZW1wdGlvbk9ubHkiOm51bGwsImV4Y2x1ZGVCbG9ja2NoYWluIjpudWxsLCJvblNhbGUiOm51bGwsInBhc3RHaXZlYXdheXMiOm51bGwsImlzTG93ZXN0UHJpY2UiOm51bGwsImlzTG93ZXN0UHJpY2VFdmVyIjpudWxsLCJwcmljZSI6bnVsbH0sImZpbHRlckhhc2giOiIyYzI4NTEwMWY5MDhmZjgxZDlhNmQ5Y2NhNDI4NWE0MmI1ZGU5Yjk5OTFiN2VkNmVlMDc0ZjRiZWE2MDFjZmNlIiwib3JkZXJpbmciOiJ1cGNvbWluZzpkZXNjLGlkOmFzYyIsImNvdW50cnkiOiJVUyIsImxvY2FsZSI6ImVuLVVTIiwibGltaXQiOjEsImlhdCI6MTc5NDg3MzYwMDAwMCwibGFzdCI6W3RydWUsbnVsbCwxZS03LDFlKzIxLDMuMjUsInRleHQiLHsiYiI6MSwiYSI6Mn0sWzIsMV1dfQ.HODd-NhZEYkO678JYiw5fvRp3cfvUITmjRCKz2wP09I\":facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"en-US\":ordering=\"upcoming:desc,id:asc\":region=\"US\"",
       "cacheWriteValue": "{\"offers\":[],\"pagination\":{\"limit\":1,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{},\"result\":{\"tookMs\":1,\"timedOut\":false}}",
       "cacheWriteTtl": 60,
       "cacheReadKeys": [
-        "v1:search.offers:cursor=\"eyJ2IjoxLCJvcGVyYXRpb24iOiJzZWFyY2gub2ZmZXJzIiwiZmlsdGVycyI6eyJ0aXRsZSI6bnVsbCwib2ZmZXJUeXBlIjpudWxsLCJ0YWdzIjpbXSwiY2F0ZWdvcmllcyI6W10sImN1c3RvbUF0dHJpYnV0ZXMiOltdLCJ0ZWNobm9sb2dpZXMiOltdLCJzZWxsZXIiOm51bGwsImRldmVsb3BlckRpc3BsYXlOYW1lIjpudWxsLCJwdWJsaXNoZXJEaXNwbGF5TmFtZSI6bnVsbCwicmVmdW5kVHlwZSI6bnVsbCwiaXNDb2RlUmVkZW1wdGlvbk9ubHkiOm51bGwsImV4Y2x1ZGVCbG9ja2NoYWluIjpudWxsLCJvblNhbGUiOm51bGwsInBhc3RHaXZlYXdheXMiOm51bGwsImlzTG93ZXN0UHJpY2UiOm51bGwsImlzTG93ZXN0UHJpY2VFdmVyIjpudWxsLCJwcmljZSI6bnVsbH0sImZpbHRlckhhc2giOiIyYzI4NTEwMWY5MDhmZjgxZDlhNmQ5Y2NhNDI4NWE0MmI1ZGU5Yjk5OTFiN2VkNmVlMDc0ZjRiZWE2MDFjZmNlIiwib3JkZXJpbmciOiJ1cGNvbWluZzpkZXNjLGlkOmFzYyIsImNvdW50cnkiOiJVUyIsImxvY2FsZSI6ImVuLVVTIiwibGltaXQiOjEsImlhdCI6MTc5NDg3MzYwMDAwMCwibGFzdCI6W3RydWUsbnVsbCwxZS03LDFlKzIxLDMuMjUsInRleHQiLHsiYiI6MSwiYSI6Mn0sWzIsMV1dfQ.HODd-NhZEYkO678JYiw5fvRp3cfvUITmjRCKz2wP09I\":facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"en-US\":ordering=\"upcoming:desc,id:asc\":region=\"US\""
+        "v1:search.offers:cursor=\"eyJ2IjoxLCJvcGVyYXRpb24iOiJzZWFyY2gub2ZmZXJzIiwiZmlsdGVycyI6eyJ0aXRsZSI6bnVsbCwib2ZmZXJUeXBlIjpudWxsLCJ0YWdzIjpbXSwiY2F0ZWdvcmllcyI6W10sImN1c3RvbUF0dHJpYnV0ZXMiOltdLCJ0ZWNobm9sb2dpZXMiOltdLCJzZWxsZXIiOm51bGwsImRldmVsb3BlckRpc3BsYXlOYW1lIjpudWxsLCJwdWJsaXNoZXJEaXNwbGF5TmFtZSI6bnVsbCwicmVmdW5kVHlwZSI6bnVsbCwiaXNDb2RlUmVkZW1wdGlvbk9ubHkiOm51bGwsImV4Y2x1ZGVCbG9ja2NoYWluIjpudWxsLCJvblNhbGUiOm51bGwsInBhc3RHaXZlYXdheXMiOm51bGwsImlzTG93ZXN0UHJpY2UiOm51bGwsImlzTG93ZXN0UHJpY2VFdmVyIjpudWxsLCJwcmljZSI6bnVsbH0sImZpbHRlckhhc2giOiIyYzI4NTEwMWY5MDhmZjgxZDlhNmQ5Y2NhNDI4NWE0MmI1ZGU5Yjk5OTFiN2VkNmVlMDc0ZjRiZWE2MDFjZmNlIiwib3JkZXJpbmciOiJ1cGNvbWluZzpkZXNjLGlkOmFzYyIsImNvdW50cnkiOiJVUyIsImxvY2FsZSI6ImVuLVVTIiwibGltaXQiOjEsImlhdCI6MTc5NDg3MzYwMDAwMCwibGFzdCI6W3RydWUsbnVsbCwxZS03LDFlKzIxLDMuMjUsInRleHQiLHsiYiI6MSwiYSI6Mn0sWzIsMV1dfQ.HODd-NhZEYkO678JYiw5fvRp3cfvUITmjRCKz2wP09I\":facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"en-US\":ordering=\"upcoming:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -18045,7 +17856,7 @@
       },
       "opensearchCalled": true,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"en-US\":ordering=\"lastModifiedDate:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=1:locale=\"en-US\":ordering=\"lastModifiedDate:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -18428,7 +18239,7 @@
       "captureEtag": true,
       "opensearchCalled": false,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"lastModifiedDate:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"lastModifiedDate:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -18463,7 +18274,7 @@
       "captureEtag": true,
       "opensearchCalled": false,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"lastModifiedDate:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"lastModifiedDate:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -19045,11 +18856,11 @@
         }
       },
       "opensearchCalled": true,
-      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":false,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"de\":ordering=\"lastModifiedDate:desc,id:asc\":region=\"US\"",
-      "cacheWriteValue": "{\"offers\":[{\"_id\":null,\"id\":\"offer-a\",\"namespace\":\"ns\",\"title\":\"Deutsch\",\"description\":null,\"longDescription\":null,\"offerType\":\"BASE_GAME\",\"effectiveDate\":null,\"creationDate\":null,\"lastModifiedDate\":null,\"isCodeRedemptionOnly\":null,\"keyImages\":null,\"currentPrice\":null,\"seller\":null,\"productSlug\":null,\"offerMappings\":null,\"urlSlug\":null,\"url\":null,\"tags\":null,\"items\":null,\"categories\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"prePurchase\":null,\"releaseDate\":null,\"pcReleaseDate\":null,\"viewableDate\":null,\"expiryDate\":null,\"countriesBlacklist\":null,\"countriesWhitelist\":null,\"refundType\":null,\"customAttributes\":null,\"price\":null,\"locale\":\"de\",\"localeStatus\":\"localized\",\"canonicalLocale\":\"en-US\",\"localization\":{\"locale\":\"de\",\"localeStatus\":\"localized\",\"canonicalLocale\":\"en-US\",\"localization\":{\"source\":null,\"fetchedAt\":null}}}],\"pagination\":{\"limit\":20,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{},\"result\":{\"tookMs\":7,\"timedOut\":false}}",
+      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":false,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"de\":ordering=\"lastModifiedDate:desc,id:asc\":region=\"US\"",
+      "cacheWriteValue": "{\"offers\":[{\"id\":\"offer-a\",\"namespace\":\"ns\",\"title\":\"Deutsch\",\"offerType\":\"BASE_GAME\",\"keyImages\":null,\"seller\":null,\"tags\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"prePurchase\":null,\"releaseDate\":null,\"price\":null,\"locale\":\"de\",\"localeStatus\":\"localized\",\"canonicalLocale\":\"en-US\"}],\"pagination\":{\"limit\":20,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{},\"result\":{\"tookMs\":7,\"timedOut\":false}}",
       "cacheWriteTtl": 60,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":false,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"de\":ordering=\"lastModifiedDate:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":false,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"de\":ordering=\"lastModifiedDate:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -19062,56 +18873,26 @@
         "cloudflare-cdn-cache-control": "no-store",
         "x-content-type-options": "nosniff",
         "x-request-id": "req_node_oracle",
-        "etag": "\"71bde70def707764c4dfd8568cea0dcfc54a9506\""
+        "etag": "\"3438ef87273ff0054bcef76b08e41d8302070543\""
       },
       "body": {
         "data": [
           {
-            "_id": null,
             "id": "offer-a",
             "namespace": "ns",
             "title": "Deutsch",
-            "description": null,
-            "longDescription": null,
             "offerType": "BASE_GAME",
-            "effectiveDate": null,
-            "creationDate": null,
-            "lastModifiedDate": null,
-            "isCodeRedemptionOnly": null,
             "keyImages": null,
-            "currentPrice": null,
             "seller": null,
-            "productSlug": null,
-            "offerMappings": null,
-            "urlSlug": null,
-            "url": null,
             "tags": null,
-            "items": null,
-            "categories": null,
             "developerDisplayName": null,
             "publisherDisplayName": null,
             "prePurchase": null,
             "releaseDate": null,
-            "pcReleaseDate": null,
-            "viewableDate": null,
-            "expiryDate": null,
-            "countriesBlacklist": null,
-            "countriesWhitelist": null,
-            "refundType": null,
-            "customAttributes": null,
             "price": null,
             "locale": "de",
             "localeStatus": "localized",
-            "canonicalLocale": "en-US",
-            "localization": {
-              "locale": "de",
-              "localeStatus": "localized",
-              "canonicalLocale": "en-US",
-              "localization": {
-                "source": null,
-                "fetchedAt": null
-              }
-            }
+            "canonicalLocale": "en-US"
           }
         ],
         "meta": {
@@ -19211,7 +18992,7 @@
       },
       "opensearchCalled": true,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":false,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"de\":ordering=\"lastModifiedDate:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":false,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"de\":ordering=\"lastModifiedDate:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -20567,11 +20348,11 @@
         }
       },
       "opensearchCalled": true,
-      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\"",
-      "cacheWriteValue": "{\"offers\":[{\"_id\":null,\"id\":\"[object Object]\",\"namespace\":null,\"title\":\"Archive\",\"description\":{\"label\":{\"$oid\":\"ordinary field\"},\"edition\":{\"$date\":\"spring\"}},\"longDescription\":null,\"offerType\":null,\"effectiveDate\":null,\"creationDate\":{\"$date\":123},\"lastModifiedDate\":null,\"isCodeRedemptionOnly\":null,\"keyImages\":null,\"currentPrice\":null,\"seller\":null,\"productSlug\":null,\"offerMappings\":null,\"urlSlug\":null,\"url\":null,\"tags\":null,\"items\":null,\"categories\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"prePurchase\":null,\"releaseDate\":null,\"pcReleaseDate\":null,\"viewableDate\":null,\"expiryDate\":null,\"countriesBlacklist\":null,\"countriesWhitelist\":null,\"refundType\":null,\"customAttributes\":{\"label\":{\"type\":\"STRING\",\"value\":{\"$oid\":\"literal attribute\"}}},\"price\":{\"offerId\":\"[object Object]\",\"region\":\"US\",\"currencyCode\":\"USD\",\"precision\":2,\"discountPrice\":20,\"price\":{\"discountPrice\":20,\"metadata\":{\"$date\":\"spring\"},\"currencyCode\":\"USD\",\"precision\":2},\"updatedAt\":{\"$date\":123}},\"locale\":\"en-US\",\"localeStatus\":\"canonical\"}],\"pagination\":{\"limit\":20,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{\"label\":{\"$oid\":\"literal facet\"},\"entry\":{\"id\":\"[object Object]\"}},\"result\":{\"tookMs\":0,\"timedOut\":false}}",
+      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\"",
+      "cacheWriteValue": "{\"offers\":[{\"id\":\"[object Object]\",\"namespace\":null,\"title\":\"Archive\",\"offerType\":null,\"keyImages\":null,\"seller\":null,\"tags\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"prePurchase\":null,\"releaseDate\":null,\"price\":{\"offerId\":\"[object Object]\",\"region\":\"US\",\"currencyCode\":\"USD\",\"precision\":2,\"discountPrice\":20,\"price\":{\"discountPrice\":20,\"metadata\":{\"$date\":\"spring\"},\"currencyCode\":\"USD\",\"precision\":2},\"updatedAt\":{\"$date\":123}},\"locale\":\"en-US\",\"localeStatus\":\"canonical\"}],\"pagination\":{\"limit\":20,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{\"label\":{\"$oid\":\"literal facet\"},\"entry\":{\"id\":\"[object Object]\"}},\"result\":{\"tookMs\":0,\"timedOut\":false}}",
       "cacheWriteTtl": 60,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -20584,59 +20365,22 @@
         "cloudflare-cdn-cache-control": "no-store",
         "x-content-type-options": "nosniff",
         "x-request-id": "req_node_oracle",
-        "etag": "\"052a3fd9d92f8bdc83e6de302f1f7acdcdbccbec\""
+        "etag": "\"1208ddbdf65f1f02fd6f2d94640f4f4e3ce158aa\""
       },
       "body": {
         "data": [
           {
-            "_id": null,
             "id": "[object Object]",
             "namespace": null,
             "title": "Archive",
-            "description": {
-              "label": {
-                "$oid": "ordinary field"
-              },
-              "edition": {
-                "$date": "spring"
-              }
-            },
-            "longDescription": null,
             "offerType": null,
-            "effectiveDate": null,
-            "creationDate": {
-              "$date": 123
-            },
-            "lastModifiedDate": null,
-            "isCodeRedemptionOnly": null,
             "keyImages": null,
-            "currentPrice": null,
             "seller": null,
-            "productSlug": null,
-            "offerMappings": null,
-            "urlSlug": null,
-            "url": null,
             "tags": null,
-            "items": null,
-            "categories": null,
             "developerDisplayName": null,
             "publisherDisplayName": null,
             "prePurchase": null,
             "releaseDate": null,
-            "pcReleaseDate": null,
-            "viewableDate": null,
-            "expiryDate": null,
-            "countriesBlacklist": null,
-            "countriesWhitelist": null,
-            "refundType": null,
-            "customAttributes": {
-              "label": {
-                "type": "STRING",
-                "value": {
-                  "$oid": "literal attribute"
-                }
-              }
-            },
             "price": {
               "offerId": "[object Object]",
               "region": "US",
@@ -20780,11 +20524,11 @@
         }
       },
       "opensearchCalled": true,
-      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\"",
-      "cacheWriteValue": "{\"offers\":[{\"_id\":null,\"id\":null,\"namespace\":null,\"title\":null,\"description\":null,\"longDescription\":null,\"offerType\":null,\"effectiveDate\":null,\"creationDate\":null,\"lastModifiedDate\":null,\"isCodeRedemptionOnly\":null,\"keyImages\":null,\"currentPrice\":null,\"seller\":null,\"productSlug\":null,\"offerMappings\":null,\"urlSlug\":null,\"url\":null,\"tags\":null,\"items\":null,\"categories\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"prePurchase\":null,\"releaseDate\":null,\"pcReleaseDate\":null,\"viewableDate\":null,\"expiryDate\":null,\"countriesBlacklist\":null,\"countriesWhitelist\":null,\"refundType\":null,\"customAttributes\":null,\"price\":null,\"locale\":\"en-US\",\"localeStatus\":\"canonical\"}],\"pagination\":{\"limit\":20,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{\"label\":{\"$oid\":\"literal facet\"},\"entry\":{\"id\":\"[object Object]\"}},\"result\":{\"tookMs\":0,\"timedOut\":false}}",
+      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\"",
+      "cacheWriteValue": "{\"offers\":[{\"id\":null,\"namespace\":null,\"title\":null,\"offerType\":null,\"keyImages\":null,\"seller\":null,\"tags\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"prePurchase\":null,\"releaseDate\":null,\"price\":null,\"locale\":\"en-US\",\"localeStatus\":\"canonical\"}],\"pagination\":{\"limit\":20,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{\"label\":{\"$oid\":\"literal facet\"},\"entry\":{\"id\":\"[object Object]\"}},\"result\":{\"tookMs\":0,\"timedOut\":false}}",
       "cacheWriteTtl": 60,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -20797,43 +20541,22 @@
         "cloudflare-cdn-cache-control": "no-store",
         "x-content-type-options": "nosniff",
         "x-request-id": "req_node_oracle",
-        "etag": "\"122b4fdfdee41f062e4914b583b819f59d5e1ae7\""
+        "etag": "\"68417e74fb7860b021dd351a72ee1bbcdc218d56\""
       },
       "body": {
         "data": [
           {
-            "_id": null,
             "id": null,
             "namespace": null,
             "title": null,
-            "description": null,
-            "longDescription": null,
             "offerType": null,
-            "effectiveDate": null,
-            "creationDate": null,
-            "lastModifiedDate": null,
-            "isCodeRedemptionOnly": null,
             "keyImages": null,
-            "currentPrice": null,
             "seller": null,
-            "productSlug": null,
-            "offerMappings": null,
-            "urlSlug": null,
-            "url": null,
             "tags": null,
-            "items": null,
-            "categories": null,
             "developerDisplayName": null,
             "publisherDisplayName": null,
             "prePurchase": null,
             "releaseDate": null,
-            "pcReleaseDate": null,
-            "viewableDate": null,
-            "expiryDate": null,
-            "countriesBlacklist": null,
-            "countriesWhitelist": null,
-            "refundType": null,
-            "customAttributes": null,
             "price": null,
             "locale": "en-US",
             "localeStatus": "canonical"
@@ -20953,11 +20676,11 @@
         }
       },
       "opensearchCalled": true,
-      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\"",
-      "cacheWriteValue": "{\"offers\":[{\"_id\":null,\"id\":null,\"namespace\":null,\"title\":null,\"description\":null,\"longDescription\":null,\"offerType\":null,\"effectiveDate\":null,\"creationDate\":null,\"lastModifiedDate\":null,\"isCodeRedemptionOnly\":null,\"keyImages\":null,\"currentPrice\":null,\"seller\":null,\"productSlug\":null,\"offerMappings\":null,\"urlSlug\":null,\"url\":null,\"tags\":null,\"items\":null,\"categories\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"prePurchase\":null,\"releaseDate\":null,\"pcReleaseDate\":null,\"viewableDate\":null,\"expiryDate\":null,\"countriesBlacklist\":null,\"countriesWhitelist\":null,\"refundType\":null,\"customAttributes\":null,\"price\":null,\"locale\":\"en-US\",\"localeStatus\":\"canonical\"}],\"pagination\":{\"limit\":20,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{\"label\":{\"$oid\":\"literal facet\"},\"entry\":{\"id\":\"[object Object]\"}},\"result\":{\"tookMs\":0,\"timedOut\":false}}",
+      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\"",
+      "cacheWriteValue": "{\"offers\":[{\"id\":null,\"namespace\":null,\"title\":null,\"offerType\":null,\"keyImages\":null,\"seller\":null,\"tags\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"prePurchase\":null,\"releaseDate\":null,\"price\":null,\"locale\":\"en-US\",\"localeStatus\":\"canonical\"}],\"pagination\":{\"limit\":20,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{\"label\":{\"$oid\":\"literal facet\"},\"entry\":{\"id\":\"[object Object]\"}},\"result\":{\"tookMs\":0,\"timedOut\":false}}",
       "cacheWriteTtl": 60,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -20970,43 +20693,22 @@
         "cloudflare-cdn-cache-control": "no-store",
         "x-content-type-options": "nosniff",
         "x-request-id": "req_node_oracle",
-        "etag": "\"122b4fdfdee41f062e4914b583b819f59d5e1ae7\""
+        "etag": "\"68417e74fb7860b021dd351a72ee1bbcdc218d56\""
       },
       "body": {
         "data": [
           {
-            "_id": null,
             "id": null,
             "namespace": null,
             "title": null,
-            "description": null,
-            "longDescription": null,
             "offerType": null,
-            "effectiveDate": null,
-            "creationDate": null,
-            "lastModifiedDate": null,
-            "isCodeRedemptionOnly": null,
             "keyImages": null,
-            "currentPrice": null,
             "seller": null,
-            "productSlug": null,
-            "offerMappings": null,
-            "urlSlug": null,
-            "url": null,
             "tags": null,
-            "items": null,
-            "categories": null,
             "developerDisplayName": null,
             "publisherDisplayName": null,
             "prePurchase": null,
             "releaseDate": null,
-            "pcReleaseDate": null,
-            "viewableDate": null,
-            "expiryDate": null,
-            "countriesBlacklist": null,
-            "countriesWhitelist": null,
-            "refundType": null,
-            "customAttributes": null,
             "price": null,
             "locale": "en-US",
             "localeStatus": "canonical"
@@ -21132,7 +20834,7 @@
       },
       "opensearchCalled": true,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -23056,7 +22758,7 @@
       },
       "opensearchCalled": true,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -23165,11 +22867,11 @@
         }
       },
       "opensearchCalled": true,
-      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\"",
-      "cacheWriteValue": "{\"offers\":[{\"_id\":null,\"id\":\"archive\",\"namespace\":null,\"title\":null,\"description\":null,\"longDescription\":null,\"offerType\":null,\"effectiveDate\":null,\"creationDate\":null,\"lastModifiedDate\":null,\"isCodeRedemptionOnly\":null,\"keyImages\":null,\"currentPrice\":null,\"seller\":null,\"productSlug\":null,\"offerMappings\":null,\"urlSlug\":null,\"url\":null,\"tags\":null,\"items\":null,\"categories\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"prePurchase\":null,\"releaseDate\":null,\"pcReleaseDate\":null,\"viewableDate\":null,\"expiryDate\":null,\"countriesBlacklist\":null,\"countriesWhitelist\":null,\"refundType\":null,\"customAttributes\":null,\"price\":{\"0\":\"US\",\"offerId\":null,\"region\":null,\"currencyCode\":null,\"precision\":2,\"updatedAt\":null},\"locale\":\"en-US\",\"localeStatus\":\"canonical\"}],\"pagination\":{\"limit\":20,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{},\"result\":{\"tookMs\":0,\"timedOut\":false}}",
+      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\"",
+      "cacheWriteValue": "{\"offers\":[{\"id\":\"archive\",\"namespace\":null,\"title\":null,\"offerType\":null,\"keyImages\":null,\"seller\":null,\"tags\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"prePurchase\":null,\"releaseDate\":null,\"price\":{\"0\":\"US\",\"offerId\":null,\"region\":null,\"currencyCode\":null,\"precision\":2,\"updatedAt\":null},\"locale\":\"en-US\",\"localeStatus\":\"canonical\"}],\"pagination\":{\"limit\":20,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{},\"result\":{\"tookMs\":0,\"timedOut\":false}}",
       "cacheWriteTtl": 60,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -23182,43 +22884,22 @@
         "cloudflare-cdn-cache-control": "no-store",
         "x-content-type-options": "nosniff",
         "x-request-id": "req_node_oracle",
-        "etag": "\"1279049c213076766f647f85acfdec66d8ec5504\""
+        "etag": "\"6e88e2d2f353d14f1eec136dc47960c17dc72ac2\""
       },
       "body": {
         "data": [
           {
-            "_id": null,
             "id": "archive",
             "namespace": null,
             "title": null,
-            "description": null,
-            "longDescription": null,
             "offerType": null,
-            "effectiveDate": null,
-            "creationDate": null,
-            "lastModifiedDate": null,
-            "isCodeRedemptionOnly": null,
             "keyImages": null,
-            "currentPrice": null,
             "seller": null,
-            "productSlug": null,
-            "offerMappings": null,
-            "urlSlug": null,
-            "url": null,
             "tags": null,
-            "items": null,
-            "categories": null,
             "developerDisplayName": null,
             "publisherDisplayName": null,
             "prePurchase": null,
             "releaseDate": null,
-            "pcReleaseDate": null,
-            "viewableDate": null,
-            "expiryDate": null,
-            "countriesBlacklist": null,
-            "countriesWhitelist": null,
-            "refundType": null,
-            "customAttributes": null,
             "price": {
               "0": "US",
               "offerId": null,
@@ -23335,7 +23016,7 @@
       },
       "opensearchCalled": true,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -23455,11 +23136,11 @@
         }
       },
       "opensearchCalled": true,
-      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\"",
-      "cacheWriteValue": "{\"offers\":[{\"_id\":null,\"id\":\"archive\",\"namespace\":null,\"title\":null,\"description\":null,\"longDescription\":null,\"offerType\":null,\"effectiveDate\":null,\"creationDate\":null,\"lastModifiedDate\":null,\"isCodeRedemptionOnly\":null,\"keyImages\":null,\"currentPrice\":null,\"seller\":null,\"productSlug\":null,\"offerMappings\":null,\"urlSlug\":null,\"url\":null,\"tags\":null,\"items\":null,\"categories\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"prePurchase\":null,\"releaseDate\":null,\"pcReleaseDate\":null,\"viewableDate\":null,\"expiryDate\":null,\"countriesBlacklist\":null,\"countriesWhitelist\":null,\"refundType\":null,\"customAttributes\":null,\"price\":{\"offerId\":\"[object Object]\",\"region\":\"US\",\"currencyCode\":\"JPY\",\"precision\":0,\"discountPrice\":null,\"price\":{\"discountPrice\":null,\"currencyCode\":\"JPY\",\"precision\":0},\"updatedAt\":{\"$date\":123}},\"locale\":\"en-US\",\"localeStatus\":\"canonical\"}],\"pagination\":{\"limit\":20,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{},\"result\":{\"tookMs\":0,\"timedOut\":false}}",
+      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\"",
+      "cacheWriteValue": "{\"offers\":[{\"id\":\"archive\",\"namespace\":null,\"title\":null,\"offerType\":null,\"keyImages\":null,\"seller\":null,\"tags\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"prePurchase\":null,\"releaseDate\":null,\"price\":{\"offerId\":\"[object Object]\",\"region\":\"US\",\"currencyCode\":\"JPY\",\"precision\":0,\"discountPrice\":null,\"price\":{\"discountPrice\":null,\"currencyCode\":\"JPY\",\"precision\":0},\"updatedAt\":{\"$date\":123}},\"locale\":\"en-US\",\"localeStatus\":\"canonical\"}],\"pagination\":{\"limit\":20,\"hasMore\":false,\"nextCursor\":null,\"total\":null},\"facets\":{},\"result\":{\"tookMs\":0,\"timedOut\":false}}",
       "cacheWriteTtl": 60,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":\"fixture\",\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"_score:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },
@@ -23472,43 +23153,22 @@
         "cloudflare-cdn-cache-control": "no-store",
         "x-content-type-options": "nosniff",
         "x-request-id": "req_node_oracle",
-        "etag": "\"641db5ffdea1834fc099cfa27c051c1ba10929c2\""
+        "etag": "\"48494fa52084ff6766369821ed92fffc2dd86756\""
       },
       "body": {
         "data": [
           {
-            "_id": null,
             "id": "archive",
             "namespace": null,
             "title": null,
-            "description": null,
-            "longDescription": null,
             "offerType": null,
-            "effectiveDate": null,
-            "creationDate": null,
-            "lastModifiedDate": null,
-            "isCodeRedemptionOnly": null,
             "keyImages": null,
-            "currentPrice": null,
             "seller": null,
-            "productSlug": null,
-            "offerMappings": null,
-            "urlSlug": null,
-            "url": null,
             "tags": null,
-            "items": null,
-            "categories": null,
             "developerDisplayName": null,
             "publisherDisplayName": null,
             "prePurchase": null,
             "releaseDate": null,
-            "pcReleaseDate": null,
-            "viewableDate": null,
-            "expiryDate": null,
-            "countriesBlacklist": null,
-            "countriesWhitelist": null,
-            "refundType": null,
-            "customAttributes": null,
             "price": {
               "offerId": "[object Object]",
               "region": "US",
@@ -23954,11 +23614,11 @@
         }
       },
       "opensearchCalled": true,
-      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"lastModifiedDate:desc,id:asc\":region=\"US\"",
+      "cacheWriteKey": "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"lastModifiedDate:desc,id:asc\":region=\"US\"",
       "cacheWriteValue": "{\"offers\":[],\"pagination\":{\"limit\":20,\"hasMore\":false,\"nextCursor\":null,\"total\":301},\"facets\":{},\"result\":{\"tookMs\":1,\"timedOut\":false}}",
       "cacheWriteTtl": 60,
       "cacheReadKeys": [
-        "v1:search.offers:facets=\"none\":fields=\"full\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"lastModifiedDate:desc,id:asc\":region=\"US\""
+        "v1:search.offers:facets=\"none\":fields=\"card\":filters={\"title\":null,\"offerType\":null,\"tags\":[],\"categories\":[],\"customAttributes\":[],\"technologies\":[],\"seller\":null,\"developerDisplayName\":null,\"publisherDisplayName\":null,\"refundType\":null,\"isCodeRedemptionOnly\":null,\"excludeBlockchain\":null,\"onSale\":null,\"pastGiveaways\":null,\"isLowestPrice\":null,\"isLowestPriceEver\":null,\"price\":null}:limit=20:locale=\"en-US\":ordering=\"lastModifiedDate:desc,id:asc\":region=\"US\""
       ],
       "aggregateCalled": false
     },

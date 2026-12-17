@@ -8440,14 +8440,14 @@
             "name": "fields",
             "in": "query",
             "required": false,
-            "description": "Offer projection. `card` returns only the fields rendered by egdata.app search cards; `full` keeps the complete offer document.",
+            "description": "Offer projection. `card` (default) returns only the fields rendered by egdata.app search cards; `full` returns the complete offer document.",
             "schema": {
               "type": "string",
               "enum": [
                 "full",
                 "card"
               ],
-              "default": "full"
+              "default": "card"
             }
           },
           {
@@ -8688,7 +8688,7 @@
                       "full",
                       "card"
                     ],
-                    "default": "full"
+                    "default": "card"
                   },
                   "price": {
                     "type": "object",

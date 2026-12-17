@@ -483,7 +483,7 @@ fn build_facet_section_aggregations(sections: &[String], region: &str) -> Value 
 
 /// Fields the egdata.app search cards render, as audited against `OfferCard`,
 /// `OfferListItem`, `effective-price`, `getImage` and extension ownership.
-/// `fields=card` is opt-in; the default `full` payload keeps every documented
+/// `fields=card` is the default projection; `fields=full` is opt-in and keeps every documented
 /// offer field for other clients.
 const OFFER_CARD_FIELDS: &[&str] = &[
     "id",
@@ -1012,7 +1012,7 @@ async fn search_v2_offers(
     }
     sorts.push(json!({"id.keyword":{"order":"asc","missing":"_last"}}));
     let facets = q.get("facets").map(String::as_str).unwrap_or("none");
-    let fields = q.get("fields").map(String::as_str).unwrap_or("full");
+    let fields = q.get("fields").map(String::as_str).unwrap_or("card");
     let mut aggs = json!({"offerType":{"terms":{"field":"offerType.keyword","size":100}},"technologies":{"terms":{"field":"lastBuilds.technologies.technology.keyword","size":if facets=="full"{10000}else{1000}}},"priceStats":{"stats":{"field":format!("prices.{region}.price.discountPrice")}}});
     if facets == "full" {
         aggs["tags"] = json!({"terms":{"field":"tags.name.keyword","size":10000}});
@@ -4657,7 +4657,7 @@ mod tests {
             ("filters", filters),
             ("ordering", json!("lastModifiedDate:desc,id:asc")),
             ("facets", json!("none")),
-            ("fields", json!("full")),
+            ("fields", json!("card")),
         ]);
         let key = v1_cache_key("search.offers", &parts);
         let node_payload = r#"{"offers":[{"id":"cached-offer","price":null}],"pagination":{"limit":20,"hasMore":false,"nextCursor":null},"facets":{"offerType":{"buckets":[]}},"result":{"tookMs":17,"timedOut":false}}"#;
