@@ -5,6 +5,17 @@ description: History for GET /v1/blog
 
 `GET /v1/blog` — active. Recorded dates are not deployment dates.
 
+## 2026-12-18 — Expose isPromoted and promotion metadata on blog article endpoints
+
+Record: [2026-12-18-blog-article-promotion-metadata](https://github.com/egdata-app/egdata-api/blob/main/changes/records/2026-12-18-blog-article-promotion-metadata.json).
+
+- **v1 GET /v1/blog** (listBlogArticles; changed; compatible)
+  - Before: BlogArticleSummary items returned by GET /v1/blog omitted promotion metadata fields.
+  - After: BlogArticleSummary items include additive boolean isPromoted (explicit MongoDB isPromoted value if set, otherwise true when promotion is a document and false otherwise) and nullable promotion object (&#123; kind, partner, disclosure &#125; with string or null fields, or null when absent). Existing documents without these fields default to isPromoted: false and promotion: null.
+  - Client action: None
+
+Verification: cd rust && cargo clippy --workspace --all-targets -- -D warnings; cd rust && cargo test -p egdata-routes-v1 blog; cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers; pnpm openapi:check; pnpm release:check --base origin/main.
+
 ## 2026-12-06 — Add v1 blog article listing and detail endpoints with draft preview support
 
 Record: [v1-blog-articles-endpoints](https://github.com/egdata-app/egdata-api/blob/main/changes/records/v1-blog-articles-endpoints.json).

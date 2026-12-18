@@ -230,10 +230,30 @@ fn serialize_sources(value: Option<&Bson>) -> Value {
     Value::Array(sources)
 }
 
+fn serialize_promotion(value: Option<&Bson>) -> Option<Value> {
+    let promo = value.and_then(Bson::as_document)?;
+    let str_or_null = |key: &str| {
+        promo
+            .get(key)
+            .and_then(Bson::as_str)
+            .map_or(Value::Null, |s| Value::String(s.to_owned()))
+    };
+    Some(json!({
+        "kind": str_or_null("kind"),
+        "partner": str_or_null("partner"),
+        "disclosure": str_or_null("disclosure"),
+    }))
+}
+
 fn serialize_blog_article(doc: &Document, include_content: bool) -> Value {
     let field = |name: &str| doc.get(name).map(bson_to_js_json).unwrap_or(Value::Null);
     let date = |name: &str| doc_date_iso(doc, name).map_or(Value::Null, Value::String);
-    let mut out = Map::with_capacity(if include_content { 17 } else { 16 });
+    let promotion = serialize_promotion(doc.get("promotion"));
+    let is_promoted = doc
+        .get("isPromoted")
+        .and_then(Bson::as_bool)
+        .unwrap_or(promotion.is_some());
+    let mut out = Map::with_capacity(if include_content { 19 } else { 18 });
     out.insert(
         "_id".into(),
         doc.get("_id")
@@ -256,6 +276,8 @@ fn serialize_blog_article(doc: &Document, include_content: bool) -> Value {
     out.insert("date".into(), date("date"));
     out.insert("publishedAt".into(), date("publishedAt"));
     out.insert("version".into(), field("version"));
+    out.insert("isPromoted".into(), Value::Bool(is_promoted));
+    out.insert("promotion".into(), promotion.unwrap_or(Value::Null));
     out.insert("createdAt".into(), date("createdAt"));
     out.insert("updatedAt".into(), date("updatedAt"));
     Value::Object(out)
@@ -1334,6 +1356,8 @@ mod tests {
         assert_eq!(sparse["games"], json!([]));
         assert_eq!(sparse["sources"], json!([]));
         assert_eq!(sparse["publishedAt"], Value::Null);
+        assert_eq!(sparse["isPromoted"], false);
+        assert_eq!(sparse["promotion"], Value::Null);
         assert!(sparse.get("content").is_none());
 
         // Cursor encode failure when cursor secret is unconfigured
@@ -1451,6 +1475,135 @@ mod tests {
                 Bson::Document(doc)
             }
         }
+    }
+
+    #[tokio::test]
+    async fn serializes_promotion_and_is_promoted_fields() {
+        let absent = serialize_blog_article(&doc! { "_id": "a1", "slug": "absent" }, true);
+        assert_eq!(absent["isPromoted"], false);
+        assert_eq!(absent["promotion"], Value::Null);
+
+        let with_promo_doc = serialize_blog_article(
+            &doc! {
+                "_id": "a2",
+                "slug": "affiliate-post",
+                "promotion": {
+                    "kind": "affiliate",
+                    "partner": "Eneba"
+                }
+            },
+            false,
+        );
+        assert_eq!(with_promo_doc["isPromoted"], true);
+        assert_eq!(
+            with_promo_doc["promotion"],
+            json!({
+                "kind": "affiliate",
+                "partner": "Eneba",
+                "disclosure": null
+            })
+        );
+
+        let explicit_promoted_only = serialize_blog_article(
+            &doc! {
+                "_id": "a3",
+                "slug": "explicit-only",
+                "isPromoted": true
+            },
+            true,
+        );
+        assert_eq!(explicit_promoted_only["isPromoted"], true);
+        assert_eq!(explicit_promoted_only["promotion"], Value::Null);
+
+        let explicit_false_with_promo = serialize_blog_article(
+            &doc! {
+                "_id": "a4",
+                "slug": "explicit-false",
+                "isPromoted": false,
+                "promotion": {
+                    "kind": "sponsored",
+                    "partner": "PartnerCo",
+                    "disclosure": "Sponsored post"
+                }
+            },
+            false,
+        );
+        assert_eq!(explicit_false_with_promo["isPromoted"], false);
+        assert_eq!(
+            explicit_false_with_promo["promotion"],
+            json!({
+                "kind": "sponsored",
+                "partner": "PartnerCo",
+                "disclosure": "Sponsored post"
+            })
+        );
+
+        let mut promoted_doc = sample_doc(SampleArticle {
+            id: "art-promo",
+            slug: "eneba-deals-roundup",
+            article_type: "deals",
+            status: "published",
+            published_at: Some("2026-11-21T12:00:00Z"),
+            date: "2026-11-21T00:00:00Z",
+            tags: &["deals"],
+            offer_id: "offer-promo-1",
+        });
+        promoted_doc.insert(
+            "promotion",
+            doc! {
+                "kind": "affiliate",
+                "partner": "Eneba",
+                "disclosure": "Affiliate links inside."
+            },
+        );
+        let mut explicit_doc = sample_doc(SampleArticle {
+            id: "art-explicit",
+            slug: "sponsored-no-details",
+            article_type: "news",
+            status: "published",
+            published_at: Some("2026-11-20T12:00:00Z"),
+            date: "2026-11-20T00:00:00Z",
+            tags: &["news"],
+            offer_id: "offer-explicit-1",
+        });
+        explicit_doc.insert("isPromoted", true);
+
+        let app = make_app(BlogMongoDouble::new(vec![promoted_doc, explicit_doc]), None);
+
+        let list_resp = app.clone().oneshot(req("GET", "/v1/blog")).await.unwrap();
+        assert_eq!(list_resp.status(), StatusCode::OK);
+        let list_body = read_json(list_resp).await;
+        let items = list_body["data"].as_array().unwrap();
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0]["slug"], "eneba-deals-roundup");
+        assert_eq!(items[0]["isPromoted"], true);
+        assert_eq!(
+            items[0]["promotion"],
+            json!({
+                "kind": "affiliate",
+                "partner": "Eneba",
+                "disclosure": "Affiliate links inside."
+            })
+        );
+        assert_eq!(items[1]["slug"], "sponsored-no-details");
+        assert_eq!(items[1]["isPromoted"], true);
+        assert_eq!(items[1]["promotion"], Value::Null);
+
+        let detail_resp = app
+            .oneshot(req("GET", "/v1/blog/eneba-deals-roundup"))
+            .await
+            .unwrap();
+        assert_eq!(detail_resp.status(), StatusCode::OK);
+        let detail_body = read_json(detail_resp).await;
+        assert_eq!(detail_body["data"]["isPromoted"], true);
+        assert_eq!(
+            detail_body["data"]["promotion"],
+            json!({
+                "kind": "affiliate",
+                "partner": "Eneba",
+                "disclosure": "Affiliate links inside."
+            })
+        );
     }
 
     #[tokio::test]

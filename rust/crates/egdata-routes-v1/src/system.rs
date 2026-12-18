@@ -1753,6 +1753,7 @@ mod tests {
                 for rust_only_schema in [
                     "BlogArticleGame",
                     "BlogArticleSource",
+                    "BlogArticlePromotion",
                     "BlogArticleSummary",
                     "BlogArticle",
                 ] {

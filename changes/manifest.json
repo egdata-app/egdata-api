@@ -3902,6 +3902,46 @@
   "records": [
     {
       "record": {
+        "id": "2026-12-18-blog-article-promotion-metadata",
+        "recordedDate": "2026-12-18",
+        "title": "Expose isPromoted and promotion metadata on blog article endpoints",
+        "endpoints": [
+          {
+            "apiVersion": "v1",
+            "operationId": "listBlogArticles",
+            "method": "GET",
+            "path": "/v1/blog",
+            "type": "changed",
+            "compatibility": "compatible",
+            "before": "BlogArticleSummary items returned by GET /v1/blog omitted promotion metadata fields.",
+            "after": "BlogArticleSummary items include additive boolean isPromoted (explicit MongoDB isPromoted value if set, otherwise true when promotion is a document and false otherwise) and nullable promotion object ({ kind, partner, disclosure } with string or null fields, or null when absent). Existing documents without these fields default to isPromoted: false and promotion: null.",
+            "clientAction": "None"
+          },
+          {
+            "apiVersion": "v1",
+            "operationId": "getBlogArticle",
+            "method": "GET",
+            "path": "/v1/blog/{slug}",
+            "type": "changed",
+            "compatibility": "compatible",
+            "before": "BlogArticle objects returned by GET /v1/blog/{slug} omitted promotion metadata fields.",
+            "after": "BlogArticle objects include additive boolean isPromoted (explicit MongoDB isPromoted value if set, otherwise true when promotion is a document and false otherwise) and nullable promotion object ({ kind, partner, disclosure } with string or null fields, or null when absent). Existing documents without these fields default to isPromoted: false and promotion: null.",
+            "clientAction": "None"
+          }
+        ],
+        "verification": [
+          "cd rust && cargo clippy --workspace --all-targets -- -D warnings",
+          "cd rust && cargo test -p egdata-routes-v1 blog",
+          "cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers",
+          "pnpm openapi:check",
+          "pnpm release:check --base origin/main"
+        ]
+      },
+      "contentHash": "2ef77093a66121eaecbb9b1105bad202f004371db24ffc549356e7aff2e2f1df",
+      "source": "changes/records/2026-12-18-blog-article-promotion-metadata.json"
+    },
+    {
+      "record": {
         "id": "offer-dependencies-v1",
         "recordedDate": "2026-12-18",
         "title": "Add GET /v1/offers/{id}/dependencies for catalog prerequisites and superseding offers",

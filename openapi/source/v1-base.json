@@ -410,6 +410,24 @@
           }
         }
       },
+      "BlogArticlePromotion": {
+        "type": "object",
+        "nullable": true,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "nullable": true
+          },
+          "partner": {
+            "type": "string",
+            "nullable": true
+          },
+          "disclosure": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
       "BlogArticleSummary": {
         "type": "object",
         "required": [
@@ -426,6 +444,7 @@
           "status",
           "date",
           "version",
+          "isPromoted",
           "createdAt",
           "updatedAt"
         ],
@@ -499,6 +518,12 @@
           "version": {
             "type": "integer"
           },
+          "isPromoted": {
+            "type": "boolean"
+          },
+          "promotion": {
+            "$ref": "#/components/schemas/BlogArticlePromotion"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -526,6 +551,7 @@
           "status",
           "date",
           "version",
+          "isPromoted",
           "createdAt",
           "updatedAt"
         ],
@@ -601,6 +627,12 @@
           },
           "version": {
             "type": "integer"
+          },
+          "isPromoted": {
+            "type": "boolean"
+          },
+          "promotion": {
+            "$ref": "#/components/schemas/BlogArticlePromotion"
           },
           "createdAt": {
             "type": "string",
