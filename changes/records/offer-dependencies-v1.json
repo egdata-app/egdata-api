@@ -1,0 +1,27 @@
+{
+  "id": "offer-dependencies-v1",
+  "recordedDate": "2026-12-18",
+  "title": "Add GET /v1/offers/{id}/dependencies for catalog prerequisites and superseding offers",
+  "endpoints": [
+    {
+      "apiVersion": "v1",
+      "operationId": "getOfferDependencies",
+      "method": "GET",
+      "path": "/v1/offers/{id}/dependencies",
+      "type": "added",
+      "compatibility": "compatible",
+      "before": "No /v1 endpoint existed to expose Epic catalog purchase prerequisites (mainGameItemList, nsDependsOnDlcItems), superseding offers (nsMajorItems), reverse dependents, or offer-level partial ownership / upgrade flags.",
+      "after": "GET /v1/offers/{id}/dependencies verifies the offer exists, reads offer_dependencies for both forward prerequisites/superseded items and reverse dependents/supersedes lookups, resolves referenced item IDs to offer summaries via items.linkedOffers and offers.items, caches the response for 3600 seconds, and returns the unified dependency payload.",
+      "clientAction": "None"
+    }
+  ],
+  "verification": [
+    "cd rust && cargo fmt --all -- --check",
+    "cd rust && cargo clippy --workspace --all-targets -- -D warnings",
+    "cd rust && cargo test --workspace",
+    "cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers",
+    "pnpm openapi:check",
+    "pnpm docs:check",
+    "pnpm release:check --base origin/main"
+  ]
+}

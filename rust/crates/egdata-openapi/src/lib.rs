@@ -15,6 +15,7 @@ fn data_schema(operation: &V1OperationMetadata) -> Value {
     if operation.operation_id == "searchOfferFacets"
         || operation.operation_id == "getOfferEneba"
         || operation.operation_id == "getOfferCompatibility"
+        || operation.operation_id == "getOfferDependencies"
     {
         return json!({"type": "object", "additionalProperties": true});
     }
@@ -294,7 +295,7 @@ mod tests {
         let expected = serde_json::from_str(CANONICAL_V1).unwrap();
         let differences = contract_differences(&expected, &build_v1_document());
         assert!(differences.is_empty(), "{}", differences.join("\n"));
-        assert_eq!(v1_operations().len(), 170);
+        assert_eq!(v1_operations().len(), 171);
         let expected_bytes = serde_json::to_vec(&expected).unwrap();
         let actual_bytes = serde_json::to_vec(&build_v1_document()).unwrap();
         assert!(

@@ -1,0 +1,17 @@
+---
+title: v1 getOfferDependencies
+description: History for GET /v1/offers/{id}/dependencies
+---
+
+`GET /v1/offers/{id}/dependencies` — active. Recorded dates are not deployment dates.
+
+## 2026-12-18 — Add GET /v1/offers/&#123;id&#125;/dependencies for catalog prerequisites and superseding offers
+
+Record: [offer-dependencies-v1](https://github.com/egdata-app/egdata-api/blob/main/changes/records/offer-dependencies-v1.json).
+
+- **v1 GET /v1/offers/&#123;id&#125;/dependencies** (getOfferDependencies; added; compatible)
+  - Before: No /v1 endpoint existed to expose Epic catalog purchase prerequisites (mainGameItemList, nsDependsOnDlcItems), superseding offers (nsMajorItems), reverse dependents, or offer-level partial ownership / upgrade flags.
+  - After: GET /v1/offers/&#123;id&#125;/dependencies verifies the offer exists, reads offer_dependencies for both forward prerequisites/superseded items and reverse dependents/supersedes lookups, resolves referenced item IDs to offer summaries via items.linkedOffers and offers.items, caches the response for 3600 seconds, and returns the unified dependency payload.
+  - Client action: None
+
+Verification: cd rust && cargo fmt --all -- --check; cd rust && cargo clippy --workspace --all-targets -- -D warnings; cd rust && cargo test --workspace; cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers; pnpm openapi:check; pnpm docs:check; pnpm release:check --base origin/main.

@@ -1514,6 +1514,11 @@
     },
     {
       "method": "GET",
+      "path": "/v1/offers/{id}/dependencies",
+      "file": "rust/crates/egdata-routes-v1/src/offer_dependencies.rs"
+    },
+    {
+      "method": "GET",
       "path": "/v1/offers/{id}/eneba",
       "file": "rust/crates/egdata-routes-v1/src/offer_eneba.rs"
     },
