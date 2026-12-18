@@ -26,6 +26,7 @@ const RUST_ONLY_V1_TAGS = ["Blog"];
 
 const RUST_ONLY_V1_SCHEMAS = [
   "BlogArticleGame",
+  "BlogArticlePromotion",
   "BlogArticleSource",
   "BlogArticleSummary",
   "BlogArticle",

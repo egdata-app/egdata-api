@@ -129,7 +129,7 @@
         "cloudflare-cdn-cache-control": "no-store",
         "x-content-type-options": "nosniff",
         "x-request-id": "req_node_oracle",
-        "etag": "\"7051ef00e29671965a003cef2e3bbd8066190ebb\""
+        "etag": "\"8b547add238e035a508f067c33f01fc20fc32dd8\""
       },
       "body": {
         "data": [
@@ -162,6 +162,8 @@
             "date": "2026-11-20T00:00:00.000Z",
             "publishedAt": "2026-11-20T16:00:00.000Z",
             "version": 1,
+            "isPromoted": false,
+            "promotion": null,
             "createdAt": "2026-11-19T10:00:00.000Z",
             "updatedAt": "2026-11-20T16:00:00.000Z"
           },
@@ -194,6 +196,8 @@
             "date": "2026-11-18T00:00:00.000Z",
             "publishedAt": "2026-11-18T12:00:00.000Z",
             "version": 2,
+            "isPromoted": false,
+            "promotion": null,
             "createdAt": "2026-11-17T09:00:00.000Z",
             "updatedAt": "2026-11-18T12:00:00.000Z"
           }
@@ -344,7 +348,7 @@
         "cloudflare-cdn-cache-control": "no-store",
         "x-content-type-options": "nosniff",
         "x-request-id": "req_node_oracle",
-        "etag": "\"d900223abd107cabab653171653d58823984fffa\""
+        "etag": "\"722a2f92f1a2939995028d4f3144b5b3a3f89f29\""
       },
       "body": {
         "data": [
@@ -377,6 +381,8 @@
             "date": "2026-11-18T00:00:00.000Z",
             "publishedAt": "2026-11-18T12:00:00.000Z",
             "version": 2,
+            "isPromoted": false,
+            "promotion": null,
             "createdAt": "2026-11-17T09:00:00.000Z",
             "updatedAt": "2026-11-18T12:00:00.000Z"
           }
@@ -678,7 +684,7 @@
         "cloudflare-cdn-cache-control": "no-store",
         "x-content-type-options": "nosniff",
         "x-request-id": "req_node_oracle",
-        "etag": "\"240a3e9ffd96276685cfce50bbbcbaf076b04adc\""
+        "etag": "\"446005c1eb591ac87c7f87f5672badb43d9ba7c7\""
       },
       "body": {
         "data": {
@@ -711,6 +717,8 @@
           "date": "2026-11-20T00:00:00.000Z",
           "publishedAt": "2026-11-20T16:00:00.000Z",
           "version": 1,
+          "isPromoted": false,
+          "promotion": null,
           "createdAt": "2026-11-19T10:00:00.000Z",
           "updatedAt": "2026-11-20T16:00:00.000Z"
         },
@@ -995,7 +1003,7 @@
         "cloudflare-cdn-cache-control": "no-store",
         "x-content-type-options": "nosniff",
         "x-request-id": "req_node_oracle",
-        "etag": "\"d4b0c8578ea3ed7b89e9669e0a18a1176d954b11\""
+        "etag": "\"80feaf97cdd7b1c06daaca185f8135058514f043\""
       },
       "body": {
         "data": {
@@ -1016,6 +1024,8 @@
           "date": "2026-12-01T00:00:00.000Z",
           "publishedAt": null,
           "version": 1,
+          "isPromoted": false,
+          "promotion": null,
           "createdAt": "2026-12-01T08:00:00.000Z",
           "updatedAt": "2026-12-01T09:00:00.000Z"
         },
