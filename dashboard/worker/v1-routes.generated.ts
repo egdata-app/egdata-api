@@ -528,6 +528,14 @@ export const generatedV1Routes: GeneratedV1Route[] = [
     "scope": "offers:read"
   },
   {
+    "operationId": "getOfferDependencies",
+    "path": "/v1/offers/{id}/dependencies",
+    "methods": [
+      "GET"
+    ],
+    "scope": "offers:read"
+  },
+  {
     "operationId": "getOfferOverview",
     "path": "/v1/offers/{id}/overview",
     "methods": [

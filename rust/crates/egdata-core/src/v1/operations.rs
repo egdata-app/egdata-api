@@ -1,4 +1,4 @@
-//! Static metadata registry for all 170 `/v1` API operations.
+//! Static metadata registry for all 171 `/v1` API operations.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -645,6 +645,9 @@ fn offer_details_operations() -> Vec<V1OperationMetadata> {
             ]),
         op("getOfferCompatibility", V1HttpMethod::Get, "/v1/offers/{id}/compatibility", "Offer compatibility data", &["Offer Details"], V1Scope::OffersRead, V1AuthMode::Key)
             .desc("Returns aggregated compatibility data for the Epic offer from GeForce NOW, ProtonDB, Steam Deck Verified, and PCGamingWiki.")
+            .params(vec![offer_id()]),
+        op("getOfferDependencies", V1HttpMethod::Get, "/v1/offers/{id}/dependencies", "Offer dependencies and prerequisites", &["Offer Details"], V1Scope::OffersRead, V1AuthMode::Key)
+            .desc("Returns catalog purchase prerequisites (`mainGameItemList`, `nsDependsOnDlcItems`), superseding offers (`nsMajorItems`), reverse dependents, and offer-level partial ownership / upgrade flags.")
             .params(vec![offer_id()]),
         op("getOfferOverview", V1HttpMethod::Get, "/v1/offers/{id}/overview", "Offer overview", &["Offer Details"], V1Scope::OffersRead, V1AuthMode::Key)
             .desc("Combines the localized offer, current price, media, IGDB data, features, age rating, giveaways, poll, genres, and technologies in a single response.")
@@ -1932,11 +1935,11 @@ fn blog_operations() -> Vec<V1OperationMetadata> {
     ]
 }
 
-/// Returns the complete static slice of all 170 `/v1` operations.
+/// Returns the complete static slice of all 171 `/v1` operations.
 pub fn v1_operations() -> &'static [V1OperationMetadata] {
     static OPERATIONS: OnceLock<Vec<V1OperationMetadata>> = OnceLock::new();
     OPERATIONS.get_or_init(|| {
-        let mut ops = Vec::with_capacity(170);
+        let mut ops = Vec::with_capacity(171);
         ops.extend(system_operations());
         ops.extend(catalog_operations());
         ops.extend(offers_operations());
@@ -2013,13 +2016,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_all_170_operations_registered_and_unique() {
+    fn test_all_171_operations_registered_and_unique() {
         let all = v1_operations();
-        assert_eq!(all.len(), 170);
+        assert_eq!(all.len(), 171);
 
         let public = v1_public_operations();
-        // 7 XML + 4 Image = 11 excluded -> 159 public operations
-        assert_eq!(public.len(), 159);
+        // 7 XML + 4 Image = 11 excluded -> 160 public operations
+        assert_eq!(public.len(), 160);
 
         let legacy_map = v1_operations_by_legacy_path();
         assert_eq!(

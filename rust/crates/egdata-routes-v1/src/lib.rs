@@ -13,6 +13,7 @@ pub mod free_games;
 pub mod hardware;
 mod item_serialization;
 pub mod offer_compatibility;
+pub mod offer_dependencies;
 pub mod offer_details;
 pub mod offer_eneba;
 pub mod offer_insights;
@@ -133,6 +134,7 @@ pub fn routes() -> RouteGroup {
         .merge(offers::route_group("/v1"))
         .merge(offer_prices::route_group("/v1"))
         .merge(offer_compatibility::route_group("/v1"))
+        .merge(offer_dependencies::route_group("/v1"))
         .merge(offer_details::route_group("/v1"))
         .merge(offer_eneba::route_group("/v1"))
         .merge(offer_insights::route_group("/v1"))
@@ -332,7 +334,7 @@ mod tests {
             "{:?}",
             coverage.undocumented_handlers
         );
-        assert_eq!(coverage.documented, 170);
+        assert_eq!(coverage.documented, 171);
         assert_eq!(coverage.implemented, coverage.documented);
         assert!(coverage.missing_handlers.is_empty());
     }

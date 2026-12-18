@@ -219,6 +219,7 @@
     "v1-getOfferCollection",
     "v1-getOfferCollectionEntry",
     "v1-getOfferCompatibility",
+    "v1-getOfferDependencies",
     "v1-getOfferEneba",
     "v1-getOfferEvent",
     "v1-getOfferFeatures",
