@@ -51,7 +51,7 @@ async function setup(customRpm = 2) {
       tier: "free",
       customRpm,
       active: true,
-      scopes: ["catalog:read", "offers:read"],
+      scopes: ["catalog:read", "offers:read", "profiles:read"],
       allowedIps: [],
       allowedOrigins: [],
       allowedPaths: [],
@@ -79,12 +79,14 @@ describe("shared project quota gateways", () => {
     const second = await s.key();
     const other = await s.key("project-b");
     expect(
-      (await s.run(first.rawKey, "/countries")).headers.get("RateLimit"),
+      (await s.run(first.rawKey, "/push/vapid-public-key")).headers.get(
+        "RateLimit",
+      ),
     ).toContain("r=1");
     expect((await s.run(second.rawKey)).status).toBe(200);
     // A new key has no independent counter, even on the legacy gateway.
     const rotated = await s.key();
-    const denied = await s.run(rotated.rawKey, "/countries");
+    const denied = await s.run(rotated.rawKey, "/push/vapid-public-key");
     expect(denied.status).toBe(429);
     expect(denied.headers.get("Retry-After")).toBe("50");
     expect((await s.run(first.rawKey)).status).toBe(429);
@@ -126,13 +128,15 @@ describe("shared project quota gateways", () => {
   });
 
   it("enforces expensive-operation policies identically on the legacy /proxy gateway", async () => {
-    const s = await setup(120);
+    const s = await setup(10);
     const { rawKey } = await s.key();
     for (let index = 0; index < 5; index++) {
-      expect((await s.run(rawKey, "/offers")).status).toBe(200);
+      expect(
+        (await s.run(rawKey, "/profiles/epic123/refresh-status")).status,
+      ).toBe(200);
     }
     const denied = await handleEdgeApiProxy(
-      new Request("https://devs.egdata.app/offers", {
+      new Request("https://devs.egdata.app/profiles/epic123/refresh-status", {
         headers: {
           "x-api-key": rawKey,
           Origin: "https://example.com",
@@ -142,18 +146,18 @@ describe("shared project quota gateways", () => {
       s.ctx,
     );
     expect(denied.status).toBe(429);
-    expect(denied.headers.get("X-RateLimit-Policy")).toBe("offers-list");
+    expect(denied.headers.get("X-RateLimit-Policy")).toBe("heavy");
     expect(denied.headers.get("Access-Control-Expose-Headers")).toContain(
       "X-RateLimit-Policy",
     );
-    // Shares the same offers-list bucket with /v1/offers
-    const v1Denied = await s.run(rawKey, "/v1/offers");
+    // Shares the same heavy bucket with /v1/profiles/{id}
+    const v1Denied = await s.run(rawKey, "/v1/profiles/epic123");
     expect(v1Denied.status).toBe(429);
-    expect(v1Denied.headers.get("X-RateLimit-Policy")).toBe("offers-list");
+    expect(v1Denied.headers.get("X-RateLimit-Policy")).toBe("heavy");
   });
 
   it.each([
-    "/countries",
+    "/push/vapid-public-key",
     "/v1/countries",
   ])("fails closed for unavailable or malformed quota decisions on %s", async (path) => {
     const s = await setup();

@@ -507,7 +507,7 @@ describe("initial developer onboarding", () => {
       return prepare(query);
     });
     try {
-      for (const path of ["/proxy/offers", "/proxy/v1/offers"]) {
+      for (const path of ["/proxy/push/vapid-public-key", "/proxy/v1/offers"]) {
         for (const method of ["GET", "HEAD"]) {
           const response = await worker.fetch(
             new Request(`${origin}${path}`, {

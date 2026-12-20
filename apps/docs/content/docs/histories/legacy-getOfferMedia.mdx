@@ -5,6 +5,18 @@ description: History for GET /offers/{id}/media
 
 `GET /offers/{id}/media` — active. Recorded dates are not deployment dates.
 
+## 2026-12-20 — Retire unused and v1-duplicated legacy endpoints at the API edge gateway (410 Gone)
+
+Record: [retire-legacy-gateway-endpoints](https://github.com/egdata-app/egdata-api/blob/main/changes/records/retire-legacy-gateway-endpoints.json).
+
+- **legacy GET /offers/&#123;id&#125;/media** (getOfferMedia; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/media using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOfferMedia
+
+Verification: pnpm dashboard:test (including dashboard/tests/legacy-retirement.test.ts); pnpm dashboard:typecheck; pnpm dashboard:build; pnpm release:check --base main.
+
 ## 2026-11-13 — Fix container startup after Aikido removal
 
 Record: [fix-container-startup](https://github.com/egdata-app/egdata-api/blob/main/changes/records/fix-container-startup.json); corrects remove-aikido-runtime.

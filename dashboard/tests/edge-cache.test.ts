@@ -1,6 +1,4 @@
-import { Hono } from "hono";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { edgeCacheHeaders } from "../../src/middlewares/edge-cache.js";
 import { getLocalTelemetry } from "../worker/analytics";
 import { generateApiKeySecret, sha256Hex } from "../worker/crypto";
 import {
@@ -111,7 +109,7 @@ async function createTestHarness() {
     name: "Key A",
     tier: "free",
     active: true,
-    scopes: ["catalog:read", "offers:read", "search:read"],
+    scopes: ["catalog:read", "offers:read", "search:read", "profiles:read"],
     allowedIps: [],
     allowedOrigins: [],
     allowedPaths: [],
@@ -206,556 +204,54 @@ afterEach(() => {
 });
 
 describe("Worker-level post-auth edge caching", () => {
-  it("uses the new origin freshness policies and excludes cookie-varying homepage responses", async () => {
+  it("retires legacy catalog/search endpoints at the edge with 410 Gone without touching Cache API or origin", async () => {
     const { caches, defaultCache } = createMockCacheStorage();
     vi.stubGlobal("caches", caches);
-    const origin = new Hono();
-    origin.use("*", edgeCacheHeaders);
-    origin.get("/autocomplete", (c) => c.json({ elements: [], total: 0 }));
-    origin.get("/stats/homepage", (c) => c.json({ offers: 1 }));
-    const upstream = vi.fn(async (url: string, init: RequestInit) =>
-      origin.request(url, init),
-    );
+    const upstream = vi.fn(async () => Response.json({ ok: true }));
     vi.stubGlobal("fetch", upstream);
-    const { env } = await createTestHarness();
+    const { env, keyA } = await createTestHarness();
     env.REQUIRE_API_KEY = "false";
     const ctx = createExecutionContext();
-    for (const [path, ttl] of [
-      ["/autocomplete?query=game", 60],
-      ["/stats/homepage?country=US", 300],
-    ] as const) {
-      for (let i = 0; i < 2; i++) {
-        const response = await handleEdgeApiProxy(
-          new Request(`https://api.egdata.app${path}`),
-          env,
-          ctx,
-        );
-        await ctx.flush();
-        expect(response.headers.get("cache-control")).toBe(
-          `public, max-age=60, s-maxage=${ttl}`,
-        );
-        expect(response.headers.get("cdn-cache-control")).toBe(
-          `public, max-age=${ttl}`,
-        );
-      }
-    }
-    expect(upstream).toHaveBeenCalledTimes(2);
-    expect(defaultCache.put).toHaveBeenCalledTimes(2);
-    for (let i = 0; i < 2; i++) {
-      const response = await handleEdgeApiProxy(
-        new Request("https://api.egdata.app/stats/homepage"),
-        env,
-        ctx,
-      );
-      await ctx.flush();
-      expect(response.headers.get("vary")).toContain("Cookie");
-    }
-    expect(upstream).toHaveBeenCalledTimes(4);
-    expect(defaultCache.put).toHaveBeenCalledTimes(2);
-  });
 
-  it.each([
-    ["/countries", 86400, 3600],
-    ["/tags?group=genre", 3600, 300],
-    ["/offers/genres?locale=es-ES", 3600, 300],
-    ["/offers/abc/tops", 300, 60],
-    ["/offers/abc/assets", 300, 60],
-    ["/offers/abc/price?country=ES", 300, 60],
-    ["/offers/top-sellers?locale=es-ES&page=1&limit=10", 3600, 300],
-    ["/free-games?country=ES&locale=es-ES&expand=true", 300, 60],
-    ["/free-games/stats?country=ES", 86400, 3600],
-    ["/search/v2/search?country=US&query=game&page=1", 1800, 60],
-    ["/stats/homepage?country=US", 300, 60],
-    ["/autocomplete?query=game&locale=en-US&limit=5", 60, 60],
-  ])("caches anonymous %s using origin TTLs and preserves public headers", async (path, ttl, browserTtl) => {
-    const { caches, defaultCache, store } = createMockCacheStorage();
-    vi.stubGlobal("caches", caches);
-    const headers = {
-      "Cache-Control": `public, max-age=${browserTtl}, s-maxage=${ttl}`,
-      "CDN-Cache-Control": `public, max-age=${ttl}`,
-      "Access-Control-Allow-Origin": "https://egdata.app",
-      "Access-Control-Allow-Credentials": "true",
-      "Access-Control-Expose-Headers": "ETag, X-Route-Template",
-      Vary: "Accept-Encoding, Origin",
-      ETag: '"public-v1"',
-      "CF-Cache-Status": "DYNAMIC",
-    };
-    const upstream = vi.fn(async () => Response.json({ path }, { headers }));
-    vi.stubGlobal("fetch", upstream);
-    const { env } = await createTestHarness();
-    env.REQUIRE_API_KEY = "false";
-    const ctx = createExecutionContext();
-    const call = (method = "GET", extra: Record<string, string> = {}) =>
-      handleEdgeApiProxy(
+    for (const [path, expectedSuccessor] of [
+      ["/countries", "/v1/countries"],
+      ["/tags?group=genre", "/v1/tags"],
+      ["/sales?country=US", "/v1/sales"],
+      ["/offers?limit=50&page=1", "/v1/offers"],
+      ["/offers/top-sellers", "/v1/offers/top-sellers"],
+      ["/free-games?country=AU&_=1795702168378", "/v1/free-games"],
+      ["/free-games/stats?country=ES", "/v1/free-games/stats"],
+      ["/search/v2/search?country=US&query=game&page=1", "/v1/search"],
+      ["/stats/homepage?country=US", "/v1/stats/homepage"],
+      ["/autocomplete?query=game", "/v1/autocomplete"],
+      ["/sandboxes/fn/builds", "/v1/sandboxes/fn/builds"],
+      ["/items/909dd1fd19bf41f99b23edf2ce461927/builds", "/v1/items/909dd1fd19bf41f99b23edf2ce461927/builds"],
+      ["/graphql", null],
+    ] as const) {
+      const res = await handleEdgeApiProxy(
         new Request(`https://api.egdata.app${path}`, {
-          method,
-          headers: { Origin: "https://egdata.app", ...extra },
+          headers: { "X-API-Key": keyA.rawKey },
         }),
         env,
         ctx,
       );
-
-    const first = await call();
-    await ctx.flush();
-    const second = await call();
-    expect(await second.json()).toEqual(await first.json());
-    for (const name of Object.keys(headers)) {
-      expect(second.headers.get(name)).toBe(first.headers.get(name));
-    }
-    expect(second.headers.has("x-egdata-cache-public-headers")).toBe(false);
-    expect(upstream).toHaveBeenCalledTimes(1);
-    expect(defaultCache.put).toHaveBeenCalledTimes(1);
-    expect([...store.values()][0].response.headers.get("cache-control")).toBe(
-      `public, max-age=${ttl}`,
-    );
-    expect(
-      getLocalTelemetry()
-        .slice(-2)
-        .map((e) => [e.projectId, e.cacheStatus]),
-    ).toEqual([
-      ["__legacy_unattributed__", "MISS"],
-      ["__legacy_unattributed__", "HIT"],
-    ]);
-
-    const head = await call("HEAD");
-    expect(await head.text()).toBe("");
-    expect(head.status).toBe(200);
-    const conditional = await call("GET", { "If-None-Match": '"public-v1"' });
-    expect(conditional.status).toBe(304);
-    expect(conditional.headers.get("cdn-cache-control")).toBe(
-      headers["CDN-Cache-Control"],
-    );
-    expect(upstream).toHaveBeenCalledTimes(1);
-
-    for (const entry of store.values()) entry.expiresAt = Date.now() - 1;
-    await call();
-    expect(upstream).toHaveBeenCalledTimes(2);
-    await ctx.flush();
-  });
-
-  it("keeps anonymous query and Origin variants separate, including denied CORS origins", async () => {
-    const { caches } = createMockCacheStorage();
-    vi.stubGlobal("caches", caches);
-    const upstream = vi.fn(async (url: string, init: RequestInit) => {
-      const origin = new Headers(init.headers).get("origin");
-      return Response.json(
-        { query: new URL(url).search },
-        {
-          headers: {
-            "Cache-Control": "public, max-age=300",
-            Vary: "Origin",
-            ...(origin === "https://egdata.app"
-              ? { "Access-Control-Allow-Origin": origin }
-              : {}),
-          },
-        },
-      );
-    });
-    vi.stubGlobal("fetch", upstream);
-    const { env } = await createTestHarness();
-    env.REQUIRE_API_KEY = "false";
-    const ctx = createExecutionContext();
-    const paths = [
-      "/tags?group=genre",
-      "/tags?group=platform",
-      "/offers/genres?locale=en-US",
-      "/offers/genres?locale=es-ES",
-      "/offers/abc/tops",
-      "/offers/def/tops",
-      "/offers/abc/assets",
-      "/offers/def/assets",
-      "/offers/abc/price?country=US",
-      "/offers/abc/price?country=ES",
-      "/offers/top-sellers?locale=en-US&page=1&limit=5",
-      "/offers/top-sellers?locale=es-ES&page=2&limit=10&expand=true",
-      "/free-games?country=US&locale=en-US",
-      "/free-games?country=ES&locale=es-ES&expand=true",
-      "/free-games/stats?country=US",
-      "/free-games/stats?country=ES",
-      "/search/v2/search?query=game&country=US&page=1",
-      "/search/v2/search?query=other&country=ES&page=2&sortBy=title",
-      "/stats/homepage?country=US",
-      "/stats/homepage?country=ES",
-      "/autocomplete?query=game&locale=en-US&limit=5",
-      "/autocomplete?query=other&locale=es-ES&limit=10",
-    ];
-    for (const path of paths) {
-      for (const origin of [
-        "https://egdata.app",
-        "https://untrusted.example",
-        "",
-      ]) {
-        for (let i = 0; i < 2; i++) {
-          const response = await handleEdgeApiProxy(
-            new Request(`https://api.egdata.app${path}`, {
-              headers: origin ? { Origin: origin } : {},
-            }),
-            env,
-            ctx,
-          );
-          await ctx.flush();
-          expect(await response.json()).toEqual({
-            query: new URL(`https://api.egdata.app${path}`).search,
-          });
-          expect(response.headers.get("access-control-allow-origin")).toBe(
-            origin === "https://egdata.app" ? origin : null,
-          );
-        }
+      expect(res.status).toBe(410);
+      expect(res.headers.get("deprecation")).toBe("true");
+      expect(res.headers.get("cache-control")).toBe("public, max-age=300");
+      const body = (await res.json()) as {
+        error: { code: string; successor?: string };
+      };
+      expect(body.error.code).toBe("LEGACY_ENDPOINT_RETIRED");
+      if (expectedSuccessor) {
+        expect(body.error.successor).toBe(expectedSuccessor);
+      } else {
+        expect(body.error.successor).toBeUndefined();
       }
     }
-    expect(upstream).toHaveBeenCalledTimes(paths.length * 3);
-  });
 
-  it("preserves access checks and bypasses credentials, ranges, other routes and unsafe responses", async () => {
-    const { caches, defaultCache } = createMockCacheStorage();
-    vi.stubGlobal("caches", caches);
-    const upstream = vi.fn(async () =>
-      Response.json(
-        {},
-        {
-          headers: {
-            "Cache-Control": "public, max-age=3600",
-          },
-        },
-      ),
-    );
-    vi.stubGlobal("fetch", upstream);
-    const { env } = await createTestHarness();
-    const ctx = createExecutionContext();
-    const call = (path = "/countries", init: RequestInit = {}) =>
-      handleEdgeApiProxy(
-        new Request(`https://api.egdata.app${path}`, init),
-        env,
-        ctx,
-      );
-
-    // Spoofed Origin alone is rejected; trusted first-party service token succeeds when keys are required.
-    env.FIRST_PARTY_SERVICE_TOKEN = "trusted-first-party-secret";
-    expect(
-      (await call("/countries", { headers: { Origin: "https://egdata.app" } }))
-        .status,
-    ).toBe(401);
-    expect(defaultCache.put).not.toHaveBeenCalled();
-
-    await call("/countries", {
-      headers: {
-        Origin: "https://egdata.app",
-        "X-Egdata-First-Party-Token": "trusted-first-party-secret",
-      },
-    });
-    await ctx.flush();
-    expect(defaultCache.put).toHaveBeenCalledTimes(1);
-    expect((await call()).status).toBe(401);
-    expect(
-      (await call("/countries", { headers: { "X-API-Key": "egk_invalid" } }))
-        .status,
-    ).toBe(401);
-    expect(defaultCache.match).toHaveBeenCalledTimes(1);
-    env.REQUIRE_API_KEY = "false";
-    await call();
-    await ctx.flush();
-    defaultCache.match.mockClear();
-    defaultCache.put.mockClear();
-
-    const privateRequestHeaders: Record<string, string>[] = [
-      { Cookie: "session=private" },
-      { Authorization: "Bearer user-jwt" },
-      { "X-Egdata-Session": "private" },
-      { Range: "bytes=0-1" },
-      { "If-Range": '"etag"' },
-    ];
-    for (const headers of privateRequestHeaders) {
-      await call("/countries", { headers });
-    }
-    for (const method of ["OPTIONS", "POST"])
-      await call("/countries", { method });
-    for (const path of [
-      "/offers/abc/reviews",
-      "/offers/abc/ownership",
-      "/offers/abc/price/fairness",
-      "/offers/abc/tops/extra",
-      "/offers/abc/nested/assets",
-      "/free-games/history",
-      "/search/natural-language",
-      "/graphql",
-    ])
-      await call(path);
-    expect(defaultCache.match).not.toHaveBeenCalled();
-    expect(defaultCache.put).not.toHaveBeenCalled();
-
-    for (const [index, response] of [
-      new Response("error", { status: 500 }),
-      new Response("private", {
-        headers: { "Cache-Control": "private, no-store" },
-      }),
-      new Response("cookie", {
-        headers: {
-          "Cache-Control": "public, max-age=300",
-          "Set-Cookie": "session=x",
-        },
-      }),
-      new Response("mitigation", {
-        headers: {
-          "Cache-Control": "public, max-age=300",
-          "X-Egdata-Mitigation": "challenge",
-        },
-      }),
-      new Response("vary", {
-        headers: {
-          "Cache-Control": "public, max-age=300",
-          Vary: "Accept-Language",
-        },
-      }),
-    ].entries()) {
-      upstream.mockImplementationOnce(async () => response);
-      await call(`/tags?case=${index}`);
-      await ctx.flush();
-    }
-    expect(defaultCache.put).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    "/offers/abc/tops",
-    "/offers/abc/assets",
-    "/offers/abc/price?country=US",
-    "/offers/top-sellers",
-    "/free-games?country=US",
-    "/free-games/stats?country=US",
-    "/search/v2/search?query=game",
-    "/stats/homepage?country=US",
-    "/autocomplete?query=game",
-  ])("bypasses warm anonymous %s entries for credentials, ranges and writes", async (path) => {
-    const { caches, defaultCache } = createMockCacheStorage();
-    vi.stubGlobal("caches", caches);
-    const upstream = vi.fn(async () =>
-      Response.json(
-        {},
-        {
-          headers: { "Cache-Control": "public, max-age=300" },
-        },
-      ),
-    );
-    vi.stubGlobal("fetch", upstream);
-    const { env } = await createTestHarness();
-    env.REQUIRE_API_KEY = "false";
-    const ctx = createExecutionContext();
-    const call = (init: RequestInit = {}) =>
-      handleEdgeApiProxy(
-        new Request(`https://api.egdata.app${path}`, init),
-        env,
-        ctx,
-      );
-    await call();
-    await ctx.flush();
-    expect(defaultCache.put).toHaveBeenCalledOnce();
-    defaultCache.match.mockClear();
-    defaultCache.put.mockClear();
-    const cases: RequestInit[] = [
-      { headers: { Cookie: "EGDATA_COUNTRY=ES" } },
-      { headers: { Authorization: "Bearer user-jwt" } },
-      { headers: { "X-Egdata-Session": "session" } },
-      { headers: { Range: "bytes=0-1" } },
-      { headers: { "If-Range": '"etag"' } },
-      { method: "POST" },
-      { method: "OPTIONS" },
-    ];
-    for (const init of cases) await call(init);
-    await ctx.flush();
-    expect(upstream).toHaveBeenCalledTimes(cases.length + 1);
-    expect(defaultCache.match).not.toHaveBeenCalled();
-    expect(defaultCache.put).not.toHaveBeenCalled();
-  });
-
-  it("hardens anonymous /search/v2/search with migration errors, edge rate limits, 30m TTL, and deprecation headers", async () => {
-    const { caches, defaultCache } = createMockCacheStorage();
-    vi.stubGlobal("caches", caches);
-    const upstream = vi.fn(async () =>
-      Response.json(
-        { total: 1, offers: [] },
-        {
-          headers: {
-            "Cache-Control":
-              "public, max-age=60, s-maxage=300, stale-while-revalidate=600",
-            "CDN-Cache-Control":
-              "public, max-age=300, stale-while-revalidate=3600",
-          },
-        },
-      ),
-    );
-    vi.stubGlobal("fetch", upstream);
-    const { env, keyA } = await createTestHarness();
-    env.REQUIRE_API_KEY = "false";
-    env.FIRST_PARTY_SERVICE_TOKEN = "fp-secret-token";
-    let allowLegacySearch = true;
-    const legacyRateLimit = vi.fn(async () => ({ success: allowLegacySearch }));
-    env.RATE_LIMITER_LEGACY_SEARCH = { limit: legacyRateLimit };
-    const ctx = createExecutionContext();
-
-    // 1. Anonymous limit > 28 (including hex) and page > 10 are rejected with 403 MIGRATE_TO_V1
-    for (const blockedPath of [
-      "/search/v2/search?limit=100",
-      "/search/v2/search?limit=29",
-      "/search/v2/search?limit=0x64",
-      "/search/v2/search?page=11",
-      "/search/v2/search?limit=28&page=95",
-    ]) {
-      const blocked = await handleEdgeApiProxy(
-        new Request(`https://api.egdata.app${blockedPath}`),
-        env,
-        ctx,
-      );
-      expect(blocked.status).toBe(403);
-      expect(blocked.headers.get("deprecation")).toBe("true");
-      expect(blocked.headers.get("link")).toBe(
-        '<https://devs.egdata.app>; rel="successor-version"',
-      );
-      const body = (await blocked.json()) as {
-        error: { code: string; message: string; developerPortal: string };
-      };
-      expect(body.error.code).toBe("MIGRATE_TO_V1");
-      expect(body.error.message).toContain("https://devs.egdata.app");
-      expect(body.error.developerPortal).toBe("https://devs.egdata.app");
-    }
-
-    // HEAD rejects with empty body
-    const headBlocked = await handleEdgeApiProxy(
-      new Request("https://api.egdata.app/search/v2/search?limit=100", {
-        method: "HEAD",
-      }),
-      env,
-      ctx,
-    );
-    expect(headBlocked.status).toBe(403);
-    expect(await headBlocked.text()).toBe("");
     expect(upstream).not.toHaveBeenCalled();
-
-    // 2. Anonymous POST still forwards for 303 redirect and carries Deprecation/Link headers
-    const postAllowed = await handleEdgeApiProxy(
-      new Request("https://api.egdata.app/search/v2/search", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "CF-Connecting-IP": "198.51.100.42",
-        },
-        body: JSON.stringify({ limit: 10 }),
-      }),
-      env,
-      ctx,
-    );
-    expect(postAllowed.status).toBe(200);
-    expect(postAllowed.headers.get("deprecation")).toBe("true");
-    expect(postAllowed.headers.get("link")).toBe(
-      '<https://devs.egdata.app>; rel="successor-version"',
-    );
-    expect(upstream).toHaveBeenCalledTimes(1);
-
-    // 3. Anonymous GET within bounds (limit=28, page=10) succeeds, caches for 1800s, and advertises Deprecation/Link on MISS and HIT
-    const miss = await handleEdgeApiProxy(
-      new Request("https://api.egdata.app/search/v2/search?limit=28&page=10", {
-        headers: { "CF-Connecting-IP": "198.51.100.42" },
-      }),
-      env,
-      ctx,
-    );
-    await ctx.flush();
-    expect(miss.status).toBe(200);
-    expect(miss.headers.get("deprecation")).toBe("true");
-    expect(miss.headers.get("link")).toBe(
-      '<https://devs.egdata.app>; rel="successor-version"',
-    );
-    expect(miss.headers.get("cache-control")).toBe(
-      "public, max-age=60, s-maxage=1800, stale-while-revalidate=600",
-    );
-    expect(miss.headers.get("cdn-cache-control")).toBe(
-      "public, max-age=1800, stale-while-revalidate=3600",
-    );
-    expect(upstream).toHaveBeenCalledTimes(2);
-    expect(defaultCache.put).toHaveBeenCalledTimes(1);
-    const storedResp = defaultCache.put.mock.calls[0]?.[1] as Response;
-    expect(storedResp.headers.get("cache-control")).toBe(
-      "public, max-age=1800",
-    );
-
-    const hit = await handleEdgeApiProxy(
-      new Request("https://api.egdata.app/search/v2/search?limit=28&page=10", {
-        headers: { "CF-Connecting-IP": "198.51.100.42" },
-      }),
-      env,
-      ctx,
-    );
-    await ctx.flush();
-    expect(hit.status).toBe(200);
-    expect(hit.headers.get("deprecation")).toBe("true");
-    expect(hit.headers.get("link")).toBe(
-      '<https://devs.egdata.app>; rel="successor-version"',
-    );
-    expect(hit.headers.get("cdn-cache-control")).toBe(
-      "public, max-age=1800, stale-while-revalidate=3600",
-    );
-    expect(upstream).toHaveBeenCalledTimes(2);
-
-    // 4. Edge rate limit blocks even warm cached GET and anonymous POST with 429 pointing to devs.egdata.app
-    allowLegacySearch = false;
-    const throttled = await handleEdgeApiProxy(
-      new Request("https://api.egdata.app/search/v2/search?limit=28&page=10", {
-        headers: { "CF-Connecting-IP": "198.51.100.42" },
-      }),
-      env,
-      ctx,
-    );
-    expect(throttled.status).toBe(429);
-    expect(throttled.headers.get("retry-after")).toBe("60");
-    expect(throttled.headers.get("deprecation")).toBe("true");
-    expect(throttled.headers.get("link")).toBe(
-      '<https://devs.egdata.app>; rel="successor-version"',
-    );
-    const throttledBody = (await throttled.json()) as {
-      error: { code: string; message: string; developerPortal: string };
-    };
-    expect(throttledBody.error.code).toBe("RATE_LIMITED");
-    expect(throttledBody.error.message).toContain("https://devs.egdata.app");
-    expect(throttledBody.error.developerPortal).toBe("https://devs.egdata.app");
-    expect(legacyRateLimit).toHaveBeenCalledWith({
-      key: "legacy-search:198.51.100.42",
-    });
-
-    const throttledPost = await handleEdgeApiProxy(
-      new Request("https://api.egdata.app/search/v2/search", {
-        method: "POST",
-        headers: { "CF-Connecting-IP": "198.51.100.42" },
-      }),
-      env,
-      ctx,
-    );
-    expect(throttledPost.status).toBe(429);
-
-    // 5. Authenticated API key and trusted first-party callers bypass anonymous limits
-    allowLegacySearch = true;
-    const authed = await handleEdgeApiProxy(
-      new Request("https://api.egdata.app/search/v2/search?limit=100&page=50", {
-        headers: { "X-API-Key": keyA.rawKey },
-      }),
-      env,
-      ctx,
-    );
-    await ctx.flush();
-    expect(authed.status).toBe(200);
-    expect(authed.headers.get("deprecation")).toBe("true");
-    expect(authed.headers.get("link")).toBe(
-      '<https://devs.egdata.app>; rel="successor-version"',
-    );
-
-    const firstParty = await handleEdgeApiProxy(
-      new Request("https://api.egdata.app/search/v2/search?limit=100&page=50", {
-        headers: { "X-Egdata-First-Party-Token": "fp-secret-token" },
-      }),
-      env,
-      ctx,
-    );
-    await ctx.flush();
-    expect(firstParty.status).toBe(200);
-    expect(firstParty.headers.get("deprecation")).toBe("true");
-    expect(upstream).toHaveBeenCalledTimes(4);
+    expect(defaultCache.match).not.toHaveBeenCalled();
+    expect(defaultCache.put).not.toHaveBeenCalled();
   });
 
   it("caches public *sitemap.xml responses at the edge for 24h even when REQUIRE_API_KEY is true or origin omits Cache-Control", async () => {
@@ -865,19 +361,19 @@ describe("Worker-level post-auth edge caching", () => {
 
     const zeroAgeCases: Array<[string, Record<string, string>]> = [
       [
-        "https://api.egdata.app/cf-zero/sitemap.xml",
+        "https://api.egdata.app/profiles/sitemap.xml?case=cf-zero",
         { "Cloudflare-CDN-Cache-Control": "max-age=0" },
       ],
       [
-        "https://api.egdata.app/cdn-zero/sitemap.xml",
+        "https://api.egdata.app/items/sitemap.xml?case=cdn-zero",
         { "CDN-Cache-Control": "max-age=0" },
       ],
       [
-        "https://api.egdata.app/cc-smaxage-zero/sitemap.xml",
+        "https://api.egdata.app/promotions-sitemap.xml?case=smaxage-zero",
         { "Cache-Control": "s-maxage=0" },
       ],
       [
-        "https://api.egdata.app/cc-maxage-zero/sitemap.xml",
+        "https://api.egdata.app/items-sitemap.xml?case=maxage-zero",
         { "Cache-Control": "public, max-age=0" },
       ],
     ];
@@ -897,128 +393,7 @@ describe("Worker-level post-auth edge caching", () => {
     expect(defaultCache.put).toHaveBeenCalledTimes(3);
   });
 
-  it("caches newly allowlisted anonymous catalog/builds routes with expected TTLs and skips Vary: Cookie / non-hex offer paths", async () => {
-    const { caches, defaultCache } = createMockCacheStorage();
-    vi.stubGlobal("caches", caches);
-    const upstream = vi.fn(async (input: RequestInfo | URL) => {
-      const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url);
-      if (url.pathname === "/sales") {
-        const hasCountry = url.searchParams.has("country");
-        return Response.json(
-          { elements: [] },
-          {
-            headers: {
-              "Cache-Control": "public, max-age=60, s-maxage=900, stale-while-revalidate=600",
-              "CDN-Cache-Control": "public, max-age=900, stale-while-revalidate=3600",
-              Vary: hasCountry ? "Accept-Encoding, Origin" : "Accept-Encoding, Cookie, Origin",
-            },
-          },
-        );
-      }
-      if (
-        url.pathname === "/offers/top-wishlisted" ||
-        url.pathname === "/offers/featured-discounts"
-      ) {
-        return Response.json(
-          { elements: [] },
-          {
-            headers: {
-              "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=3600",
-              "CDN-Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
-              Vary: "Accept-Encoding, Origin",
-            },
-          },
-        );
-      }
-      return Response.json(
-        { elements: [] },
-        {
-          headers: {
-            "Cache-Control": "public, max-age=60, s-maxage=300, stale-while-revalidate=600",
-            "CDN-Cache-Control": "public, max-age=300, stale-while-revalidate=3600",
-            Vary: "Accept-Encoding, Origin",
-          },
-        },
-      );
-    });
-    vi.stubGlobal("fetch", upstream);
-    const { env } = await createTestHarness();
-    env.REQUIRE_API_KEY = "false";
-    const ctx = createExecutionContext();
-
-    const cacheableCases: Array<[string, string]> = [
-      ["https://api.egdata.app/sales?country=US&limit=30&page=1", "public, max-age=900"],
-      ["https://api.egdata.app/offers?limit=50&page=1&country=FR", "public, max-age=300"],
-      ["https://api.egdata.app/offers/upcoming?country=US", "public, max-age=300"],
-      ["https://api.egdata.app/offers/top-wishlisted", "public, max-age=3600"],
-      ["https://api.egdata.app/offers/featured-discounts", "public, max-age=3600"],
-      ["https://api.egdata.app/offers/latest-achievements", "public, max-age=300"],
-      ["https://api.egdata.app/offers/latest-released", "public, max-age=300"],
-      ["https://api.egdata.app/offers/9064fdd49de04718abe631788ad5a759", "public, max-age=300"],
-      [
-        "https://api.egdata.app/offers/9064fdd49de04718abe631788ad5a759/suggestions?country=US",
-        "public, max-age=300",
-      ],
-      ["https://api.egdata.app/offers/02d44be4c21c4ce094c6151133c91482/builds", "public, max-age=300"],
-      [
-        "https://api.egdata.app/offers/9064fdd49de04718abe631788ad5a759/regional-price",
-        "public, max-age=300",
-      ],
-      ["https://api.egdata.app/sandboxes/fn/builds?limit=200&offset=0", "public, max-age=900"],
-      ["https://api.egdata.app/items/909dd1fd19bf41f99b23edf2ce461927/builds", "public, max-age=900"],
-      ["https://api.egdata.app/collections/top-sellers?country=US", "public, max-age=300"],
-    ];
-
-    for (const [index, [url, expectedStoredCacheControl]] of cacheableCases.entries()) {
-      const miss = await handleEdgeApiProxy(new Request(url), env, ctx);
-      await ctx.flush();
-      expect(miss.status).toBe(200);
-      expect(upstream).toHaveBeenCalledTimes(index + 1);
-      expect(defaultCache.put).toHaveBeenCalledTimes(index + 1);
-
-      const hit = await handleEdgeApiProxy(new Request(url), env, ctx);
-      await ctx.flush();
-      expect(hit.status).toBe(200);
-      expect(upstream).toHaveBeenCalledTimes(index + 1);
-
-      const lastPutResp = defaultCache.put.mock.calls.at(-1)?.[1] as Response;
-      expect(lastPutResp.headers.get("cache-control")).toBe(expectedStoredCacheControl);
-    }
-
-    // /sales without ?country= varies on Cookie and must not be stored in shared anonymous cache
-    const salesNoCountry1 = await handleEdgeApiProxy(
-      new Request("https://api.egdata.app/sales?limit=30&page=1"),
-      env,
-      ctx,
-    );
-    await ctx.flush();
-    expect(salesNoCountry1.status).toBe(200);
-    const salesNoCountry2 = await handleEdgeApiProxy(
-      new Request("https://api.egdata.app/sales?limit=30&page=1"),
-      env,
-      ctx,
-    );
-    await ctx.flush();
-    expect(salesNoCountry2.status).toBe(200);
-    expect(upstream).toHaveBeenCalledTimes(cacheableCases.length + 2);
-    expect(defaultCache.put).toHaveBeenCalledTimes(cacheableCases.length);
-
-    // Non-hex /offers/{slug} is not matched by the hex-anchored /offers/{id} allowlist
-    const matchCallsBefore = defaultCache.match.mock.calls.length;
-    const nonHexOffer = await handleEdgeApiProxy(
-      new Request("https://api.egdata.app/offers/not-a-hex-id"),
-      env,
-      ctx,
-    );
-    await ctx.flush();
-    expect(nonHexOffer.status).toBe(200);
-    expect(defaultCache.match).toHaveBeenCalledTimes(matchCallsBefore);
-    expect(upstream).toHaveBeenCalledTimes(cacheableCases.length + 3);
-    expect(defaultCache.put).toHaveBeenCalledTimes(cacheableCases.length);
-  });
-
-  it("strips non-allowlisted query params on /free-games and blocks repeated anonymous cache-busting", async () => {
-    // 1. Direct helper verification
+  it("filters allowlisted query params via filterAllowedLegacyQueryParams", () => {
     expect(
       filterAllowedLegacyQueryParams(
         "/free-games",
@@ -1039,239 +414,6 @@ describe("Worker-level post-auth edge caching", () => {
       allowedParams: [],
       disallowedParams: [],
     });
-
-    const { caches, defaultCache } = createMockCacheStorage();
-    vi.stubGlobal("caches", caches);
-    const upstreamUrls: string[] = [];
-    const upstream = vi.fn(async (input: RequestInfo | URL) => {
-      const url =
-        typeof input === "string"
-          ? input
-          : input instanceof URL
-            ? input.toString()
-            : input.url;
-      upstreamUrls.push(url);
-      return Response.json(
-        [{ id: "free-1" }],
-        {
-          headers: {
-            "Cache-Control":
-              "public, max-age=60, s-maxage=300, stale-while-revalidate=600",
-            "CDN-Cache-Control":
-              "public, max-age=300, stale-while-revalidate=3600",
-            Vary: "Accept-Encoding, Origin",
-          },
-        },
-      );
-    });
-    vi.stubGlobal("fetch", upstream);
-    const { env, keyA } = await createTestHarness();
-    env.REQUIRE_API_KEY = "false";
-    env.FIRST_PARTY_SERVICE_TOKEN = "fp-secret-token";
-    let busterAttempts = 0;
-    const cacheBusterLimiter = vi.fn(async () => {
-      busterAttempts += 1;
-      return { success: busterAttempts <= 3 };
-    });
-    env.RATE_LIMITER_CACHE_BUSTER = { limit: cacheBusterLimiter };
-    const ctx = createExecutionContext();
-
-    // 2. First cache-busting attempt strips `_` from upstream URL and caches under ?country=AU
-    const first = await handleEdgeApiProxy(
-      new Request(
-        "https://api.egdata.app/free-games?country=AU&_=1795702168378",
-        { headers: { "CF-Connecting-IP": "198.51.100.77" } },
-      ),
-      env,
-      ctx,
-    );
-    await ctx.flush();
-    expect(first.status).toBe(200);
-    expect(upstream).toHaveBeenCalledTimes(1);
-    expect(upstreamUrls[0]).toBe(
-      "https://origin-api.egdata.app/free-games?country=AU",
-    );
-    expect(cacheBusterLimiter).toHaveBeenCalledTimes(1);
-    expect(cacheBusterLimiter).toHaveBeenLastCalledWith({
-      key: "cache-buster:/free-games:198.51.100.77",
-    });
-
-    // 3. Second & third attempts with different `_=` timestamps serve from edge cache (0 extra origin calls)
-    for (const ts of ["1795702179652", "1795702190111"]) {
-      const hit = await handleEdgeApiProxy(
-        new Request(`https://api.egdata.app/free-games?country=AU&_=${ts}`, {
-          headers: { "CF-Connecting-IP": "198.51.100.77" },
-        }),
-        env,
-        ctx,
-      );
-      await ctx.flush();
-      expect(hit.status).toBe(200);
-    }
-    expect(upstream).toHaveBeenCalledTimes(1);
-    expect(defaultCache.put).toHaveBeenCalledTimes(1);
-    expect(cacheBusterLimiter).toHaveBeenCalledTimes(3);
-
-    // 4. Fourth cache-busting attempt within window is blocked with 429 pointing to devs.egdata.app
-    const blocked = await handleEdgeApiProxy(
-      new Request(
-        "https://api.egdata.app/free-games?country=AU&_=1795702201234",
-        {
-          headers: {
-            "CF-Connecting-IP": "198.51.100.77",
-            Origin: "https://example.com",
-          },
-        },
-      ),
-      env,
-      ctx,
-    );
-    await ctx.flush();
-    expect(blocked.status).toBe(429);
-    expect(blocked.headers.get("retry-after")).toBe("60");
-    expect(blocked.headers.get("link")).toBe(
-      '<https://devs.egdata.app>; rel="successor-version"',
-    );
-    expect(blocked.headers.get("access-control-allow-origin")).toBe(
-      "https://example.com",
-    );
-    const blockedBody = (await blocked.json()) as {
-      error: {
-        code: string;
-        message: string;
-        developerPortal: string;
-        successor: string;
-        allowedQueryParams: string[];
-        disallowedQueryParams: string[];
-      };
-    };
-    expect(blockedBody.error.code).toBe("CACHE_BUSTER_DETECTED");
-    expect(blockedBody.error.message).toContain("https://devs.egdata.app");
-    expect(blockedBody.error.message).toContain("/v1/free-games");
-    expect(blockedBody.error.developerPortal).toBe("https://devs.egdata.app");
-    expect(blockedBody.error.successor).toBe("/v1/free-games");
-    expect(blockedBody.error.allowedQueryParams).toEqual([
-      "country",
-      "expand",
-      "locale",
-    ]);
-    expect(blockedBody.error.disallowedQueryParams).toEqual(["_"]);
-    expect(upstream).toHaveBeenCalledTimes(1);
-
-    // HEAD returns 429 with empty body
-    const headBlocked = await handleEdgeApiProxy(
-      new Request(
-        "https://api.egdata.app/free-games?country=AU&_=1795702210000",
-        {
-          method: "HEAD",
-          headers: { "CF-Connecting-IP": "198.51.100.77" },
-        },
-      ),
-      env,
-      ctx,
-    );
-    expect(headBlocked.status).toBe(429);
-    expect(await headBlocked.text()).toBe("");
-
-    // 5. Clean requests with only allowlisted params never trigger anti-buster limiter
-    const limiterCallsBeforeClean = cacheBusterLimiter.mock.calls.length;
-    const clean = await handleEdgeApiProxy(
-      new Request(
-        "https://api.egdata.app/free-games?country=AU&locale=en-AU&expand=true",
-        { headers: { "CF-Connecting-IP": "198.51.100.77" } },
-      ),
-      env,
-      ctx,
-    );
-    await ctx.flush();
-    expect(clean.status).toBe(200);
-    expect(cacheBusterLimiter).toHaveBeenCalledTimes(limiterCallsBeforeClean);
-    expect(upstream).toHaveBeenCalledTimes(2);
-    expect(upstreamUrls[1]).toBe(
-      "https://origin-api.egdata.app/free-games?country=AU&locale=en-AU&expand=true",
-    );
-
-    // 6. Trusted first-party & API-key requests still strip `_` but bypass the anonymous anti-buster block
-    const firstParty = await handleEdgeApiProxy(
-      new Request("https://api.egdata.app/free-games?country=AU&_=999", {
-        headers: {
-          "CF-Connecting-IP": "198.51.100.77",
-          "X-Egdata-First-Party-Token": "fp-secret-token",
-        },
-      }),
-      env,
-      ctx,
-    );
-    await ctx.flush();
-    expect(firstParty.status).toBe(200);
-    expect(cacheBusterLimiter).toHaveBeenCalledTimes(limiterCallsBeforeClean);
-
-    const authenticated = await handleEdgeApiProxy(
-      new Request("https://api.egdata.app/free-games?country=US&_=999", {
-        headers: {
-          "CF-Connecting-IP": "198.51.100.77",
-          "X-API-Key": keyA.rawKey,
-        },
-      }),
-      env,
-      ctx,
-    );
-    await ctx.flush();
-    expect(authenticated.status).toBe(200);
-    expect(cacheBusterLimiter).toHaveBeenCalledTimes(limiterCallsBeforeClean);
-    expect(upstreamUrls.at(-1)).toBe(
-      "https://origin-api.egdata.app/free-games?country=US",
-    );
-  });
-
-  it("isolates anonymous entries from key-authenticated responses and falls back on cache errors", async () => {
-    const { caches, defaultCache } = createMockCacheStorage();
-    vi.stubGlobal("caches", caches);
-    const upstream = vi.fn(async () =>
-      Response.json(
-        {},
-        {
-          headers: {
-            "Cache-Control": "public, max-age=300",
-            Vary: "Origin",
-          },
-        },
-      ),
-    );
-    vi.stubGlobal("fetch", upstream);
-    const { env, keyA } = await createTestHarness();
-    env.REQUIRE_API_KEY = "false";
-    const ctx = createExecutionContext();
-    const call = (headers: Record<string, string> = {}) =>
-      handleEdgeApiProxy(
-        new Request("https://api.egdata.app/tags", {
-          headers: { Origin: "https://untrusted.example", ...headers },
-        }),
-        env,
-        ctx,
-      );
-    const authenticated = await call({ "X-API-Key": keyA.rawKey });
-    await ctx.flush();
-    expect(authenticated.headers.get("access-control-allow-origin")).toBe(
-      "https://untrusted.example",
-    );
-    const anonymous = await call();
-    await ctx.flush();
-    expect(upstream).toHaveBeenCalledTimes(2);
-    expect(anonymous.headers.has("access-control-allow-origin")).toBe(false);
-    expect((await call()).headers.has("access-control-allow-origin")).toBe(
-      false,
-    );
-    expect(upstream).toHaveBeenCalledTimes(2);
-
-    defaultCache.match.mockRejectedValueOnce(new Error("cache unavailable"));
-    defaultCache.put.mockRejectedValueOnce(new Error("storage unavailable"));
-    expect((await call()).status).toBe(200);
-    await ctx.flush();
-    expect(upstream).toHaveBeenCalledTimes(3);
-    vi.stubGlobal("caches", undefined);
-    expect((await call()).status).toBe(200);
-    expect(upstream).toHaveBeenCalledTimes(4);
   });
 
   it("canonicalizes distinct query keys without reordering repeated values", () => {
@@ -1741,7 +883,7 @@ describe("Worker-level post-auth edge caching", () => {
         }),
     );
     vi.stubGlobal("fetch", legacyUpstream);
-    const legacyUrl = "https://api.egdata.app/offers/range-test";
+    const legacyUrl = "https://api.egdata.app/profiles/range-test/refresh-status";
     const legacyCall = (range?: string) =>
       handleEdgeApiProxy(
         new Request(legacyUrl, {
@@ -1840,7 +982,7 @@ describe("Worker-level post-auth edge caching", () => {
           "Content-Type": "application/json",
           "Cache-Control": "public, max-age=60, s-maxage=300",
           "CDN-Cache-Control": "public, max-age=300",
-          "X-Route-Template": "/offers/{id}",
+          "X-Route-Template": "/profiles/{id}/refresh-status",
         },
       });
     });
@@ -1851,9 +993,12 @@ describe("Worker-level post-auth edge caching", () => {
 
     // First legacy GET -> MISS
     const first = await handleEdgeApiProxy(
-      new Request("https://api.egdata.app/offers/12345?country=US", {
-        headers: { "X-API-Key": keyA.rawKey, Origin: "https://one.example" },
-      }),
+      new Request(
+        "https://api.egdata.app/profiles/12345/refresh-status?country=US",
+        {
+          headers: { "X-API-Key": keyA.rawKey, Origin: "https://one.example" },
+        },
+      ),
       env,
       ctx,
     );
@@ -1863,9 +1008,12 @@ describe("Worker-level post-auth edge caching", () => {
 
     // Second legacy GET with another key -> HIT from Worker cache
     const second = await handleEdgeApiProxy(
-      new Request("https://api.egdata.app/offers/12345?country=US", {
-        headers: { "X-API-Key": keyB.rawKey, Origin: "https://two.example" },
-      }),
+      new Request(
+        "https://api.egdata.app/profiles/12345/refresh-status?country=US",
+        {
+          headers: { "X-API-Key": keyB.rawKey, Origin: "https://two.example" },
+        },
+      ),
       env,
       ctx,
     );
@@ -1878,12 +1026,15 @@ describe("Worker-level post-auth edge caching", () => {
 
     // Request carrying user JWT -> bypasses shared cache (DYNAMIC)
     const userReq = await handleEdgeApiProxy(
-      new Request("https://api.egdata.app/offers/12345?country=US", {
-        headers: {
-          "X-API-Key": keyA.rawKey,
-          Authorization: "Bearer user_jwt_token",
+      new Request(
+        "https://api.egdata.app/profiles/12345/refresh-status?country=US",
+        {
+          headers: {
+            "X-API-Key": keyA.rawKey,
+            Authorization: "Bearer user_jwt_token",
+          },
         },
-      }),
+      ),
       env,
       ctx,
     );

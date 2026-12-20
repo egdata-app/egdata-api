@@ -1,5 +1,6 @@
 {
   "dashboard/worker/proxy.ts": ["legacy", "v1"],
+  "dashboard/worker/legacy-retirement.ts": ["legacy"],
   "dashboard/worker/v1.ts": ["v1"],
   "dashboard/worker/console-sessions.ts": ["v1"],
   "dashboard/worker/upstream.ts": ["legacy", "v1"],

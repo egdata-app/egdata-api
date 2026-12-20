@@ -5,6 +5,18 @@ description: History for GET /graphql
 
 `GET /graphql` — active. Recorded dates are not deployment dates.
 
+## 2026-12-20 — Retire unused and v1-duplicated legacy endpoints at the API edge gateway (410 Gone)
+
+Record: [retire-legacy-gateway-endpoints](https://github.com/egdata-app/egdata-api/blob/main/changes/records/retire-legacy-gateway-endpoints.json).
+
+- **legacy GET /graphql** (legacyGet_graphql_220e6fb1; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Stop calling this retired legacy endpoint and migrate to the supported /v1 API documented at https://devs.egdata.app.
+  - Schema fields: Query.offer, Query.offers, Query.upcoming, Query.latestReleased, Query.topSellers, Query.topWishlisted, Query.featuredDiscounts, Query.item, Query.items, Query.sandbox, Query.sandboxHub, Query.sandboxes, Query.profile, Query.build, Query.builds, Query.changelog, Query.events, Query.event, Query.genres, Query.latestAchievements
+
+Verification: pnpm dashboard:test (including dashboard/tests/legacy-retirement.test.ts); pnpm dashboard:typecheck; pnpm dashboard:build; pnpm release:check --base main.
+
 ## 2026-12-09 — Support DYNAMIC_BUNDLE offer type across bundle, free-games search, catalog hydration, bulk item-offer, and sandbox hub endpoints
 
 Record: [dynamic-bundle-support](https://github.com/egdata-app/egdata-api/blob/main/changes/records/dynamic-bundle-support.json).

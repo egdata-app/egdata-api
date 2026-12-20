@@ -338,10 +338,14 @@ describe("free account 100,000/month quota enforcement", () => {
 
     // Fire 6 simultaneous requests across legacy, v1, multiple projects, and console
     const responses = await Promise.all([
-      h.callGateway("/countries", { "x-api-key": keyProject1.rawKey }),
+      h.callGateway("/push/vapid-public-key", {
+        "x-api-key": keyProject1.rawKey,
+      }),
       h.callGateway("/v1/countries", { "x-api-key": keyProject1.rawKey }),
       h.callGateway("/v1/countries", { "x-api-key": keyProject2.rawKey }),
-      h.callGateway("/countries", { "x-api-key": keyProject2.rawKey }),
+      h.callGateway("/push/vapid-public-key", {
+        "x-api-key": keyProject2.rawKey,
+      }),
       worker.fetch(
         new Request("https://devs.egdata.app/proxy/v1/countries", {
           headers: {
@@ -380,7 +384,7 @@ describe("free account 100,000/month quota enforcement", () => {
       code: "MONTHLY_QUOTA_EXCEEDED",
     });
 
-    const legacyDenied = await h.callGateway("/countries", {
+    const legacyDenied = await h.callGateway("/push/vapid-public-key", {
       "x-api-key": keyProject2.rawKey,
     });
     expect(legacyDenied.status).toBe(429);
@@ -444,7 +448,7 @@ describe("free account 100,000/month quota enforcement", () => {
     expect(
       (
         await h.callGateway(
-          "/free-games",
+          "/push/vapid-public-key",
           { Origin: "https://egdata.app" },
           "GET",
         )
@@ -453,7 +457,7 @@ describe("free account 100,000/month quota enforcement", () => {
     expect(
       (
         await h.callGateway(
-          "/free-games",
+          "/push/vapid-public-key",
           {
             Origin: "https://egdata.app",
             "X-Egdata-First-Party-Token": "trusted-first-party-secret",
@@ -663,7 +667,7 @@ describe("free account 100,000/month quota enforcement", () => {
       error: { code: "QUOTA_UNAVAILABLE" },
     });
 
-    const legacyDown = await h.callGateway("/countries", {
+    const legacyDown = await h.callGateway("/push/vapid-public-key", {
       "x-api-key": key.rawKey,
     });
     expect(legacyDown.status).toBe(503);

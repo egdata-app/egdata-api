@@ -18,10 +18,10 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("dedicated API origin proxy", () => {
   it.each([
-    "/_dashboard/api/auth/session?x=1",
-    "/proxy/offers?country=ES",
     "/health",
-    "/auth/challenge",
+    "/auth/logout?x=1",
+    "/push/vapid-public-key?country=ES",
+    "/offers/123/og.webp?country=ES",
   ])("preserves the full API-host path %s", async (path) => {
     const upstream = vi.fn(async () => new Response("upstream"));
     vi.stubGlobal("fetch", upstream);
@@ -36,6 +36,23 @@ describe("dedicated API origin proxy", () => {
       `https://origin-api.egdata.app${path}`,
       expect.anything(),
     );
+    expect(env.ASSETS.fetch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "/_dashboard/api/auth/session?x=1",
+    "/proxy/offers?country=ES",
+  ])("routes API-host path %s through edge retirement without hitting dashboard assets or origin", async (path) => {
+    const upstream = vi.fn(async () => new Response("upstream"));
+    vi.stubGlobal("fetch", upstream);
+    const env = environment();
+    const res = await worker.fetch(
+      new Request(`https://api.egdata.app${path}`),
+      env,
+      ctx,
+    );
+    expect(res.status).toBe(410);
+    expect(upstream).not.toHaveBeenCalled();
     expect(env.ASSETS.fetch).not.toHaveBeenCalled();
   });
 
@@ -77,7 +94,7 @@ describe("dedicated API origin proxy", () => {
       expect(headers.get("x-forwarded-host")).toBe("api.egdata.app");
       expect(init.redirect).toBe("manual");
       expect(await new Response(init.body).text()).toBe(
-        '{"query":"{ health }"}',
+        '{"rating":5,"title":"Great"}',
       );
       return new Response(null, {
         status: 307,
@@ -86,7 +103,7 @@ describe("dedicated API origin proxy", () => {
     });
     vi.stubGlobal("fetch", upstream);
     const res = await handleEdgeApiProxy(
-      new Request("https://api.egdata.app/graphql?locale=es-ES", {
+      new Request("https://api.egdata.app/offers/123/reviews?locale=es-ES", {
         method: "POST",
         headers: {
           Authorization: "Bearer user-jwt",
@@ -95,7 +112,7 @@ describe("dedicated API origin proxy", () => {
           "X-Egdata-Tls-Version": "spoof",
           Host: "api.egdata.app",
         },
-        body: '{"query":"{ health }"}',
+        body: '{"rating":5,"title":"Great"}',
       }),
       environment(),
       ctx,
@@ -138,18 +155,16 @@ describe("dedicated API origin proxy", () => {
   it.each([
     "//attacker.example/path",
     "/%2f%2fattacker.example/path",
-  ])("keeps untrusted path %s on the fixed origin", async (path) => {
-    const upstream = vi.fn(async (url: string) => {
-      expect(new URL(url).origin).toBe("https://origin-api.egdata.app");
-      return new Response("ok");
-    });
+  ])("blocks untrusted traversal/scheme-relative path %s at the edge without forwarding", async (path) => {
+    const upstream = vi.fn(async () => new Response("ok"));
     vi.stubGlobal("fetch", upstream);
-    await handleEdgeApiProxy(
+    const res = await handleEdgeApiProxy(
       new Request(`https://api.egdata.app${path}`),
       environment(),
       ctx,
     );
-    expect(upstream).toHaveBeenCalledOnce();
+    expect(res.status).toBe(410);
+    expect(upstream).not.toHaveBeenCalled();
   });
 
   it.each([
