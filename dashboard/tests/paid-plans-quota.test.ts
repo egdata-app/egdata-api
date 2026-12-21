@@ -443,14 +443,10 @@ describe("0012 migration & Phase B paid-plans foundations", () => {
       method: string;
       body?: string;
     }> = [
-      { path: "/offers/123", method: "GET" },
-      { path: "/graphql", method: "POST", body: '{"query":"{ __typename }"}' },
-      {
-        path: "/search/natural-language",
-        method: "POST",
-        body: '{"query":"rpg"}',
-      },
-      { path: "/catalog/items", method: "GET" },
+      { path: "/offers/123/reviews/permissions", method: "GET" },
+      { path: "/offers/123/reviews", method: "POST", body: '{"rating":5}' },
+      { path: "/profiles/epic123/refresh-status", method: "GET" },
+      { path: "/push/subscriptions", method: "GET" },
     ];
 
     for (const route of spoofedRoutes) {
@@ -467,7 +463,7 @@ describe("0012 migration & Phase B paid-plans foundations", () => {
     }
 
     // Trusted first-party service token succeeds without consuming developer quota
-    const trusted = await h.callGateway("/offers/123", {
+    const trusted = await h.callGateway("/offers/123/reviews/permissions", {
       Origin: "https://egdata.app",
       "X-Egdata-First-Party-Token": "trusted-first-party-secret",
     });
@@ -488,9 +484,8 @@ describe("0012 migration & Phase B paid-plans foundations", () => {
       { path: "/v1/offers", method: "GET", isV1: true },
       { path: "/v1/search", method: "GET", isV1: true },
       {
-        path: "/graphql",
-        method: "POST",
-        body: '{"query":"{ __typename }"}',
+        path: "/offers/123/reviews/permissions",
+        method: "GET",
         isV1: false,
       },
     ]) {
@@ -498,7 +493,6 @@ describe("0012 migration & Phase B paid-plans foundations", () => {
         route.path,
         { "x-api-key": rawKey },
         route.method,
-        route.body,
       );
       expect(res.status).toBe(403);
       if (route.isV1) {
@@ -691,13 +685,13 @@ describe("0012 migration & Phase B paid-plans foundations", () => {
     await h.flushWaitUntils();
 
     h.upstream.mockRejectedValueOnce(new Error("connect ECONNREFUSED"));
-    const legacyNl502 = await h.callGateway(
-      "/search/natural-language",
+    const nl502 = await h.callGateway(
+      "/v1/search/natural-language",
       { "x-api-key": proKey, "Content-Type": "application/json" },
       "POST",
       JSON.stringify({ query: "indie" }),
     );
-    expect(legacyNl502.status).toBe(502);
+    expect(nl502.status).toBe(502);
     await h.flushWaitUntils();
 
     const usageAfterExpensiveFailures = await readProjectBillingQuota(
@@ -999,7 +993,7 @@ describe("0012 migration & Phase B paid-plans foundations", () => {
       code: "ACCOUNT_STATUS_UNAVAILABLE",
     });
 
-    const legacyOutage = await h.callGateway("/offers", {
+    const legacyOutage = await h.callGateway("/push/vapid-public-key", {
       "x-api-key": rawKey,
     });
     expect(legacyOutage.status).toBe(503);
@@ -1082,7 +1076,7 @@ describe("0012 migration & Phase B paid-plans foundations", () => {
       code: "ACCOUNT_STATUS_UNAVAILABLE",
     });
 
-    const legacyRes = await h.callGateway("/offers", {
+    const legacyRes = await h.callGateway("/push/vapid-public-key", {
       "x-api-key": rawKey,
     });
     expect(legacyRes.status).toBe(503);
@@ -1182,13 +1176,13 @@ describe("0012 migration & Phase B paid-plans foundations", () => {
     await h.flushWaitUntils();
 
     h.upstream.mockRejectedValueOnce(new Error("connect ECONNREFUSED"));
-    const freeLegacy502 = await h.callGateway(
-      "/search/natural-language",
+    const freeNl502 = await h.callGateway(
+      "/v1/search/natural-language",
       { "x-api-key": freeKey, "Content-Type": "application/json" },
       "POST",
       JSON.stringify({ query: "puzzle" }),
     );
-    expect(freeLegacy502.status).toBe(502);
+    expect(freeNl502.status).toBe(502);
     await h.flushWaitUntils();
 
     expect((await readAccountMonthlyQuota(h.env, "owner_free")).used).toBe(0);

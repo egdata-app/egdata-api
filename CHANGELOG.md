@@ -2,6 +2,753 @@
 
 Generated from validated change records. Recorded dates are not deployment dates.
 
+## 2026-12-20 — Retire unused and v1-duplicated legacy endpoints at the API edge gateway (410 Gone)
+
+Record: [retire-legacy-gateway-endpoints](https://github.com/egdata-app/egdata-api/blob/main/changes/records/retire-legacy-gateway-endpoints.json).
+
+- **legacy GET /autocomplete** (autocompleteOffers; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/autocomplete using an API key from https://devs.egdata.app.
+  - Replacement: v1:autocomplete
+- **legacy POST /offers/exists** (checkOffersExist; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/exists using an API key from https://devs.egdata.app.
+  - Replacement: v1:checkOfferExistence
+- **legacy GET /builds/&#123;targetId&#125;/compare/&#123;baseId&#125;** (compareBuilds; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/builds/&#123;targetId&#125;/compare/&#123;baseId&#125; using an API key from https://devs.egdata.app.
+  - Replacement: v1:compareBuilds
+- **legacy GET /search/&#123;id&#125;/count** (countSavedSearchResults; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/search/&#123;id&#125;/count using an API key from https://devs.egdata.app.
+  - Replacement: v1:getSearchQueryCount
+- **legacy GET /builds/&#123;id&#125;** (getBuild; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/builds/&#123;id&#125; using an API key from https://devs.egdata.app.
+  - Replacement: v1:getBuild
+- **legacy GET /builds/&#123;id&#125;/tree** (getBuildFileTree; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/builds/&#123;id&#125;/tree using an API key from https://devs.egdata.app.
+  - Replacement: v1:getBuildTree
+- **legacy GET /builds/&#123;id&#125;/history** (getBuildHistory; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/builds/&#123;id&#125;/history using an API key from https://devs.egdata.app.
+  - Replacement: v1:getBuildHistory
+- **legacy GET /builds/&#123;id&#125;/install-options** (getBuildInstallOptions; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/builds/&#123;id&#125;/install-options using an API key from https://devs.egdata.app.
+  - Replacement: v1:getBuildInstallOptions
+- **legacy GET /changelist/&#123;id&#125;** (getChangelistEntry; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/changelist/&#123;id&#125; using an API key from https://devs.egdata.app.
+  - Replacement: v1:getChangelogEntry
+- **legacy GET /free-games** (getFreeGames; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/free-games using an API key from https://devs.egdata.app.
+  - Replacement: v1:listFreeGames
+- **legacy GET /free-games/stats** (getFreeGamesStats; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/free-games/stats using an API key from https://devs.egdata.app.
+  - Replacement: v1:getFreeGamesStats
+- **legacy GET /stats/homepage** (getHomepageStats; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/stats/homepage using an API key from https://devs.egdata.app.
+  - Replacement: v1:getHomepageStats
+- **legacy GET /items/&#123;id&#125;** (getItem; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/items/&#123;id&#125; using an API key from https://devs.egdata.app.
+  - Replacement: v1:getItem
+- **legacy GET /items/&#123;id&#125;/assets** (getItemAssets; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/items/&#123;id&#125;/assets using an API key from https://devs.egdata.app.
+  - Replacement: v1:getItemAssets
+- **legacy GET /items/&#123;id&#125;/builds** (getItemBuilds; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/items/&#123;id&#125;/builds using an API key from https://devs.egdata.app.
+  - Replacement: v1:getItemBuilds
+- **legacy GET /items/&#123;id&#125;/changelog** (getItemChangelog; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/items/&#123;id&#125;/changelog using an API key from https://devs.egdata.app.
+  - Replacement: v1:getItemChangelog
+- **legacy GET /items/&#123;id&#125;/offer** (getItemOffer; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/items/&#123;id&#125;/offer using an API key from https://devs.egdata.app.
+  - Replacement: v1:getItemOffer
+- **legacy POST /items/bulk** (getItemsBulk; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/items/bulk using an API key from https://devs.egdata.app.
+  - Replacement: v1:getItemsBulk
+- **legacy GET /stats/creations/monthly** (getMonthlyCreationStats; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/stats/creations/monthly using an API key from https://devs.egdata.app.
+  - Replacement: v1:getMonthlyCreationStats
+- **legacy GET /stats/releases/monthly** (getMonthlyReleaseStats; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/stats/releases/monthly using an API key from https://devs.egdata.app.
+  - Replacement: v1:getMonthlyReleaseStats
+- **legacy GET /offers/&#123;id&#125;** (getOffer; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125; using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOffer
+- **legacy GET /offers/&#123;id&#125;/age-rating** (getOfferAgeRating; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/age-rating using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOfferAgeRating
+- **legacy GET /offers/&#123;id&#125;/bundle** (getOfferBundle; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/bundle using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOfferBundle
+- **legacy GET /offers/&#123;id&#125;/changelog/stats** (getOfferChangelogStats; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/changelog/stats using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOfferChangelogStats
+- **legacy GET /offers/&#123;id&#125;/collections/&#123;collection&#125;** (getOfferCollectionPosition; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/collections/&#123;collection&#125; using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOfferCollectionEntry
+- **legacy GET /offers/events/&#123;id&#125;** (getOfferEvent; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/events/&#123;id&#125; using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOfferEvent
+- **legacy GET /offers/&#123;id&#125;/features** (getOfferFeatures; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/features using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOfferFeatures
+- **legacy GET /offers/&#123;id&#125;/hltb** (getOfferHowLongToBeat; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/hltb using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOfferHltb
+- **legacy GET /offers/&#123;id&#125;/igdb** (getOfferIgdb; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/igdb using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOfferIgdb
+- **legacy GET /offers/&#123;id&#125;/mappings** (getOfferMappings; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/mappings using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOfferMappings
+- **legacy GET /offers/&#123;id&#125;/media** (getOfferMedia; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/media using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOfferMedia
+- **legacy GET /offers/&#123;id&#125;/overview** (getOfferOverview; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/overview using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOfferOverview
+- **legacy GET /offers/&#123;id&#125;/polls** (getOfferPolls; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/polls using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOfferPolls
+- **legacy GET /offers/&#123;id&#125;/has-prepurchase** (getOfferPrepurchaseAlternative; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/has-prepurchase using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOfferHasPrepurchase
+- **legacy GET /offers/&#123;id&#125;/price** (getOfferPrice; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/price using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOfferPrice
+- **legacy GET /offers/&#123;id&#125;/price/fairness** (getOfferPriceFairness; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/price/fairness using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOfferPriceFairness
+- **legacy GET /offers/&#123;id&#125;/price-history** (getOfferPriceHistory; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/price-history using an API key from https://devs.egdata.app.
+  - Replacement: v1:listOfferPriceHistory
+- **legacy GET /offers/&#123;id&#125;/price-stats** (getOfferPriceStats; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/price-stats using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOfferPriceStats
+- **legacy GET /offers/&#123;id&#125;/ratings** (getOfferRatings; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/ratings using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOfferRatings
+- **legacy GET /offers/&#123;id&#125;/regional-price** (getOfferRegionalPrices; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/regional-price using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOfferRegionalPrice
+- **legacy GET /offers/&#123;id&#125;/has-regular** (getOfferRegularAlternative; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/has-regular using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOfferHasRegular
+- **legacy GET /offers/&#123;id&#125;/requirements** (getOfferRequirements; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/requirements using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOfferRequirements
+- **legacy GET /offers/&#123;id&#125;/reviews-summary** (getOfferReviewsSummary; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/reviews-summary using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOfferReviewsSummary
+- **legacy POST /items/bulk/offers** (getOffersForItemsBulk; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/items/bulk/offers using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOffersForItemsBulk
+- **legacy GET /offers/&#123;id&#125;/tops** (getOfferTopPositions; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/tops using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOfferTops
+- **legacy GET /region** (getRegionForCountry; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/region using an API key from https://devs.egdata.app.
+  - Replacement: v1:getRegion
+- **legacy GET /sandboxes/&#123;sandboxId&#125;** (getSandbox; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/sandboxes/&#123;sandboxId&#125; using an API key from https://devs.egdata.app.
+  - Replacement: v1:getSandbox
+- **legacy GET /sandboxes/&#123;sandboxId&#125;/base-game** (getSandboxBaseGame; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/sandboxes/&#123;sandboxId&#125;/base-game using an API key from https://devs.egdata.app.
+  - Replacement: v1:getSandboxBaseGame
+- **legacy GET /sandboxes/&#123;sandboxId&#125;/stats** (getSandboxStats; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/sandboxes/&#123;sandboxId&#125;/stats using an API key from https://devs.egdata.app.
+  - Replacement: v1:getSandboxStats
+- **legacy GET /search/&#123;id&#125;** (getSavedSearchQuery; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/search/&#123;id&#125; using an API key from https://devs.egdata.app.
+  - Replacement: v1:getSearchQuery
+- **legacy GET /sellers/&#123;id&#125;/cover** (getSellerCoverOffers; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/sellers/&#123;id&#125;/cover using an API key from https://devs.egdata.app.
+  - Replacement: v1:getSellerCoverOffers
+- **legacy GET /sellers/&#123;id&#125;/stats** (getSellerStats; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/sellers/&#123;id&#125;/stats using an API key from https://devs.egdata.app.
+  - Replacement: v1:getSellerStats
+- **legacy GET /stats** (getStats; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/stats using an API key from https://devs.egdata.app.
+  - Replacement: v1:getStats
+- **legacy GET /stats/creations/yearly** (getYearlyCreationStats; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/stats/creations/yearly using an API key from https://devs.egdata.app.
+  - Replacement: v1:getYearlyCreationStats
+- **legacy GET /stats/releases/yearly** (getYearlyReleaseStats; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/stats/releases/yearly using an API key from https://devs.egdata.app.
+  - Replacement: v1:getYearlyReleaseStats
+- **legacy POST /catalog/hydrate** (hydrateCatalogGraph; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/catalog/hydrate using an API key from https://devs.egdata.app.
+  - Replacement: v1:hydrateCatalog
+- **legacy GET /** (legacyGet__c767025d; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Stop calling this retired legacy endpoint and migrate to the supported /v1 API documented at https://devs.egdata.app.
+- **legacy GET /assets/&#123;id&#125;** (legacyGet_assets_id__fe67ede6; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/assets/&#123;id&#125; using an API key from https://devs.egdata.app.
+  - Replacement: v1:getAsset
+- **legacy GET /base-game/&#123;namespace&#125;** (legacyGet_base_game_namespace__43947330; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/base-game/&#123;namespace&#125; using an API key from https://devs.egdata.app.
+  - Replacement: v1:getBaseGame
+- **legacy GET /changelog** (legacyGet_changelog_038722cc; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/changelog using an API key from https://devs.egdata.app.
+  - Replacement: v1:listChangelog
+- **legacy GET /collections/&#123;slug&#125;** (legacyGet_collections_slug__c9e20bbf; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/collections/&#123;slug&#125; using an API key from https://devs.egdata.app.
+  - Replacement: v1:getCollection
+- **legacy GET /collections/&#123;slug&#125;/&#123;week&#125;** (legacyGet_collections_slug_week__e7c64eb1; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/collections/&#123;slug&#125;/&#123;week&#125; using an API key from https://devs.egdata.app.
+  - Replacement: v1:getCollectionWeek
+- **legacy GET /doc** (legacyGet_doc_f5f543a0; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/open-api.json using an API key from https://devs.egdata.app.
+  - Replacement: v1:getV1OpenApi
+- **legacy GET /franchises/&#123;slug&#125;** (legacyGet_franchises_slug__468d5cca; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/franchises/&#123;slug&#125; using an API key from https://devs.egdata.app.
+  - Replacement: v1:getFranchise
+- **legacy GET /game-awards** (legacyGet_game_awards_5a8ac742; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/game-awards using an API key from https://devs.egdata.app.
+  - Replacement: v1:getGameAwards
+- **legacy GET /graphql** (legacyGet_graphql_220e6fb1; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Stop calling this retired legacy endpoint and migrate to the supported /v1 API documented at https://devs.egdata.app.
+  - Schema fields: Query.offer, Query.offers, Query.upcoming, Query.latestReleased, Query.topSellers, Query.topWishlisted, Query.featuredDiscounts, Query.item, Query.items, Query.sandbox, Query.sandboxHub, Query.sandboxes, Query.profile, Query.build, Query.builds, Query.changelog, Query.events, Query.event, Query.genres, Query.latestAchievements
+- **legacy GET /items-from-offer/&#123;id&#125;** (legacyGet_items_from_offer_id__f652bc56; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/items-from-offer/&#123;id&#125; using an API key from https://devs.egdata.app.
+  - Replacement: v1:listItemsFromOffer
+- **legacy GET /multisearch** (legacyGet_multisearch_229582ca; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Stop calling this retired legacy endpoint and migrate to the supported /v1 API documented at https://devs.egdata.app.
+- **legacy GET /multisearch/items** (legacyGet_multisearch_items_6adf1480; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/multisearch/items using an API key from https://devs.egdata.app.
+  - Replacement: v1:multisearchItems
+- **legacy GET /multisearch/offers** (legacyGet_multisearch_offers_f0c29182; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/multisearch/offers using an API key from https://devs.egdata.app.
+  - Replacement: v1:multisearchOffers
+- **legacy GET /multisearch/sellers** (legacyGet_multisearch_sellers_c239406a; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/multisearch/sellers using an API key from https://devs.egdata.app.
+  - Replacement: v1:multisearchSellers
+- **legacy GET /offer-by-slug/&#123;slug&#125;** (legacyGet_offer_by_slug_slug__5aadfed6; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offer-by-slug/&#123;slug&#125; using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOfferBySlug
+- **legacy GET /open-api.json** (legacyGet_open_api_json_d5453718; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/open-api.json using an API key from https://devs.egdata.app.
+  - Replacement: v1:getV1OpenApi
+- **legacy GET /ping** (legacyGet_ping_f7c2b7c6; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Stop calling this retired legacy endpoint and migrate to the supported /v1 API documented at https://devs.egdata.app.
+- **legacy GET /profiles/&#123;id&#125;** (legacyGet_profiles_id__f0000a67; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/profiles/&#123;id&#125; using an API key from https://devs.egdata.app.
+  - Replacement: v1:getProfile
+- **legacy GET /profiles/&#123;id&#125;/achievements** (legacyGet_profiles_id_achievements_e2c38dc7; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/profiles/&#123;id&#125;/achievements using an API key from https://devs.egdata.app.
+  - Replacement: v1:listProfileAchievements
+- **legacy GET /profiles/&#123;id&#125;/achievements/&#123;sandboxId&#125;** (legacyGet_profiles_id_achievements_sandboxId__3f40ec52; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/profiles/&#123;id&#125;/achievements/&#123;sandboxId&#125; using an API key from https://devs.egdata.app.
+  - Replacement: v1:getProfileAchievements
+- **legacy GET /profiles/&#123;id&#125;/games** (legacyGet_profiles_id_games_35bd6af2; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/profiles/&#123;id&#125;/games using an API key from https://devs.egdata.app.
+  - Replacement: v1:listProfileGames
+- **legacy GET /profiles/&#123;id&#125;/information** (legacyGet_profiles_id_information_1a333c76; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/profiles/&#123;id&#125;/information using an API key from https://devs.egdata.app.
+  - Replacement: v1:getProfileInformation
+- **legacy GET /profiles/&#123;id&#125;/random-game** (legacyGet_profiles_id_random_game_bdccf825; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/profiles/&#123;id&#125;/random-game using an API key from https://devs.egdata.app.
+  - Replacement: v1:getProfileRandomGame
+- **legacy GET /profiles/&#123;id&#125;/rare-achievements** (legacyGet_profiles_id_rare_achievements_0a3d8b68; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/profiles/&#123;id&#125;/rare-achievements using an API key from https://devs.egdata.app.
+  - Replacement: v1:listProfileRareAchievements
+- **legacy GET /profiles/&#123;id&#125;/rare-achievements/&#123;sandboxId&#125;** (legacyGet_profiles_id_rare_achievements_sandboxId__c761732b; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/profiles/&#123;id&#125;/rare-achievements/&#123;sandboxId&#125; using an API key from https://devs.egdata.app.
+  - Replacement: v1:getProfileRareAchievements
+- **legacy GET /profiles/leaderboard** (legacyGet_profiles_leaderboard_7a07d3bc; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/profiles/leaderboard using an API key from https://devs.egdata.app.
+  - Replacement: v1:listProfileLeaderboard
+- **legacy GET /promotions** (legacyGet_promotions_83dd267d; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/promotions using an API key from https://devs.egdata.app.
+  - Replacement: v1:listPromotions
+- **legacy GET /promotions/&#123;id&#125;** (legacyGet_promotions_id__ca5d27b1; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/promotions/&#123;id&#125; using an API key from https://devs.egdata.app.
+  - Replacement: v1:listPromotionOffers
+- **legacy GET /promotions/&#123;id&#125;/cover** (legacyGet_promotions_id_cover_2c62e571; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/promotions/&#123;id&#125;/cover using an API key from https://devs.egdata.app.
+  - Replacement: v1:getPromotionCover
+- **legacy GET /search** (legacyGet_search_82dab022; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/search using an API key from https://devs.egdata.app.
+  - Replacement: v1:searchOffers
+- **legacy GET /tags** (legacyGet_tags_803dea8c; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/tags using an API key from https://devs.egdata.app.
+  - Replacement: v1:listTags
+- **legacy GET /ui** (legacyGet_ui_64976efd; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Stop calling this retired legacy endpoint and migrate to the supported /v1 API documented at https://devs.egdata.app.
+- **legacy POST /graphql** (legacyPost_graphql_fac042a8; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Stop calling this retired legacy endpoint and migrate to the supported /v1 API documented at https://devs.egdata.app.
+  - Schema fields: Query.offer, Query.offers, Query.upcoming, Query.latestReleased, Query.topSellers, Query.topWishlisted, Query.featuredDiscounts, Query.item, Query.items, Query.sandbox, Query.sandboxHub, Query.sandboxes, Query.profile, Query.build, Query.builds, Query.changelog, Query.events, Query.event, Query.genres, Query.latestAchievements
+- **legacy POST /ping** (legacyPost_ping_4242a078; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Stop calling this retired legacy endpoint and migrate to the supported /v1 API documented at https://devs.egdata.app.
+- **legacy GET /active-sales** (listActiveSales; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/active-sales using an API key from https://devs.egdata.app.
+  - Replacement: v1:listActiveSales
+- **legacy GET /builds/&#123;id&#125;/files** (listBuildFiles; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/builds/&#123;id&#125;/files using an API key from https://devs.egdata.app.
+  - Replacement: v1:listBuildFiles
+- **legacy GET /builds/&#123;id&#125;/items** (listBuildItems; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/builds/&#123;id&#125;/items using an API key from https://devs.egdata.app.
+  - Replacement: v1:listBuildItems
+- **legacy GET /builds** (listBuilds; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/builds using an API key from https://devs.egdata.app.
+  - Replacement: v1:listBuilds
+- **legacy GET /offers/&#123;id&#125;/in-bundle** (listBundlesContainingOffer; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/in-bundle using an API key from https://devs.egdata.app.
+  - Replacement: v1:listBundlesContainingOffer
+- **legacy GET /changelist** (listChangelist; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/changelist using an API key from https://devs.egdata.app.
+  - Replacement: v1:listChangelist
+- **legacy GET /countries** (listCountries; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/countries using an API key from https://devs.egdata.app.
+  - Replacement: v1:listCountries
+- **legacy GET /offers/featured-discounts** (listFeaturedDiscounts; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/featured-discounts using an API key from https://devs.egdata.app.
+  - Replacement: v1:listFeaturedDiscounts
+- **legacy GET /featured** (listFeaturedGames; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/featured using an API key from https://devs.egdata.app.
+  - Replacement: v1:getFeaturedGames
+- **legacy GET /free-games/history** (listFreeGamesHistory; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/free-games/history using an API key from https://devs.egdata.app.
+  - Replacement: v1:listFreeGamesHistory
+- **legacy GET /free-games/sellers** (listFreeGamesSellers; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/free-games/sellers using an API key from https://devs.egdata.app.
+  - Replacement: v1:listFreeGameSellers
+- **legacy GET /items** (listItems; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/items using an API key from https://devs.egdata.app.
+  - Replacement: v1:listItems
+- **legacy GET /offers/latest-achievements** (listLatestAchievementOffers; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/latest-achievements using an API key from https://devs.egdata.app.
+  - Replacement: v1:listLatestAchievements
+- **legacy GET /latest-games** (listLatestGames; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/latest-games using an API key from https://devs.egdata.app.
+  - Replacement: v1:getLatestGames
+- **legacy GET /offers/latest-released** (listLatestReleasedOffers; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/latest-released using an API key from https://devs.egdata.app.
+  - Replacement: v1:listLatestReleased
+- **legacy GET /free-games/mobile** (listMobileFreeGames; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/free-games/mobile using an API key from https://devs.egdata.app.
+  - Replacement: v1:listMobileFreeGames
+- **legacy GET /offers/&#123;id&#125;/achievements** (listOfferAchievements; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/achievements using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOfferAchievements
+- **legacy GET /offers/&#123;id&#125;/assets** (listOfferAssets; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/assets using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOfferAssets
+- **legacy GET /offers/&#123;id&#125;/builds** (listOfferBuilds; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/builds using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOfferBuilds
+- **legacy GET /offers/&#123;id&#125;/changelog** (listOfferChangelog; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/changelog using an API key from https://devs.egdata.app.
+  - Replacement: v1:listOfferChangelog
+- **legacy GET /offers/&#123;id&#125;/collection** (listOfferCollectionOffers; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/collection using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOfferCollection
+- **legacy GET /offers/&#123;id&#125;/genres** (listOfferDetailGenres; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/genres using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOfferGenres
+- **legacy GET /offers/events** (listOfferEvents; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/events using an API key from https://devs.egdata.app.
+  - Replacement: v1:listOfferEvents
+- **legacy GET /offers/&#123;id&#125;/franchises** (listOfferFranchises; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/franchises using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOfferFranchises
+- **legacy GET /offers/genres** (listOfferGenres; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/genres using an API key from https://devs.egdata.app.
+  - Replacement: v1:listOfferGenres
+- **legacy GET /offers/&#123;id&#125;/giveaways** (listOfferGiveaways; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/giveaways using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOfferGiveaways
+- **legacy GET /offers/&#123;id&#125;/items** (listOfferItems; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/items using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOfferItems
+- **legacy GET /offers/&#123;id&#125;/reviews** (listOfferReviews; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/reviews using an API key from https://devs.egdata.app.
+  - Replacement: v1:listOfferReviews
+- **legacy GET /offers** (listOffers; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers using an API key from https://devs.egdata.app.
+  - Replacement: v1:listOffers
+- **legacy GET /offers/&#123;id&#125;/suggestions** (listOfferSuggestions; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/suggestions using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOfferSuggestions
+- **legacy GET /offers/&#123;id&#125;/technologies** (listOfferTechnologies; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/technologies using an API key from https://devs.egdata.app.
+  - Replacement: v1:getOfferTechnologies
+- **legacy GET /regions** (listRegions; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/regions using an API key from https://devs.egdata.app.
+  - Replacement: v1:listRegions
+- **legacy GET /offers/&#123;id&#125;/related** (listRelatedOffers; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/&#123;id&#125;/related using an API key from https://devs.egdata.app.
+  - Replacement: v1:getRelatedOffers
+- **legacy GET /sales** (listSaleOffers; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/sales using an API key from https://devs.egdata.app.
+  - Replacement: v1:listSales
+- **legacy GET /sandboxes/&#123;sandboxId&#125;/achievements** (listSandboxAchievements; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/sandboxes/&#123;sandboxId&#125;/achievements using an API key from https://devs.egdata.app.
+  - Replacement: v1:listSandboxAchievements
+- **legacy GET /sandboxes/&#123;sandboxId&#125;/assets** (listSandboxAssets; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/sandboxes/&#123;sandboxId&#125;/assets using an API key from https://devs.egdata.app.
+  - Replacement: v1:listSandboxAssets
+- **legacy GET /sandboxes/&#123;sandboxId&#125;/builds** (listSandboxBuilds; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/sandboxes/&#123;sandboxId&#125;/builds using an API key from https://devs.egdata.app.
+  - Replacement: v1:listSandboxBuilds
+- **legacy GET /sandboxes/&#123;sandboxId&#125;/changelog** (listSandboxChangelog; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/sandboxes/&#123;sandboxId&#125;/changelog using an API key from https://devs.egdata.app.
+  - Replacement: v1:getSandboxChangelog
+- **legacy GET /sandboxes** (listSandboxes; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/sandboxes using an API key from https://devs.egdata.app.
+  - Replacement: v1:listSandboxes
+- **legacy GET /sandboxes/&#123;sandboxId&#125;/items** (listSandboxItems; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/sandboxes/&#123;sandboxId&#125;/items using an API key from https://devs.egdata.app.
+  - Replacement: v1:listSandboxItems
+- **legacy GET /sandboxes/&#123;sandboxId&#125;/offers** (listSandboxOffers; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/sandboxes/&#123;sandboxId&#125;/offers using an API key from https://devs.egdata.app.
+  - Replacement: v1:listSandboxOffers
+- **legacy GET /search/developers** (listSearchDevelopers; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/search/developers using an API key from https://devs.egdata.app.
+  - Replacement: v1:listSearchDevelopers
+- **legacy GET /search/offer-types** (listSearchOfferTypes; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/search/offer-types using an API key from https://devs.egdata.app.
+  - Replacement: v1:listSearchOfferTypes
+- **legacy GET /search/publishers** (listSearchPublishers; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/search/publishers using an API key from https://devs.egdata.app.
+  - Replacement: v1:listSearchPublishers
+- **legacy GET /search/tags** (listSearchTags; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/search/tags using an API key from https://devs.egdata.app.
+  - Replacement: v1:listSearchTags
+- **legacy GET /sellers/&#123;id&#125;** (listSellerOffers; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/sellers/&#123;id&#125; using an API key from https://devs.egdata.app.
+  - Replacement: v1:listSellerOffers
+- **legacy GET /sellers** (listSellers; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/sellers using an API key from https://devs.egdata.app.
+  - Replacement: v1:listSellers
+- **legacy GET /offers/top-sellers** (listTopSellersOffers; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/top-sellers using an API key from https://devs.egdata.app.
+  - Replacement: v1:listTopSellers
+- **legacy GET /offers/top-wishlisted** (listTopWishlistedOffers; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/top-wishlisted using an API key from https://devs.egdata.app.
+  - Replacement: v1:listTopWishlisted
+- **legacy GET /offers/upcoming** (listUpcomingOffers; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/upcoming using an API key from https://devs.egdata.app.
+  - Replacement: v1:listUpcomingOffers
+- **legacy POST /builds/resolve-launcher-records** (resolveLauncherRecords; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/builds/resolve-launcher-records using an API key from https://devs.egdata.app.
+  - Replacement: v1:resolveLauncherRecords
+- **legacy POST /offers/slugs** (resolveOfferSlugs; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/offers/slugs using an API key from https://devs.egdata.app.
+  - Replacement: v1:checkOfferSlugs
+- **legacy GET /search/changelog** (searchChangelog; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/search/changelog using an API key from https://devs.egdata.app.
+  - Replacement: v1:searchChangelog
+- **legacy GET /free-games/search** (searchFreeGames; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/free-games/search using an API key from https://devs.egdata.app.
+  - Replacement: v1:searchFreeGames
+- **legacy POST /search** (searchOffersLegacy; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/search using an API key from https://devs.egdata.app.
+  - Replacement: v1:searchOffersRedirect
+- **legacy POST /search/v2/search** (searchOffersV2; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/search using an API key from https://devs.egdata.app.
+  - Replacement: v1:searchOffersRedirect
+- **legacy GET /search/v2/search** (searchOffersV2Get; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/search using an API key from https://devs.egdata.app.
+  - Replacement: v1:searchOffers
+- **legacy POST /search/natural-language** (searchOffersWithNaturalLanguage; removed; breaking)
+  - Before: Requests to this legacy unversioned endpoint on api.egdata.app were proxied through the Cloudflare Worker gateway to the origin.
+  - After: The Cloudflare Worker gateway retires this legacy endpoint at the edge and returns 410 Gone (error.code = LEGACY_ENDPOINT_RETIRED) with Deprecation: true, Link: &lt;https://devs.egdata.app&gt;; rel="successor-version", and Cache-Control: public, max-age=300 without forwarding to the origin.
+  - Client action: Migrate callers to /v1/search/natural-language using an API key from https://devs.egdata.app.
+  - Replacement: v1:naturalLanguageSearch
+
+Verification: pnpm dashboard:test (including dashboard/tests/legacy-retirement.test.ts); pnpm dashboard:typecheck; pnpm dashboard:build; pnpm release:check --base main.
+
 ## 2026-12-18 — Expose isPromoted and promotion metadata on blog article endpoints
 
 Record: [2026-12-18-blog-article-promotion-metadata](https://github.com/egdata-app/egdata-api/blob/main/changes/records/2026-12-18-blog-article-promotion-metadata.json).

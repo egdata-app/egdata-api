@@ -2,12 +2,17 @@ import { recordApiTelemetry } from "./analytics.js";
 import { UNATTRIBUTED_LEGACY_ID } from "./analytics-types.js";
 import { sha256Hex, timingSafeStringEqual } from "./crypto.js";
 import { touchApiKeyLastUsed } from "./db.js";
-import {
-  fetchLegacyWithEdgeCache,
-  filterAllowedLegacyQueryParams,
-} from "./edge-cache.js";
+import { fetchLegacyWithEdgeCache } from "./edge-cache.js";
 import { resolveCommercialLimitsEnabled } from "./flags.js";
 import { resolveApiKeyMetadata } from "./key-cache.js";
+import {
+  isActiveLegacyRoute,
+  isPublicLegacyOgPath,
+  isPublicLegacySitemapPath,
+  LEGACY_RETIREMENT_HEADERS,
+  LEGACY_RETIREMENT_PORTAL_URL,
+  resolveRetiredLegacySuccessor,
+} from "./legacy-retirement.js";
 import { evaluateKeyPermissions } from "./permissions.js";
 import { evaluatePlanEntitlement } from "./plans.js";
 import {
@@ -29,88 +34,8 @@ import {
   resolveLegacyExpensivePolicy,
 } from "./v1-routes.js";
 
-const PUBLIC_UNAUTHENTICATED_PATHS = new Set([
-  "/health",
-  "/ping",
-  "/robots.txt",
-  "/open-api.json",
-  "/ui",
-]);
-
-const ANONYMOUS_EDGE_CACHE_PATHS = new Set([
-  "/countries",
-  "/tags",
-  "/sales",
-  "/offers",
-  "/offers/genres",
-  "/offers/top-sellers",
-  "/offers/top-wishlisted",
-  "/offers/featured-discounts",
-  "/offers/upcoming",
-  "/offers/latest-achievements",
-  "/offers/latest-released",
-  "/collections/top-sellers",
-  "/free-games",
-  "/free-games/stats",
-  "/search/v2/search",
-  "/stats/homepage",
-  "/autocomplete",
-]);
-
-const LEGACY_SEARCH_PATH = "/search/v2/search";
-const LEGACY_SEARCH_ANON_MAX_LIMIT = 28;
-const LEGACY_SEARCH_ANON_MAX_PAGE = 10;
-const LEGACY_SEARCH_ANON_RPM = 20;
-const CACHE_BUSTER_ANON_RPM = 3;
-const LEGACY_SEARCH_ANON_CDN_TTL_SECONDS = 1800;
-const LEGACY_BUILDS_ANON_CDN_TTL_SECONDS = 900;
+const PUBLIC_UNAUTHENTICATED_PATHS = new Set(["/health", "/robots.txt"]);
 const SITEMAP_EDGE_TTL_SECONDS = 86_400;
-const DEVELOPER_PORTAL_URL = "https://devs.egdata.app";
-const LEGACY_SEARCH_DEPRECATION_HEADERS = {
-  Deprecation: "true",
-  Link: `<${DEVELOPER_PORTAL_URL}>; rel="successor-version"`,
-} as const;
-
-function parseLegacySearchNumber(raw: string | null): number | null {
-  if (raw === null) return null;
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  const parsed = Number(trimmed);
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
-function withLegacySearchDeprecationHeaders(response: Response): Response {
-  const headers = new Headers(response.headers);
-  if (!headers.has("deprecation")) {
-    headers.set("Deprecation", LEGACY_SEARCH_DEPRECATION_HEADERS.Deprecation);
-  }
-  if (!headers.has("link")) {
-    headers.set("Link", LEGACY_SEARCH_DEPRECATION_HEADERS.Link);
-  }
-  return new Response(response.body, {
-    status: response.status,
-    statusText: response.statusText,
-    headers,
-  });
-}
-
-function isAnonymousEdgeCacheBuildsPath(pathname: string): boolean {
-  return (
-    /^\/sandboxes\/[^/]+\/builds$/.test(pathname) ||
-    /^\/items\/[^/]+\/builds$/.test(pathname)
-  );
-}
-
-function isAnonymousEdgeCachePath(pathname: string): boolean {
-  return (
-    ANONYMOUS_EDGE_CACHE_PATHS.has(pathname) ||
-    isAnonymousEdgeCacheBuildsPath(pathname) ||
-    /^\/offers\/[a-f0-9]{24,36}$/i.test(pathname) ||
-    /^\/offers\/[^/]+\/(?:tops|assets|price|suggestions|builds|regional-price)$/.test(
-      pathname,
-    )
-  );
-}
 
 function normalizeRouteTemplate(
   pathname: string,
@@ -267,11 +192,7 @@ export async function handleEdgeApiProxy(
     });
     return response;
   };
-  const legacyQueryFilter = filterAllowedLegacyQueryParams(
-    upstreamPath,
-    reqUrl.search,
-  );
-  const effectiveSearch = legacyQueryFilter.filteredSearch;
+  const effectiveSearch = reqUrl.search;
 
   const forwardUnattributed = async () =>
     recordUnattributed(
@@ -289,8 +210,37 @@ export async function handleEdgeApiProxy(
     return forwardUnattributed();
   }
 
-  // 2. Allow unauthenticated health/docs/auth/sitemap endpoints
-  if (upstreamPath.endsWith("sitemap.xml")) {
+  // 1b. Retire all legacy endpoints outside the explicit active allowlist at the edge
+  // so scraper traffic never reaches KV, D1, Durable Objects, or the origin VM.
+  if (!isActiveLegacyRoute(upstreamPath, request.method)) {
+    const upperMethod = request.method.toUpperCase();
+    const successor = resolveRetiredLegacySuccessor(upstreamPath);
+    const message = successor
+      ? `This legacy endpoint has been retired. Migrate to ${successor} with a free API key at ${LEGACY_RETIREMENT_PORTAL_URL}.`
+      : `This legacy endpoint has been retired. See ${LEGACY_RETIREMENT_PORTAL_URL} for the supported /v1 API.`;
+    const response = edgeErrorJson(
+      410,
+      "LEGACY_ENDPOINT_RETIRED",
+      message,
+      originHeader,
+      {
+        ...LEGACY_RETIREMENT_HEADERS,
+        "Cache-Control": "public, max-age=300",
+        "CDN-Cache-Control": "public, max-age=300",
+      },
+      {
+        developerPortal: LEGACY_RETIREMENT_PORTAL_URL,
+        ...(successor ? { successor } : {}),
+      },
+    );
+    return recordUnattributed(
+      upperMethod === "HEAD" ? new Response(null, response) : response,
+      "legacy_endpoint_retired",
+    );
+  }
+
+  // 2. Allow unauthenticated health/robots/OG/auth/sitemap endpoints
+  if (isPublicLegacySitemapPath(upstreamPath)) {
     const { response, cacheStatus } = await fetchLegacyWithEdgeCache({
       request,
       ctx,
@@ -312,6 +262,7 @@ export async function handleEdgeApiProxy(
 
   if (
     PUBLIC_UNAUTHENTICATED_PATHS.has(upstreamPath) ||
+    isPublicLegacyOgPath(upstreamPath) ||
     upstreamPath.startsWith("/auth/")
   ) {
     return forwardUnattributed();
@@ -324,180 +275,6 @@ export async function handleEdgeApiProxy(
   if (!rawApiKey) {
     const trustedFirstParty = await isTrustedFirstPartyRequest(request, env);
     if (!requireKey || trustedFirstParty) {
-      const isLegacySearch = upstreamPath === LEGACY_SEARCH_PATH;
-      const upperMethod = request.method.toUpperCase();
-
-      if (isLegacySearch && !trustedFirstParty) {
-        if (upperMethod === "GET" || upperMethod === "HEAD") {
-          const requestedLimit = parseLegacySearchNumber(
-            reqUrl.searchParams.get("limit"),
-          );
-          if (
-            requestedLimit !== null &&
-            requestedLimit > LEGACY_SEARCH_ANON_MAX_LIMIT
-          ) {
-            const response = edgeErrorJson(
-              403,
-              "MIGRATE_TO_V1",
-              `Anonymous /search/v2/search is limited to limit<=${LEGACY_SEARCH_ANON_MAX_LIMIT} and page<=${LEGACY_SEARCH_ANON_MAX_PAGE}. For larger pages (up to 100), deep pagination, and slim payloads (fields=card), create a free API key at ${DEVELOPER_PORTAL_URL} and use /v1/search.`,
-              originHeader,
-              LEGACY_SEARCH_DEPRECATION_HEADERS,
-              {
-                developerPortal: DEVELOPER_PORTAL_URL,
-                successor: "/v1/search",
-                maxLimit: LEGACY_SEARCH_ANON_MAX_LIMIT,
-                maxPage: LEGACY_SEARCH_ANON_MAX_PAGE,
-              },
-            );
-            return recordUnattributed(
-              upperMethod === "HEAD" ? new Response(null, response) : response,
-              "legacy_search_limit_exceeded",
-            );
-          }
-
-          const requestedPage = parseLegacySearchNumber(
-            reqUrl.searchParams.get("page"),
-          );
-          if (
-            requestedPage !== null &&
-            requestedPage > LEGACY_SEARCH_ANON_MAX_PAGE
-          ) {
-            const response = edgeErrorJson(
-              403,
-              "MIGRATE_TO_V1",
-              `Anonymous /search/v2/search is limited to limit<=${LEGACY_SEARCH_ANON_MAX_LIMIT} and page<=${LEGACY_SEARCH_ANON_MAX_PAGE}. For larger pages (up to 100), deep pagination, and slim payloads (fields=card), create a free API key at ${DEVELOPER_PORTAL_URL} and use /v1/search.`,
-              originHeader,
-              LEGACY_SEARCH_DEPRECATION_HEADERS,
-              {
-                developerPortal: DEVELOPER_PORTAL_URL,
-                successor: "/v1/search",
-                maxLimit: LEGACY_SEARCH_ANON_MAX_LIMIT,
-                maxPage: LEGACY_SEARCH_ANON_MAX_PAGE,
-              },
-            );
-            return recordUnattributed(
-              upperMethod === "HEAD" ? new Response(null, response) : response,
-              "legacy_search_page_exceeded",
-            );
-          }
-        }
-
-        if (
-          (upperMethod === "GET" ||
-            upperMethod === "HEAD" ||
-            upperMethod === "POST") &&
-          env.RATE_LIMITER_LEGACY_SEARCH
-        ) {
-          let allowed = true;
-          try {
-            const outcome = await env.RATE_LIMITER_LEGACY_SEARCH.limit({
-              key: `legacy-search:${clientIp ?? "unknown"}`,
-            });
-            allowed = outcome.success;
-          } catch {
-            // Fail open if the edge rate limiter binding is transiently unavailable.
-          }
-          if (!allowed) {
-            const response = edgeErrorJson(
-              429,
-              "RATE_LIMITED",
-              `Anonymous /search/v2/search is limited to ${LEGACY_SEARCH_ANON_RPM} requests per minute. Create a free API key at ${DEVELOPER_PORTAL_URL} and migrate to /v1/search for higher quotas.`,
-              originHeader,
-              {
-                ...LEGACY_SEARCH_DEPRECATION_HEADERS,
-                "Retry-After": "60",
-                RateLimit: `limit=${LEGACY_SEARCH_ANON_RPM}, remaining=0, reset=60`,
-                "RateLimit-Policy": `${LEGACY_SEARCH_ANON_RPM};w=60`,
-              },
-              {
-                developerPortal: DEVELOPER_PORTAL_URL,
-                successor: "/v1/search",
-              },
-            );
-            return recordUnattributed(
-              upperMethod === "HEAD" ? new Response(null, response) : response,
-              "legacy_search_rate_limited",
-            );
-          }
-        }
-      }
-
-      if (
-        !trustedFirstParty &&
-        legacyQueryFilter.disallowedParams.length > 0 &&
-        env.RATE_LIMITER_CACHE_BUSTER
-      ) {
-        let allowed = true;
-        try {
-          const outcome = await env.RATE_LIMITER_CACHE_BUSTER.limit({
-            key: `cache-buster:${upstreamPath}:${clientIp ?? "unknown"}`,
-          });
-          allowed = outcome.success;
-        } catch {
-          // Fail open if the edge rate limiter binding is transiently unavailable.
-        }
-        if (!allowed) {
-          const successorSuffix = legacyQueryFilter.successorPath
-            ? ` and use ${legacyQueryFilter.successorPath}`
-            : "";
-          const response = edgeErrorJson(
-            429,
-            "CACHE_BUSTER_DETECTED",
-            `Repeated requests with unsupported query parameters on ${upstreamPath} are not allowed for anonymous traffic. Remove unsupported query parameters or create a free account and API key at ${DEVELOPER_PORTAL_URL}${successorSuffix}.`,
-            originHeader,
-            {
-              "Retry-After": "60",
-              RateLimit: `limit=${CACHE_BUSTER_ANON_RPM}, remaining=0, reset=60`,
-              "RateLimit-Policy": `${CACHE_BUSTER_ANON_RPM};w=60`,
-              Link: `<${DEVELOPER_PORTAL_URL}>; rel="successor-version"`,
-            },
-            {
-              developerPortal: DEVELOPER_PORTAL_URL,
-              ...(legacyQueryFilter.successorPath
-                ? { successor: legacyQueryFilter.successorPath }
-                : {}),
-              allowedQueryParams: legacyQueryFilter.allowedParams,
-              disallowedQueryParams: legacyQueryFilter.disallowedParams,
-            },
-          );
-          return recordUnattributed(
-            upperMethod === "HEAD" ? new Response(null, response) : response,
-            "cache_buster_detected",
-          );
-        }
-      }
-
-      if (isAnonymousEdgeCachePath(upstreamPath)) {
-        const minTtlSeconds =
-          isLegacySearch && !trustedFirstParty
-            ? LEGACY_SEARCH_ANON_CDN_TTL_SECONDS
-            : isAnonymousEdgeCacheBuildsPath(upstreamPath)
-              ? LEGACY_BUILDS_ANON_CDN_TTL_SECONDS
-              : undefined;
-        const { response, cacheStatus } = await fetchLegacyWithEdgeCache({
-          request,
-          ctx,
-          pathname: upstreamPath,
-          search: effectiveSearch,
-          anonymousPublic: true,
-          ...(minTtlSeconds !== undefined ? { minTtlSeconds } : {}),
-          fetchUpstream: (upstreamRequest) =>
-            forwardToUpstream(
-              upstreamRequest,
-              env,
-              upstreamPath,
-              effectiveSearch,
-              cfProps,
-            ),
-        });
-        return recordUnattributed(
-          isLegacySearch
-            ? withLegacySearchDeprecationHeaders(response)
-            : response,
-          "ok",
-          cacheStatus,
-        );
-      }
       return forwardUnattributed();
     }
 
@@ -880,17 +657,6 @@ export async function handleEdgeApiProxy(
     outHeaders.set(name, value);
   }
   outHeaders.set("X-Egdata-Key-Tier", entitlement.tier);
-  if (upstreamPath === LEGACY_SEARCH_PATH) {
-    if (!outHeaders.has("deprecation")) {
-      outHeaders.set(
-        "Deprecation",
-        LEGACY_SEARCH_DEPRECATION_HEADERS.Deprecation,
-      );
-    }
-    if (!outHeaders.has("link")) {
-      outHeaders.set("Link", LEGACY_SEARCH_DEPRECATION_HEADERS.Link);
-    }
-  }
   if (originHeader) {
     outHeaders.set("Access-Control-Allow-Origin", originHeader);
     outHeaders.set("Access-Control-Allow-Credentials", "true");

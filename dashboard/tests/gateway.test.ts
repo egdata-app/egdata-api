@@ -246,9 +246,9 @@ describe("HMAC session tokens and API key proxy cache preservation", () => {
         passThroughOnException: vi.fn(),
       } as unknown as ExecutionContext;
 
-      // 1. Unauthenticated request without first-party origin -> 401 at edge (no upstream fetch!)
+      // 1. Unauthenticated request on active legacy route without first-party token -> 401 at edge (no upstream fetch!)
       const unauthRes = await handleEdgeApiProxy(
-        new Request("https://api.egdata.app/offers/12345"),
+        new Request("https://api.egdata.app/offers/12345/reviews/permissions"),
         mockEnv,
         ctx,
       );
@@ -258,7 +258,7 @@ describe("HMAC session tokens and API key proxy cache preservation", () => {
 
       // 2. Authenticated request -> forwards upstream WITHOUT x-api-key header, preserving ETag
       const validRes = await handleEdgeApiProxy(
-        new Request("https://api.egdata.app/offers/12345", {
+        new Request("https://api.egdata.app/offers/12345/reviews/permissions", {
           headers: {
             "X-API-Key": rawKey,
             "If-None-Match": '"abc123"',

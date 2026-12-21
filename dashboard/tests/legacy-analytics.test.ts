@@ -31,18 +31,26 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("legacy gateway telemetry", () => {
   it.each([
-    ["/offers/0123456789abcdef01234567?country=ES", "GET", "false", ""],
-    ["/offers/0123456789abcdef01234567", "HEAD", "false", ""],
-    ["/graphql", "POST", "false", ""],
-    ["/free-games", "GET", "true", "https://egdata.app"],
+    [
+      "/offers/0123456789abcdef01234567/reviews/permissions?country=ES",
+      "GET",
+      "false",
+      "",
+    ],
+    [
+      "/offers/0123456789abcdef01234567/reviews/permissions",
+      "HEAD",
+      "false",
+      "",
+    ],
+    ["/offers/0123456789abcdef01234567/reviews", "POST", "false", ""],
+    ["/push/vapid-public-key", "GET", "true", "https://egdata.app"],
     ["/offers/123", "OPTIONS", "true", "https://example.com"],
     ["/health", "GET", "true", ""],
-    ["/ping", "GET", "true", ""],
     ["/robots.txt", "GET", "true", ""],
-    ["/open-api.json", "GET", "true", ""],
-    ["/ui", "GET", "true", ""],
-    ["/auth/callback?code=secret", "GET", "true", ""],
+    ["/auth/discord/callback?code=secret", "GET", "true", ""],
     ["/items-sitemap.xml", "GET", "true", ""],
+    ["/offers/0123456789abcdef01234567/og.webp", "GET", "true", ""],
   ])("records bypassed %s %s exactly once", async (path, method, requireKey, origin) => {
     const { env, writeDataPoint } = environment({
       REQUIRE_API_KEY: requireKey,
@@ -97,11 +105,49 @@ describe("legacy gateway telemetry", () => {
     expect(env.RATE_LIMITER_FREE.limit).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["/offers/0123456789abcdef01234567?country=ES", "GET"],
+    ["/graphql", "POST"],
+    ["/search/v2/search?query=game", "GET"],
+    ["/free-games", "GET"],
+    ["/ping", "GET"],
+  ])("records retired legacy %s %s edge blocks once without calling origin", async (path, method) => {
+    const { env, writeDataPoint } = environment();
+    const upstream = vi.fn();
+    vi.stubGlobal("fetch", upstream);
+    const result = await worker.fetch(
+      new Request(`https://api.egdata.app${path}`, {
+        method,
+        headers: {
+          "cf-connecting-ip": "192.0.2.4",
+          "user-agent": "Legacy scraper",
+        },
+      }),
+      env,
+      ctx,
+    );
+    expect(result.status).toBe(410);
+    expect(upstream).not.toHaveBeenCalled();
+    expect(writeDataPoint).toHaveBeenCalledOnce();
+    const point = writeDataPoint.mock.calls[0][0];
+    expect(point.indexes).toEqual([UNATTRIBUTED_LEGACY_ID]);
+    expect(point.blobs.slice(2, 7)).toEqual([
+      path.split("?")[0].replace("0123456789abcdef01234567", "{id}"),
+      method,
+      "410",
+      "EDGE_BLOCK",
+      "legacy_endpoint_retired",
+    ]);
+  });
+
   it("uses origin route templates, strips the local proxy prefix, and preserves conditional responses", async () => {
     const { env, writeDataPoint } = environment();
     const response = new Response(null, {
       status: 304,
-      headers: { "X-Route-Template": "/offers/{id}", ETag: '"etag"' },
+      headers: {
+        "X-Route-Template": "/offers/{id}/reviews/permissions",
+        ETag: '"etag"',
+      },
     });
     vi.stubGlobal(
       "fetch",
@@ -109,14 +155,16 @@ describe("legacy gateway telemetry", () => {
     );
     expect(
       await worker.fetch(
-        new Request("http://localhost:4002/proxy/offers/slug?secret=omitted"),
+        new Request(
+          "http://localhost:4002/proxy/offers/slug/reviews/permissions?secret=omitted",
+        ),
         env,
         ctx,
       ),
     ).toBe(response);
     expect(writeDataPoint).toHaveBeenCalledOnce();
     expect(writeDataPoint.mock.calls[0][0].blobs.slice(2, 7)).toEqual([
-      "/offers/{id}",
+      "/offers/{id}/reviews/permissions",
       "GET",
       "304",
       "REVALIDATED",
@@ -132,7 +180,7 @@ describe("legacy gateway telemetry", () => {
     const upstream = vi.fn();
     vi.stubGlobal("fetch", upstream);
     const response = await worker.fetch(
-      new Request("https://api.egdata.app/offers/123", {
+      new Request("https://api.egdata.app/offers/123/reviews/permissions", {
         headers: hasKey ? { "x-api-key": "egk_invalid-legacy-analytics" } : {},
       }),
       env,
@@ -164,7 +212,7 @@ describe("legacy gateway telemetry", () => {
       }),
     );
     const response = await worker.fetch(
-      new Request("https://api.egdata.app/offers/123"),
+      new Request("https://api.egdata.app/offers/123/reviews/permissions"),
       env,
       ctx,
     );
@@ -221,7 +269,7 @@ describe("legacy gateway telemetry", () => {
       vi.fn(async () => new Response("ok")),
     );
     const response = await worker.fetch(
-      new Request("https://api.egdata.app/offers/123", {
+      new Request("https://api.egdata.app/offers/123/reviews/permissions", {
         headers: { "x-api-key": `egk_legacy_analytics_${outcome}` },
       }),
       env,
@@ -254,7 +302,7 @@ describe("legacy gateway telemetry", () => {
       vi.fn(async () => new Response("ok")),
     );
     const response = await worker.fetch(
-      new Request("https://api.egdata.app/free-games"),
+      new Request("https://api.egdata.app/push/vapid-public-key"),
       env,
       ctx,
     );
