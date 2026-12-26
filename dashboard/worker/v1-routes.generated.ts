@@ -1423,5 +1423,45 @@ export const generatedV1Routes: GeneratedV1Route[] = [
       "GET"
     ],
     "scope": "catalog:read"
+  },
+  {
+    "operationId": "getPlayPool",
+    "path": "/v1/play/pool",
+    "methods": [
+      "GET"
+    ],
+    "scope": "catalog:read"
+  },
+  {
+    "operationId": "getPlayDaily",
+    "path": "/v1/play/daily",
+    "methods": [
+      "GET"
+    ],
+    "scope": "catalog:read"
+  },
+  {
+    "operationId": "submitPlayGuess",
+    "path": "/v1/play/guess",
+    "methods": [
+      "POST"
+    ],
+    "scope": "catalog:read"
+  },
+  {
+    "operationId": "getPlayStats",
+    "path": "/v1/play/stats",
+    "methods": [
+      "GET"
+    ],
+    "scope": "profiles:read"
+  },
+  {
+    "operationId": "syncPlayProgress",
+    "path": "/v1/play/sync",
+    "methods": [
+      "POST"
+    ],
+    "scope": "profiles:read"
   }
 ] as GeneratedV1Route[];

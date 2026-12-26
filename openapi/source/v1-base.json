@@ -101,6 +101,10 @@
       "description": "Editorial blog articles and Epic Games Store updates."
     },
     {
+      "name": "Play",
+      "description": "Daily EGDATA Play guessing game endpoints (Classic, Screenshot, and Emoji modes)."
+    },
+    {
       "name": "Native",
       "description": "Sitemaps and native image responses."
     }

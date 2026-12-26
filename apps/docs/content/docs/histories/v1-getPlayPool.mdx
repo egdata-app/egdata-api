@@ -1,0 +1,17 @@
+---
+title: v1 getPlayPool
+description: History for GET /v1/play/pool
+---
+
+`GET /v1/play/pool` — active. Recorded dates are not deployment dates.
+
+## 2026-12-26 — Add /v1/play/* endpoints for the EGDATA Play daily guessing game
+
+Record: [play-daily-v1](https://github.com/egdata-app/egdata-api/blob/main/changes/records/play-daily-v1.json).
+
+- **v1 GET /v1/play/pool** (getPlayPool; added; compatible)
+  - Before: No /v1 endpoint existed to expose the curated autocomplete pool for EGDATA Play.
+  - After: GET /v1/play/pool returns enabled entries from play_pool as lightweight &#123; offerId, title, thumbnail &#125; objects cached for 300 seconds, without exposing secret attributes or daily answers.
+  - Client action: None
+
+Verification: cd rust && cargo fmt --all -- --check; cd rust && cargo clippy --workspace --all-targets -- -D warnings; cd rust && cargo test --workspace; cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers; pnpm openapi:check; pnpm docs:check; pnpm release:check --base origin/main.

@@ -1679,6 +1679,21 @@
     },
     {
       "method": "GET",
+      "path": "/v1/play/daily",
+      "file": "rust/crates/egdata-routes-v1/src/play.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/play/pool",
+      "file": "rust/crates/egdata-routes-v1/src/play.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/play/stats",
+      "file": "rust/crates/egdata-routes-v1/src/play.rs"
+    },
+    {
+      "method": "GET",
       "path": "/v1/profiles/leaderboard",
       "file": "rust/crates/egdata-routes-v1/src/profiles.rs"
     },
@@ -1986,6 +2001,16 @@
       "method": "POST",
       "path": "/v1/offers/slugs",
       "file": "rust/crates/egdata-routes-v1/src/offers.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/play/guess",
+      "file": "rust/crates/egdata-routes-v1/src/play.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/play/sync",
+      "file": "rust/crates/egdata-routes-v1/src/play.rs"
     },
     {
       "method": "POST",

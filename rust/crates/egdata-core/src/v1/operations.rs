@@ -1,4 +1,4 @@
-//! Static metadata registry for all 171 `/v1` API operations.
+//! Static metadata registry for all 176 `/v1` API operations.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -1935,11 +1935,109 @@ fn blog_operations() -> Vec<V1OperationMetadata> {
     ]
 }
 
-/// Returns the complete static slice of all 171 `/v1` operations.
+fn play_operations() -> Vec<V1OperationMetadata> {
+    vec![
+        op(
+            "getPlayPool",
+            V1HttpMethod::Get,
+            "/v1/play/pool",
+            "List curated play pool entries",
+            &["Play"],
+            V1Scope::CatalogRead,
+            V1AuthMode::Key,
+        )
+        .desc("Returns the lightweight autocomplete list (`offerId`, `title`, `thumbnail`) for enabled games in the curated EGDATA Play pool. No secret attributes or daily answers are exposed."),
+        op(
+            "getPlayDaily",
+            V1HttpMethod::Get,
+            "/v1/play/daily",
+            "Get daily play puzzle state",
+            &["Play"],
+            V1Scope::CatalogRead,
+            V1AuthMode::Key,
+        )
+        .desc("Returns today's (or the requested UTC date's) puzzle number, initial/current mode clues, community solve counts, and authenticated user progress when a valid Better Auth session is supplied. Responses are never shared-cached.")
+        .params(vec![query_str(
+            "date",
+            "Optional UTC puzzle date in YYYY-MM-DD format bounded between the epoch date and today.",
+        )]),
+        op(
+            "submitPlayGuess",
+            V1HttpMethod::Post,
+            "/v1/play/guess",
+            "Submit a daily play guess",
+            &["Play"],
+            V1Scope::CatalogRead,
+            V1AuthMode::Key,
+        )
+        .desc("Evaluates a single guess server-side against the daily target for the requested mode (`classic`, `screenshot`, or `emoji`), persists progress when authenticated, and returns tile comparisons, unlocked clues, and reveal data on completion.")
+        .body(
+            true,
+            "Guess mode, offer ID, optional puzzle date, and optional guest previous guesses.",
+            json!({
+                "type": "object",
+                "required": ["mode", "offerId"],
+                "properties": {
+                    "mode": { "type": "string", "enum": ["classic", "screenshot", "emoji"] },
+                    "offerId": { "type": "string" },
+                    "date": { "type": "string" },
+                    "previousGuesses": { "type": "array", "items": { "type": "string" } }
+                },
+                "additionalProperties": false
+            }),
+        ),
+        op(
+            "getPlayStats",
+            V1HttpMethod::Get,
+            "/v1/play/stats",
+            "Get authenticated player play stats",
+            &["Play"],
+            V1Scope::ProfilesRead,
+            V1AuthMode::Key,
+        )
+        .desc("Returns per-mode streaks, win counts, guess distributions, and recent play history for the authenticated Better Auth user. Returns 401 SESSION_REQUIRED when unauthenticated."),
+        op(
+            "syncPlayProgress",
+            V1HttpMethod::Post,
+            "/v1/play/sync",
+            "Sync guest play history into user account",
+            &["Play"],
+            V1Scope::ProfilesRead,
+            V1AuthMode::Key,
+        )
+        .desc("Imports up to 30 guest puzzle rounds into the authenticated Better Auth user's account, skipping existing server records and recomputing exact streaks server-side. Returns 401 SESSION_REQUIRED when unauthenticated.")
+        .body(
+            true,
+            "Array of completed or in-progress guest puzzle rounds to import.",
+            json!({
+                "type": "object",
+                "required": ["entries"],
+                "properties": {
+                    "entries": {
+                        "type": "array",
+                        "maxItems": 30,
+                        "items": {
+                            "type": "object",
+                            "required": ["date", "mode", "guesses"],
+                            "properties": {
+                                "date": { "type": "string" },
+                                "mode": { "type": "string", "enum": ["classic", "screenshot", "emoji"] },
+                                "guesses": { "type": "array", "items": { "type": "string" } }
+                            }
+                        }
+                    }
+                },
+                "additionalProperties": false
+            }),
+        ),
+    ]
+}
+
+/// Returns the complete static slice of all 176 `/v1` operations.
 pub fn v1_operations() -> &'static [V1OperationMetadata] {
     static OPERATIONS: OnceLock<Vec<V1OperationMetadata>> = OnceLock::new();
     OPERATIONS.get_or_init(|| {
-        let mut ops = Vec::with_capacity(171);
+        let mut ops = Vec::with_capacity(176);
         ops.extend(system_operations());
         ops.extend(catalog_operations());
         ops.extend(offers_operations());
@@ -1962,6 +2060,7 @@ pub fn v1_operations() -> &'static [V1OperationMetadata] {
         ops.extend(assets_operations());
         ops.extend(hardware_operations());
         ops.extend(blog_operations());
+        ops.extend(play_operations());
 
         let mut ids = HashSet::new();
         let mut keys = HashSet::new();
@@ -2016,13 +2115,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_all_171_operations_registered_and_unique() {
+    fn test_all_176_operations_registered_and_unique() {
         let all = v1_operations();
-        assert_eq!(all.len(), 171);
+        assert_eq!(all.len(), 176);
 
         let public = v1_public_operations();
-        // 7 XML + 4 Image = 11 excluded -> 160 public operations
-        assert_eq!(public.len(), 160);
+        // 7 XML + 4 Image = 11 excluded -> 165 public operations
+        assert_eq!(public.len(), 165);
 
         let legacy_map = v1_operations_by_legacy_path();
         assert_eq!(

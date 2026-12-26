@@ -1735,6 +1735,11 @@ mod tests {
                     "/v1/blog",
                     "/v1/blog/sitemap.xml",
                     "/v1/blog/{slug}",
+                    "/v1/play/pool",
+                    "/v1/play/daily",
+                    "/v1/play/guess",
+                    "/v1/play/stats",
+                    "/v1/play/sync",
                 ] {
                     assert!(
                         paths.shift_remove(rust_only_path).is_some(),
@@ -1743,11 +1748,11 @@ mod tests {
                 }
                 let tags = node_body["tags"].as_array_mut().unwrap();
                 let before_tags = tags.len();
-                tags.retain(|tag| tag["name"] != "Blog");
+                tags.retain(|tag| tag["name"] != "Blog" && tag["name"] != "Play");
                 assert_eq!(
-                    tags.len() + 1,
+                    tags.len() + 2,
                     before_tags,
-                    "expected Rust OpenAPI document to include Blog tag"
+                    "expected Rust OpenAPI document to include Blog and Play tags"
                 );
                 let schemas = node_body["components"]["schemas"].as_object_mut().unwrap();
                 for rust_only_schema in [

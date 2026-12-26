@@ -2,6 +2,33 @@
 
 Generated from validated change records. Recorded dates are not deployment dates.
 
+## 2026-12-26 — Add /v1/play/* endpoints for the EGDATA Play daily guessing game
+
+Record: [play-daily-v1](https://github.com/egdata-app/egdata-api/blob/main/changes/records/play-daily-v1.json).
+
+- **v1 GET /v1/play/pool** (getPlayPool; added; compatible)
+  - Before: No /v1 endpoint existed to expose the curated autocomplete pool for EGDATA Play.
+  - After: GET /v1/play/pool returns enabled entries from play_pool as lightweight &#123; offerId, title, thumbnail &#125; objects cached for 300 seconds, without exposing secret attributes or daily answers.
+  - Client action: None
+- **v1 GET /v1/play/daily** (getPlayDaily; added; compatible)
+  - Before: No /v1 endpoint existed to serve daily EGDATA Play puzzle metadata, initial clues, or player progress.
+  - After: GET /v1/play/daily lazily materializes play_daily for the requested UTC date (defaulting to today, bounded between 2026-12-26 and today), returns puzzleNumber, nextResetAt, mode clues, community stats, and authenticated Better Auth user progress and streaks without ever leaking raw target IDs.
+  - Client action: None
+- **v1 POST /v1/play/guess** (submitPlayGuess; added; compatible)
+  - Before: No /v1 endpoint existed to evaluate daily EGDATA Play guesses server-side.
+  - After: POST /v1/play/guess evaluates a guess for classic (8 max), screenshot (6 max), or emoji (6 max) mode against the server-side daily target, returns tile comparisons, progressive hints, and reveal metadata on completion, persists progress and recomputes streaks for authenticated Better Auth users, and updates community counters.
+  - Client action: None
+- **v1 GET /v1/play/stats** (getPlayStats; added; compatible)
+  - Before: No /v1 endpoint existed to retrieve per-mode streaks and recent EGDATA Play history.
+  - After: GET /v1/play/stats requires a valid Better Auth session (401 SESSION_REQUIRED otherwise) and returns per-mode streak/distribution statistics from play_user_stats along with up to 30 recent play_user_progress records.
+  - Client action: None
+- **v1 POST /v1/play/sync** (syncPlayProgress; added; compatible)
+  - Before: No /v1 endpoint existed to import guest localStorage play history into an authenticated account.
+  - After: POST /v1/play/sync requires a valid Better Auth session (401 SESSION_REQUIRED otherwise), validates up to 30 guest puzzle rounds server-side against play_daily and play_pool, skips existing server rounds, persists new ones, and recomputes exact per-mode streaks.
+  - Client action: None
+
+Verification: cd rust && cargo fmt --all -- --check; cd rust && cargo clippy --workspace --all-targets -- -D warnings; cd rust && cargo test --workspace; cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers; pnpm openapi:check; pnpm docs:check; pnpm release:check --base origin/main.
+
 ## 2026-12-20 — Retire unused and v1-duplicated legacy endpoints at the API edge gateway (410 Gone)
 
 Record: [retire-legacy-gateway-endpoints](https://github.com/egdata-app/egdata-api/blob/main/changes/records/retire-legacy-gateway-endpoints.json).

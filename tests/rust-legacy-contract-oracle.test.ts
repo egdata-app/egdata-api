@@ -20,9 +20,14 @@ const RUST_ONLY_V1_PATHS = [
   "/v1/blog",
   "/v1/blog/sitemap.xml",
   "/v1/blog/{slug}",
+  "/v1/play/pool",
+  "/v1/play/daily",
+  "/v1/play/guess",
+  "/v1/play/stats",
+  "/v1/play/sync",
 ];
 
-const RUST_ONLY_V1_TAGS = ["Blog"];
+const RUST_ONLY_V1_TAGS = ["Blog", "Play"];
 
 const RUST_ONLY_V1_SCHEMAS = [
   "BlogArticleGame",

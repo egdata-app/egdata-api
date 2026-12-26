@@ -10,6 +10,7 @@ pub mod countries;
 pub mod error;
 pub mod hardware;
 pub mod localization;
+pub mod play;
 pub mod ports;
 pub mod pricing;
 pub mod radar;

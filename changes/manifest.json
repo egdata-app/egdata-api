@@ -2792,6 +2792,39 @@
     },
     {
       "apiVersion": "v1",
+      "operationId": "getPlayDaily",
+      "method": "GET",
+      "path": "/v1/play/daily",
+      "sources": [
+        "src/v1/router.ts",
+        "rust/crates/egdata-routes-v1/src/play.rs"
+      ],
+      "status": "active"
+    },
+    {
+      "apiVersion": "v1",
+      "operationId": "getPlayPool",
+      "method": "GET",
+      "path": "/v1/play/pool",
+      "sources": [
+        "src/v1/router.ts",
+        "rust/crates/egdata-routes-v1/src/play.rs"
+      ],
+      "status": "active"
+    },
+    {
+      "apiVersion": "v1",
+      "operationId": "getPlayStats",
+      "method": "GET",
+      "path": "/v1/play/stats",
+      "sources": [
+        "src/v1/router.ts",
+        "rust/crates/egdata-routes-v1/src/play.rs"
+      ],
+      "status": "active"
+    },
+    {
+      "apiVersion": "v1",
       "operationId": "getProfile",
       "method": "GET",
       "path": "/v1/profiles/{id}",
@@ -3897,9 +3930,106 @@
         "rust/crates/egdata-routes-v1/src/search.rs"
       ],
       "status": "active"
+    },
+    {
+      "apiVersion": "v1",
+      "operationId": "submitPlayGuess",
+      "method": "POST",
+      "path": "/v1/play/guess",
+      "sources": [
+        "src/v1/router.ts",
+        "rust/crates/egdata-routes-v1/src/play.rs"
+      ],
+      "status": "active"
+    },
+    {
+      "apiVersion": "v1",
+      "operationId": "syncPlayProgress",
+      "method": "POST",
+      "path": "/v1/play/sync",
+      "sources": [
+        "src/v1/router.ts",
+        "rust/crates/egdata-routes-v1/src/play.rs"
+      ],
+      "status": "active"
     }
   ],
   "records": [
+    {
+      "record": {
+        "id": "play-daily-v1",
+        "recordedDate": "2026-12-26",
+        "title": "Add /v1/play/* endpoints for the EGDATA Play daily guessing game",
+        "endpoints": [
+          {
+            "apiVersion": "v1",
+            "operationId": "getPlayPool",
+            "method": "GET",
+            "path": "/v1/play/pool",
+            "type": "added",
+            "compatibility": "compatible",
+            "before": "No /v1 endpoint existed to expose the curated autocomplete pool for EGDATA Play.",
+            "after": "GET /v1/play/pool returns enabled entries from play_pool as lightweight { offerId, title, thumbnail } objects cached for 300 seconds, without exposing secret attributes or daily answers.",
+            "clientAction": "None"
+          },
+          {
+            "apiVersion": "v1",
+            "operationId": "getPlayDaily",
+            "method": "GET",
+            "path": "/v1/play/daily",
+            "type": "added",
+            "compatibility": "compatible",
+            "before": "No /v1 endpoint existed to serve daily EGDATA Play puzzle metadata, initial clues, or player progress.",
+            "after": "GET /v1/play/daily lazily materializes play_daily for the requested UTC date (defaulting to today, bounded between 2026-12-26 and today), returns puzzleNumber, nextResetAt, mode clues, community stats, and authenticated Better Auth user progress and streaks without ever leaking raw target IDs.",
+            "clientAction": "None"
+          },
+          {
+            "apiVersion": "v1",
+            "operationId": "submitPlayGuess",
+            "method": "POST",
+            "path": "/v1/play/guess",
+            "type": "added",
+            "compatibility": "compatible",
+            "before": "No /v1 endpoint existed to evaluate daily EGDATA Play guesses server-side.",
+            "after": "POST /v1/play/guess evaluates a guess for classic (8 max), screenshot (6 max), or emoji (6 max) mode against the server-side daily target, returns tile comparisons, progressive hints, and reveal metadata on completion, persists progress and recomputes streaks for authenticated Better Auth users, and updates community counters.",
+            "clientAction": "None"
+          },
+          {
+            "apiVersion": "v1",
+            "operationId": "getPlayStats",
+            "method": "GET",
+            "path": "/v1/play/stats",
+            "type": "added",
+            "compatibility": "compatible",
+            "before": "No /v1 endpoint existed to retrieve per-mode streaks and recent EGDATA Play history.",
+            "after": "GET /v1/play/stats requires a valid Better Auth session (401 SESSION_REQUIRED otherwise) and returns per-mode streak/distribution statistics from play_user_stats along with up to 30 recent play_user_progress records.",
+            "clientAction": "None"
+          },
+          {
+            "apiVersion": "v1",
+            "operationId": "syncPlayProgress",
+            "method": "POST",
+            "path": "/v1/play/sync",
+            "type": "added",
+            "compatibility": "compatible",
+            "before": "No /v1 endpoint existed to import guest localStorage play history into an authenticated account.",
+            "after": "POST /v1/play/sync requires a valid Better Auth session (401 SESSION_REQUIRED otherwise), validates up to 30 guest puzzle rounds server-side against play_daily and play_pool, skips existing server rounds, persists new ones, and recomputes exact per-mode streaks.",
+            "clientAction": "None"
+          }
+        ],
+        "verification": [
+          "cd rust && cargo fmt --all -- --check",
+          "cd rust && cargo clippy --workspace --all-targets -- -D warnings",
+          "cd rust && cargo test --workspace",
+          "cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers",
+          "pnpm openapi:check",
+          "pnpm docs:check",
+          "pnpm release:check --base origin/main"
+        ]
+      },
+      "contentHash": "04d0a1d6a0ebd3c1a03afd559901bf7fbd471ead9c261892f4df74aa259f4f66",
+      "source": "changes/records/play-daily-v1.json"
+    },
     {
       "record": {
         "id": "retire-legacy-gateway-endpoints",
