@@ -20719,14 +20719,8 @@
         ],
         "responses": {
           "200": {
-            "description": "Native image",
+            "description": "Native WebP image",
             "content": {
-              "image/png": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              },
               "image/webp": {
                 "schema": {
                   "type": "string",

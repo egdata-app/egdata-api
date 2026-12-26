@@ -24,6 +24,7 @@ use egdata_core::{
     v1::{ProblemError, bad_request, not_found, require_json_content_type},
 };
 use serde_json::{Map, Value, json};
+use sha1::{Digest, Sha1};
 
 use super::{
     RouteGroup,
@@ -56,18 +57,34 @@ pub fn route_group(prefix: &str) -> RouteGroup {
         .post("/play/sync", sync_progress)
 }
 
-fn artwork_signing_secret(state: &AppState) -> &str {
-    state
-        .config
-        .v1_cursor_secret
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .or_else(|| {
-            let c = state.config.cookie_secret.trim();
-            (!c.is_empty()).then_some(c)
-        })
-        .unwrap_or(state.config.jwt_secret.as_str())
+const PLACEHOLDER_COOKIE_SECRET: &str = "your-32-char-secret-key";
+const PLACEHOLDER_JWT_SECRET: &str = "test-jwt-secret";
+
+fn artwork_signing_secret(state: &AppState) -> Result<&str, ProblemError> {
+    let is_prod = state.config.node_env.eq_ignore_ascii_case("production");
+    let candidates = [
+        state.config.v1_cursor_secret.as_deref(),
+        state.config.origin_auth_token.as_deref(),
+        state.config.v1_worker_token.as_deref(),
+        Some(state.config.cookie_secret.as_str()),
+        Some(state.config.jwt_secret.as_str()),
+    ];
+    for candidate in candidates.into_iter().flatten() {
+        let trimmed = candidate.trim();
+        if trimmed.is_empty()
+            || trimmed == PLACEHOLDER_COOKIE_SECRET
+            || trimmed == PLACEHOLDER_JWT_SECRET
+            || (is_prod && trimmed == egdata_core::v1::cursor::DEV_SECRET)
+        {
+            continue;
+        }
+        return Ok(trimmed);
+    }
+    Err(ProblemError::new(
+        503,
+        "PLAY_SIGNING_SECRET_UNAVAILABLE",
+        "Artwork clue signing is not configured on this origin.",
+    ))
 }
 
 fn request_id(request: &Request) -> String {
@@ -697,7 +714,7 @@ async fn get_daily(State(state): State<AppState>, request: Request) -> Response 
                         target,
                         eval.wrong_guesses,
                         eval.status != "playing",
-                        artwork_signing_secret(&state),
+                        artwork_signing_secret(&state)?,
                     )
                 } else {
                     eval.clues
@@ -719,7 +736,7 @@ async fn get_daily(State(state): State<AppState>, request: Request) -> Response 
                         target,
                         0,
                         false,
-                        artwork_signing_secret(&state),
+                        artwork_signing_secret(&state)?,
                     )
                 } else {
                     build_mode_clues(mode, target, 0)
@@ -972,7 +989,7 @@ async fn submit_guess(State(state): State<AppState>, request: Request) -> Respon
                 target,
                 eval.wrong_guesses,
                 completed_now,
-                artwork_signing_secret(&state),
+                artwork_signing_secret(&state)?,
             )
         } else {
             eval.clues
@@ -1235,6 +1252,10 @@ fn artwork_image_response(method: &Method, req_id: &str, bytes: Vec<u8>) -> Resp
     {
         headers.insert("x-request-id", val);
     }
+    let etag = format!("\"{}\"", hex::encode(Sha1::digest(&bytes)));
+    if let Ok(etag_val) = HeaderValue::from_str(&etag) {
+        headers.insert(header::ETAG, etag_val);
+    }
     let body = if *method == Method::HEAD {
         Body::empty()
     } else {
@@ -1264,14 +1285,14 @@ async fn get_artwork_image(State(state): State<AppState>, request: Request) -> R
                     None,
                 )
             })?;
-        let (date, stage) = verify_artwork_token(token, artwork_signing_secret(&state))
-            .ok_or_else(|| {
-                bad_request(
-                    "INVALID_IMAGE_TOKEN",
-                    "The supplied artwork token is invalid or tampered.",
-                    None,
-                )
-            })?;
+        let secret = artwork_signing_secret(&state)?;
+        let (date, stage) = verify_artwork_token(token, secret).ok_or_else(|| {
+            bad_request(
+                "INVALID_IMAGE_TOKEN",
+                "The supplied artwork token is invalid or tampered.",
+                None,
+            )
+        })?;
 
         let cache_key = format!("play:artwork:v1:{date}:{stage}");
         if let Ok(Some(cached)) = state.cache.get(&cache_key).await
@@ -1300,22 +1321,31 @@ async fn get_artwork_image(State(state): State<AppState>, request: Request) -> R
                 )
             })?;
         let entry = parse_pool_entry(&pool_doc).ok_or_else(internal_error)?;
-        let source_url = entry.artwork_url();
+        let source_url = entry.artwork_url().ok_or_else(|| {
+            not_found(
+                "PLAY_IMAGE_NOT_FOUND",
+                "The artwork for this puzzle is unavailable.",
+            )
+        })?;
         let crop = compute_artwork_crop(&date, &entry.offer_id, stage);
-        let html_with = render_artwork_crop_html(source_url, &crop);
-        let html_without = render_artwork_crop_html(None, &crop);
+        let html_with = render_artwork_crop_html(Some(source_url), &crop);
         let bytes = state
             .og
-            .render_image_with_cover(
+            .render_required_cover_image(
                 &html_with,
-                &html_without,
                 source_url,
                 PLAY_ARTWORK_WIDTH,
                 PLAY_ARTWORK_HEIGHT,
                 OgImageFormat::Webp,
             )
             .await
-            .map_err(|_| internal_error())?;
+            .map_err(|_| {
+                ProblemError::new(
+                    503,
+                    "PLAY_ARTWORK_UNAVAILABLE",
+                    "Could not load artwork image from upstream CDN.",
+                )
+            })?;
         let _ = state
             .cache
             .set(
@@ -2531,6 +2561,7 @@ mod tests {
 
     struct MockOgRenderer {
         calls: std::sync::atomic::AtomicUsize,
+        fail_required: std::sync::atomic::AtomicBool,
     }
 
     #[async_trait]
@@ -2563,6 +2594,22 @@ mod tests {
             );
             Ok(tag.into_bytes())
         }
+
+        async fn render_required_cover_image(
+            &self,
+            html_with_cover: &str,
+            cover_url: &str,
+            _width: u32,
+            _height: u32,
+            _format: OgImageFormat,
+        ) -> Result<Vec<u8>, CoreError> {
+            self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            if self.fail_required.load(std::sync::atomic::Ordering::SeqCst) {
+                return Err(CoreError::Upstream("cdn timeout".into()));
+            }
+            let tag = format!("RIFF:{}:{}:WEBP", cover_url, html_with_cover.len());
+            Ok(tag.into_bytes())
+        }
     }
 
     #[tokio::test]
@@ -2573,10 +2620,12 @@ mod tests {
         let mongo = Arc::new(MockPlayMongo::with_pool(docs));
         let og = Arc::new(MockOgRenderer {
             calls: std::sync::atomic::AtomicUsize::new(0),
+            fail_required: std::sync::atomic::AtomicBool::new(false),
         });
+        let cache = Arc::new(MockCache::default());
         let mut state = test_app_state(ApiConfig::default());
         state.mongo = mongo.clone();
-        state.cache = Arc::new(MockCache::default());
+        state.cache = cache.clone();
         state.session_verifier = Arc::new(MockSessionVerifier);
         state.og = og.clone();
         state.now = || Utc.with_ymd_and_hms(2026, 12, 27, 12, 0, 0).unwrap();
@@ -2609,7 +2658,7 @@ mod tests {
         assert_eq!(bad_body["code"], "INVALID_IMAGE_TOKEN");
 
         // Valid token before daily exists -> 404
-        let secret = artwork_signing_secret(&state);
+        let secret = artwork_signing_secret(&state).unwrap();
         let tok_missing_day = egdata_core::play::sign_artwork_token("2026-12-26", 0, secret);
         let (nf_status, _, nf_body) = read_response(
             app.clone()
@@ -2651,6 +2700,34 @@ mod tests {
             .unwrap()
             .to_string();
 
+        // Upstream CDN failure -> 503 PLAY_ARTWORK_UNAVAILABLE and nothing cached in Redis
+        og.fail_required
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        let (cdn_fail_status, cdn_fail_hdrs, cdn_fail_body) = read_response(
+            app.clone()
+                .oneshot(
+                    req("GET", &format!("/v1/play/image?t={tok0}"))
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(cdn_fail_status, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(cdn_fail_body["code"], "PLAY_ARTWORK_UNAVAILABLE");
+        assert_eq!(cdn_fail_hdrs["cache-control"], "private, no-store");
+        assert!(
+            cache
+                .get("play:artwork:v1:2026-12-27:0")
+                .await
+                .unwrap()
+                .is_none()
+        );
+        og.fail_required
+            .store(false, std::sync::atomic::Ordering::SeqCst);
+        let calls_after_fail = og.calls.load(std::sync::atomic::Ordering::SeqCst);
+
         // Disable the target in play_pool; image rendering must still work!
         mongo
             .update_one(
@@ -2678,9 +2755,13 @@ mod tests {
             "private, max-age=86400, immutable"
         );
         assert_eq!(resp1.headers()[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
+        let get_etag = resp1.headers()[header::ETAG].to_str().unwrap().to_string();
         let bytes1 = resp1.into_body().collect().await.unwrap().to_bytes();
         assert!(bytes1.starts_with(b"RIFF:"));
-        assert_eq!(og.calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+        assert_eq!(
+            og.calls.load(std::sync::atomic::Ordering::SeqCst),
+            calls_after_fail + 1
+        );
 
         // Second request hits Redis cache and skips renderer
         let resp2 = app
@@ -2695,9 +2776,12 @@ mod tests {
         assert_eq!(resp2.status(), StatusCode::OK);
         let bytes2 = resp2.into_body().collect().await.unwrap().to_bytes();
         assert_eq!(bytes1, bytes2);
-        assert_eq!(og.calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+        assert_eq!(
+            og.calls.load(std::sync::atomic::Ordering::SeqCst),
+            calls_after_fail + 1
+        );
 
-        // HEAD returns 200 with empty body
+        // HEAD returns 200 with empty body and identical ETag; conditional HEAD returns 304
         let head_resp = app
             .clone()
             .oneshot(
@@ -2708,8 +2792,55 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(head_resp.status(), StatusCode::OK);
+        assert_eq!(head_resp.headers()[header::ETAG], get_etag.as_str());
         let head_bytes = head_resp.into_body().collect().await.unwrap().to_bytes();
         assert!(head_bytes.is_empty());
+
+        let head_304 = app
+            .clone()
+            .oneshot(
+                req("HEAD", &format!("/v1/play/image?t={tok0}"))
+                    .header(header::IF_NONE_MATCH, &get_etag)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(head_304.status(), StatusCode::NOT_MODIFIED);
+
+        // Missing artwork URL on a stored target returns 404 PLAY_IMAGE_NOT_FOUND
+        let tok_stage1 = egdata_core::play::sign_artwork_token("2026-12-27", 1, secret);
+        mongo
+            .update_one(
+                PLAY_POOL_COLLECTION,
+                doc! { "_id": &shot_target },
+                doc! { "$set": { "keyImage": Bson::Null, "screenshots": [], "thumbnail": Bson::Null } },
+                false,
+            )
+            .await
+            .unwrap();
+        let (no_art_status, _, no_art_body) = read_response(
+            app.clone()
+                .oneshot(
+                    req("GET", &format!("/v1/play/image?t={tok_stage1}"))
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(no_art_status, StatusCode::NOT_FOUND);
+        assert_eq!(no_art_body["code"], "PLAY_IMAGE_NOT_FOUND");
+        mongo
+            .update_one(
+                PLAY_POOL_COLLECTION,
+                doc! { "_id": &shot_target },
+                doc! { "$set": { "keyImage": format!("https://cdn.example/{shot_target}-wide.jpg") } },
+                false,
+            )
+            .await
+            .unwrap();
 
         // Re-enable target and verify winning unlocks stage 6 full reveal token
         mongo
@@ -2749,6 +2880,39 @@ mod tests {
         assert_eq!(
             win_body["data"]["reveal"]["keyImage"],
             format!("https://cdn.example/{shot_target}-wide.jpg")
+        );
+    }
+
+    #[test]
+    fn artwork_signing_secret_fails_closed_on_defaults_and_prod_dev_secret() {
+        let mut cfg = ApiConfig {
+            v1_cursor_secret: None,
+            origin_auth_token: None,
+            v1_worker_token: None,
+            cookie_secret: PLACEHOLDER_COOKIE_SECRET.into(),
+            jwt_secret: PLACEHOLDER_JWT_SECRET.into(),
+            ..Default::default()
+        };
+        let state = test_app_state(cfg.clone());
+        let err = artwork_signing_secret(&state).unwrap_err();
+        assert_eq!(err.status, 503);
+        assert_eq!(err.code, "PLAY_SIGNING_SECRET_UNAVAILABLE");
+
+        // DEV_SECRET is rejected in production mode.
+        cfg.node_env = "production".into();
+        cfg.v1_cursor_secret = Some(egdata_core::v1::cursor::DEV_SECRET.into());
+        let prod_state = test_app_state(cfg.clone());
+        assert_eq!(
+            artwork_signing_secret(&prod_state).unwrap_err().code,
+            "PLAY_SIGNING_SECRET_UNAVAILABLE"
+        );
+
+        // Real origin_auth_token succeeds even when v1_cursor_secret is DEV_SECRET in prod.
+        cfg.origin_auth_token = Some("prod-random-origin-secret-value-123".into());
+        let ok_state = test_app_state(cfg);
+        assert_eq!(
+            artwork_signing_secret(&ok_state).unwrap(),
+            "prod-random-origin-secret-value-123"
         );
     }
 }

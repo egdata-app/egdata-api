@@ -68,10 +68,18 @@ fn success_response(operation: &V1OperationMetadata) -> Value {
             json!({"description": "Streamed NDJSON, one object per requested root.",
             "content": {"application/x-ndjson": {"schema": {"type": "string"}}}})
         }
-        Some(V1ResponseKind::Image) => json!({"description": "Native image", "content": {
-            "image/png": {"schema": {"type": "string", "format": "binary"}},
-            "image/webp": {"schema": {"type": "string", "format": "binary"}}
-        }}),
+        Some(V1ResponseKind::Image) => {
+            if operation.operation_id == "getPlayArtworkImage" {
+                json!({"description": "Native WebP image", "content": {
+                    "image/webp": {"schema": {"type": "string", "format": "binary"}}
+                }})
+            } else {
+                json!({"description": "Native image", "content": {
+                    "image/png": {"schema": {"type": "string", "format": "binary"}},
+                    "image/webp": {"schema": {"type": "string", "format": "binary"}}
+                }})
+            }
+        }
         _ => {
             let mut meta =
                 json!({"type": "object", "additionalProperties": true, "properties": {}});
@@ -301,11 +309,16 @@ mod tests {
     #[test]
     fn generated_operations_match_the_entire_typescript_contract() {
         let expected = serde_json::from_str(CANONICAL_V1).unwrap();
-        let differences = contract_differences(&expected, &build_v1_document());
+        let built = build_v1_document();
+        let differences = contract_differences(&expected, &built);
         assert!(differences.is_empty(), "{}", differences.join("\n"));
         assert_eq!(v1_operations().len(), 177);
+        let artwork_content =
+            &built["paths"]["/v1/play/image"]["get"]["responses"]["200"]["content"];
+        assert!(artwork_content.get("image/webp").is_some());
+        assert!(artwork_content.get("image/png").is_none());
         let expected_bytes = serde_json::to_vec(&expected).unwrap();
-        let actual_bytes = serde_json::to_vec(&build_v1_document()).unwrap();
+        let actual_bytes = serde_json::to_vec(&built).unwrap();
         assert!(
             expected_bytes == actual_bytes,
             "JSON byte order must also match for ETag parity"

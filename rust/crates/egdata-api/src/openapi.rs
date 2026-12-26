@@ -130,16 +130,16 @@ mod tests {
         assert!(
             run(&["generate-openapi", "--check"])
                 .unwrap()
-                .contains("176 operations match")
+                .contains("177 operations match")
         );
         assert!(
             run(&["generate-openapi", "--check", "--require-handlers"])
                 .unwrap()
-                .contains("176 operations match")
+                .contains("177 operations match")
         );
         let inventory: Value =
             serde_json::from_str(&run(&["generate-openapi", "--inventory"]).unwrap()).unwrap();
-        assert_eq!(inventory["documented"], 176);
+        assert_eq!(inventory["documented"], 177);
         let legacy: Value =
             serde_json::from_str(&run(&["generate-openapi", "--legacy-inventory"]).unwrap())
                 .unwrap();

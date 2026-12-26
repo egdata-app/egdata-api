@@ -179,7 +179,7 @@ impl PlayPoolEntry {
         }
         match mode {
             PlayMode::Classic => true,
-            PlayMode::Screenshot => self.key_image.is_some() || !self.screenshots.is_empty(),
+            PlayMode::Screenshot => self.artwork_url().is_some(),
             PlayMode::Emoji => self.emojis.len() >= 4,
         }
     }
@@ -1359,5 +1359,13 @@ mod tests {
             reveal_payload(&entry)["keyImage"],
             "https://cdn.example/secret-game-wide.jpg"
         );
+
+        // Blank/whitespace image fields must not make an entry eligible for Screenshot/Artwork mode.
+        let mut blank_art = sample_entry("blank-art", "Blank Art");
+        blank_art.key_image = Some("   ".into());
+        blank_art.screenshots = vec!["".into(), "  ".into()];
+        blank_art.thumbnail = None;
+        assert!(blank_art.artwork_url().is_none());
+        assert!(!blank_art.is_eligible_for(PlayMode::Screenshot));
     }
 }
