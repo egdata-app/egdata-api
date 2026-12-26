@@ -575,12 +575,7 @@ pub fn evaluate_simple_guess(guess: &PlayPoolEntry, target: &PlayPoolEntry) -> V
 pub fn build_mode_clues(mode: PlayMode, target: &PlayPoolEntry, wrong_guesses: usize) -> Value {
     match mode {
         PlayMode::Classic => {
-            let developer = if wrong_guesses >= 3 {
-                target.developer.as_deref()
-            } else {
-                None
-            };
-            let tech_hint = if wrong_guesses >= 5 {
+            let tech_hint = if wrong_guesses >= 3 {
                 Some(json!({
                     "engine": target.engine,
                     "techHighlights": target.tech_highlights,
@@ -588,9 +583,14 @@ pub fn build_mode_clues(mode: PlayMode, target: &PlayPoolEntry, wrong_guesses: u
             } else {
                 None
             };
+            let emoji_hint = if wrong_guesses >= 5 && !target.emojis.is_empty() {
+                Some(&target.emojis[..target.emojis.len().min(2)])
+            } else {
+                None
+            };
             json!({
-                "developer": developer,
                 "techHint": tech_hint,
+                "emojiHint": emoji_hint,
             })
         }
         PlayMode::Screenshot => {
@@ -1195,16 +1195,22 @@ mod tests {
         let target = sample_entry("t", "Target");
         let wrong = sample_entry("w", "Wrong");
 
-        assert!(build_mode_clues(PlayMode::Classic, &target, 2)["developer"].is_null());
-        assert_eq!(
-            build_mode_clues(PlayMode::Classic, &target, 3)["developer"],
-            "Avalanche Software"
-        );
-        assert!(build_mode_clues(PlayMode::Classic, &target, 4)["techHint"].is_null());
-        assert_eq!(
-            build_mode_clues(PlayMode::Classic, &target, 5)["techHint"]["engine"],
-            "Unreal"
-        );
+        let classic_2 = build_mode_clues(PlayMode::Classic, &target, 2);
+        assert!(classic_2.get("developer").is_none());
+        assert!(classic_2["techHint"].is_null());
+        assert!(classic_2["emojiHint"].is_null());
+
+        let classic_3 = build_mode_clues(PlayMode::Classic, &target, 3);
+        assert!(classic_3.get("developer").is_none());
+        assert_eq!(classic_3["techHint"]["engine"], "Unreal");
+        assert!(classic_3["emojiHint"].is_null());
+
+        assert!(build_mode_clues(PlayMode::Classic, &target, 4)["emojiHint"].is_null());
+
+        let classic_5 = build_mode_clues(PlayMode::Classic, &target, 5);
+        assert!(classic_5.get("developer").is_none());
+        assert_eq!(classic_5["techHint"]["engine"], "Unreal");
+        assert_eq!(classic_5["emojiHint"], json!(["🚂", "🦉"]));
 
         let shot_clues = build_mode_clues(PlayMode::Screenshot, &target, 0);
         assert_eq!(shot_clues["screenshots"].as_array().unwrap().len(), 0);

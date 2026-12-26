@@ -21,6 +21,21 @@ Record: [play-artwork-zoom](https://github.com/egdata-app/egdata-api/blob/main/c
 
 Verification: cd rust && cargo clippy --workspace --all-targets -- -D warnings; cd rust && cargo test -p egdata-core && cargo test -p egdata-infra && cargo test -p egdata-routes-v1 --lib; cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers; pnpm openapi:check; pnpm docs:check; pnpm release:check --base origin/main.
 
+## 2026-12-26 — Replace Classic mode developer hint with Engine & Tech and Emoji clues
+
+Record: [play-classic-hints](https://github.com/egdata-app/egdata-api/blob/main/changes/records/play-classic-hints.json).
+
+- **v1 GET /v1/play/daily** (getPlayDaily; changed; breaking)
+  - Before: Classic mode clues unlocked `developer` after 3 misses and `techHint` after 5 misses.
+  - After: Classic mode clues remove `developer` (preventing trivial Ctrl+K catalog lookups), move `techHint` (Engine & Tech) up to miss 3, and add `emojiHint` (first 2 thematic emojis) at miss 5. `developer` remains in the completed `reveal` payload.
+  - Client action: Stop reading `modes.classic.clues.developer`; read `techHint` (unlocks at miss 3) and `emojiHint` (unlocks at miss 5).
+- **v1 POST /v1/play/guess** (submitPlayGuess; changed; breaking)
+  - Before: Classic mode guess responses unlocked `clues.developer` after 3 misses and `clues.techHint` after 5 misses.
+  - After: Classic mode guess responses remove `clues.developer`, move `clues.techHint` up to miss 3, and add `clues.emojiHint` (first 2 thematic emojis) at miss 5. `developer` remains in the completed `reveal` payload.
+  - Client action: Stop reading `clues.developer`; read `clues.techHint` (unlocks at miss 3) and `clues.emojiHint` (unlocks at miss 5).
+
+Verification: cd rust && cargo clippy --workspace --all-targets -- -D warnings; cd rust && cargo test -p egdata-core && cargo test -p egdata-routes-v1 --lib; pnpm openapi:check; pnpm docs:check; pnpm release:check --base origin/main.
+
 ## 2026-12-26 — Add /v1/play/* endpoints for the EGDATA Play daily guessing game
 
 Record: [play-daily-v1](https://github.com/egdata-app/egdata-api/blob/main/changes/records/play-daily-v1.json).

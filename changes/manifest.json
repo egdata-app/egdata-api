@@ -4020,6 +4020,46 @@
     },
     {
       "record": {
+        "id": "play-classic-hints",
+        "recordedDate": "2026-12-26",
+        "title": "Replace Classic mode developer hint with Engine & Tech and Emoji clues",
+        "endpoints": [
+          {
+            "apiVersion": "v1",
+            "operationId": "getPlayDaily",
+            "method": "GET",
+            "path": "/v1/play/daily",
+            "type": "changed",
+            "compatibility": "breaking",
+            "before": "Classic mode clues unlocked `developer` after 3 misses and `techHint` after 5 misses.",
+            "after": "Classic mode clues remove `developer` (preventing trivial Ctrl+K catalog lookups), move `techHint` (Engine & Tech) up to miss 3, and add `emojiHint` (first 2 thematic emojis) at miss 5. `developer` remains in the completed `reveal` payload.",
+            "clientAction": "Stop reading `modes.classic.clues.developer`; read `techHint` (unlocks at miss 3) and `emojiHint` (unlocks at miss 5)."
+          },
+          {
+            "apiVersion": "v1",
+            "operationId": "submitPlayGuess",
+            "method": "POST",
+            "path": "/v1/play/guess",
+            "type": "changed",
+            "compatibility": "breaking",
+            "before": "Classic mode guess responses unlocked `clues.developer` after 3 misses and `clues.techHint` after 5 misses.",
+            "after": "Classic mode guess responses remove `clues.developer`, move `clues.techHint` up to miss 3, and add `clues.emojiHint` (first 2 thematic emojis) at miss 5. `developer` remains in the completed `reveal` payload.",
+            "clientAction": "Stop reading `clues.developer`; read `clues.techHint` (unlocks at miss 3) and `clues.emojiHint` (unlocks at miss 5)."
+          }
+        ],
+        "verification": [
+          "cd rust && cargo clippy --workspace --all-targets -- -D warnings",
+          "cd rust && cargo test -p egdata-core && cargo test -p egdata-routes-v1 --lib",
+          "pnpm openapi:check",
+          "pnpm docs:check",
+          "pnpm release:check --base origin/main"
+        ]
+      },
+      "contentHash": "845af4fa55cadb04872ac252d3f912f4bab3a5fea7bad281e71ef06f0c2b7dda",
+      "source": "changes/records/play-classic-hints.json"
+    },
+    {
+      "record": {
         "id": "play-daily-v1",
         "recordedDate": "2026-12-26",
         "title": "Add /v1/play/* endpoints for the EGDATA Play daily guessing game",
