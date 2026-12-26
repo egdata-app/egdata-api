@@ -501,6 +501,33 @@ async fn increment_daily_community_stats(
         .await;
 }
 
+fn conflict_from_existing_progress(existing: Option<&Document>, offer_id: &str) -> ProblemError {
+    if let Some(doc) = existing {
+        if doc.get_str("status").ok() != Some("playing") {
+            return ProblemError::new(
+                409,
+                "ROUND_COMPLETED",
+                "This round has already been completed.",
+            );
+        }
+        if bson_string_vec(doc.get("guesses"))
+            .iter()
+            .any(|id| id == offer_id)
+        {
+            return ProblemError::new(
+                409,
+                "DUPLICATE_GUESS",
+                "This offer has already been guessed in the current round.",
+            );
+        }
+    }
+    ProblemError::new(
+        409,
+        "CONCURRENT_GUESS",
+        "Another guess was submitted concurrently; refresh and retry.",
+    )
+}
+
 async fn read_json_body(request: Request) -> Result<Value, ProblemError> {
     require_json_content_type(
         request
@@ -689,50 +716,56 @@ async fn submit_guess(State(state): State<AppState>, request: Request) -> Respon
         let target_id = daily.targets.get(mode);
         let target = by_id.get(target_id).copied().ok_or_else(internal_error)?;
 
-        let mut prior_ids: Vec<String> = if let Some(uid) = user_id.as_deref() {
-            let pid = progress_id(uid, &daily.date, mode);
-            let existing = state
-                .mongo
-                .find_one(PLAY_PROGRESS_COLLECTION, doc! { "_id": pid }, None)
-                .await
-                .map_err(|_| internal_error())?;
-            existing
-                .as_ref()
-                .map(|d| bson_string_vec(d.get("guesses")))
-                .unwrap_or_default()
-        } else if let Some(arr) = body.get("previousGuesses") {
-            let items = arr.as_array().ok_or_else(|| {
-                bad_request(
-                    "INVALID_PREVIOUS_GUESSES",
-                    "The `previousGuesses` field must be an array of offer IDs.",
-                    None,
-                )
-            })?;
-            let mut ids = Vec::with_capacity(items.len());
-            let mut seen = HashSet::new();
-            for item in items {
-                let id = item.as_str().map(str::trim).ok_or_else(|| {
+        let (had_existing, prior_attempts, mut prior_ids): (bool, usize, Vec<String>) =
+            if let Some(uid) = user_id.as_deref() {
+                let pid = progress_id(uid, &daily.date, mode);
+                let existing = state
+                    .mongo
+                    .find_one(PLAY_PROGRESS_COLLECTION, doc! { "_id": pid }, None)
+                    .await
+                    .map_err(|_| internal_error())?;
+                if let Some(doc) = existing.as_ref() {
+                    let ids = bson_string_vec(doc.get("guesses"));
+                    let attempts = bson_u64(doc.get("attempts"))
+                        .map(|n| n as usize)
+                        .unwrap_or(ids.len());
+                    (true, attempts, ids)
+                } else {
+                    (false, 0, Vec::new())
+                }
+            } else if let Some(arr) = body.get("previousGuesses") {
+                let items = arr.as_array().ok_or_else(|| {
                     bad_request(
                         "INVALID_PREVIOUS_GUESSES",
-                        "Each entry in `previousGuesses` must be a string offer ID.",
+                        "The `previousGuesses` field must be an array of offer IDs.",
                         None,
                     )
                 })?;
-                if !by_id.contains_key(id) {
-                    return Err(bad_request(
-                        "INVALID_PREVIOUS_GUESSES",
-                        "All `previousGuesses` entries must be in the active play pool.",
-                        None,
-                    ));
+                let mut ids = Vec::with_capacity(items.len());
+                let mut seen = HashSet::new();
+                for item in items {
+                    let id = item.as_str().map(str::trim).ok_or_else(|| {
+                        bad_request(
+                            "INVALID_PREVIOUS_GUESSES",
+                            "Each entry in `previousGuesses` must be a string offer ID.",
+                            None,
+                        )
+                    })?;
+                    if !by_id.contains_key(id) {
+                        return Err(bad_request(
+                            "INVALID_PREVIOUS_GUESSES",
+                            "All `previousGuesses` entries must be in the active play pool.",
+                            None,
+                        ));
+                    }
+                    if seen.insert(id.to_string()) {
+                        ids.push(id.to_string());
+                    }
                 }
-                if seen.insert(id.to_string()) {
-                    ids.push(id.to_string());
-                }
-            }
-            ids
-        } else {
-            Vec::new()
-        };
+                (false, 0, ids)
+            } else {
+                (false, 0, Vec::new())
+            };
 
         let prior_entries: Vec<&PlayPoolEntry> = prior_ids
             .iter()
@@ -754,6 +787,7 @@ async fn submit_guess(State(state): State<AppState>, request: Request) -> Respon
             ));
         }
 
+        let submitted_offer_id = offer_id.clone();
         prior_ids.push(offer_id);
         let all_entries: Vec<&PlayPoolEntry> = prior_ids
             .iter()
@@ -778,19 +812,46 @@ async fn submit_guess(State(state): State<AppState>, request: Request) -> Respon
             if completed_now {
                 set_doc.insert("completedAt", now_bson);
             }
-            state
-                .mongo
-                .update_one(
-                    PLAY_PROGRESS_COLLECTION,
-                    doc! { "_id": pid },
-                    doc! {
-                        "$set": set_doc,
-                        "$setOnInsert": { "createdAt": now_bson },
-                    },
-                    true,
-                )
-                .await
-                .map_err(|_| internal_error())?;
+
+            let transitioned = if !had_existing {
+                let mut new_doc = set_doc;
+                new_doc.insert("_id", &pid);
+                new_doc.insert("createdAt", now_bson);
+                state
+                    .mongo
+                    .insert_one(PLAY_PROGRESS_COLLECTION, new_doc)
+                    .await
+                    .is_ok()
+            } else {
+                let filter = doc! {
+                    "_id": &pid,
+                    "status": "playing",
+                    "attempts": prior_attempts as i64,
+                };
+                let modified = state
+                    .mongo
+                    .update_one(
+                        PLAY_PROGRESS_COLLECTION,
+                        filter,
+                        doc! { "$set": set_doc },
+                        false,
+                    )
+                    .await
+                    .map_err(|_| internal_error())?;
+                modified == 1
+            };
+
+            if !transitioned {
+                let latest = state
+                    .mongo
+                    .find_one(PLAY_PROGRESS_COLLECTION, doc! { "_id": &pid }, None)
+                    .await
+                    .map_err(|_| internal_error())?;
+                return Err(conflict_from_existing_progress(
+                    latest.as_ref(),
+                    &submitted_offer_id,
+                ));
+            }
 
             if completed_now {
                 increment_daily_community_stats(&state, &daily.date, mode, won, eval.attempts)
@@ -800,10 +861,7 @@ async fn submit_guess(State(state): State<AppState>, request: Request) -> Respon
                 Value::Null
             }
         } else {
-            if completed_now {
-                increment_daily_community_stats(&state, &daily.date, mode, won, eval.attempts)
-                    .await;
-            }
+            // Guest requests are stateless and unpersisted, so they never mutate community counters.
             Value::Null
         };
 
@@ -990,31 +1048,41 @@ async fn sync_progress(State(state): State<AppState>, request: Request) -> Respo
             let eval = evaluate_guess_history(mode, target, &guess_entries);
             valid_ids.truncate(eval.attempts);
 
-            let mut set_doc = doc! {
+            let mut new_doc = doc! {
+                "_id": &pid,
                 "userId": &user_id,
                 "date": &date_str,
                 "mode": mode.as_str(),
                 "guesses": &valid_ids,
                 "status": eval.status,
                 "attempts": eval.attempts as i64,
+                "createdAt": now_bson,
                 "updatedAt": now_bson,
             };
             if eval.status != "playing" {
-                set_doc.insert("completedAt", now_bson);
+                new_doc.insert("completedAt", now_bson);
             }
-            state
+            if state
                 .mongo
-                .update_one(
-                    PLAY_PROGRESS_COLLECTION,
-                    doc! { "_id": pid },
-                    doc! {
-                        "$set": set_doc,
-                        "$setOnInsert": { "createdAt": now_bson },
-                    },
-                    true,
-                )
+                .insert_one(PLAY_PROGRESS_COLLECTION, new_doc)
                 .await
-                .map_err(|_| internal_error())?;
+                .is_err()
+            {
+                // Another concurrent sync or live guess inserted this round first.
+                skipped += 1;
+                continue;
+            }
+
+            if eval.status != "playing" {
+                increment_daily_community_stats(
+                    &state,
+                    &date_str,
+                    mode,
+                    eval.status == "won",
+                    eval.attempts,
+                )
+                .await;
+            }
 
             synced += 1;
             touched_modes.insert(mode);
@@ -1074,6 +1142,7 @@ mod tests {
     #[derive(Default)]
     struct MockPlayMongo {
         cols: Mutex<HashMap<String, Vec<Document>>>,
+        progress_read_barrier: Mutex<Option<(Arc<tokio::sync::Barrier>, usize)>>,
     }
 
     impl MockPlayMongo {
@@ -1082,7 +1151,12 @@ mod tests {
             cols.insert(PLAY_POOL_COLLECTION.to_string(), docs);
             Self {
                 cols: Mutex::new(cols),
+                progress_read_barrier: Mutex::new(None),
             }
+        }
+
+        fn arm_progress_barrier(&self, barrier: Arc<tokio::sync::Barrier>) {
+            *self.progress_read_barrier.lock().unwrap() = Some((barrier, 2));
         }
     }
 
@@ -1168,10 +1242,28 @@ mod tests {
             filter: Document,
             _projection: Option<Document>,
         ) -> Result<Option<Document>, CoreError> {
-            let cols = self.cols.lock().unwrap();
-            Ok(cols
-                .get(collection)
-                .and_then(|rows| rows.iter().find(|d| doc_matches(d, &filter)).cloned()))
+            let found = {
+                let cols = self.cols.lock().unwrap();
+                cols.get(collection)
+                    .and_then(|rows| rows.iter().find(|d| doc_matches(d, &filter)).cloned())
+            };
+            if collection == PLAY_PROGRESS_COLLECTION {
+                let barrier = {
+                    let mut guard = self.progress_read_barrier.lock().unwrap();
+                    match guard.as_mut() {
+                        Some((b, remaining)) if *remaining > 1 => {
+                            *remaining -= 1;
+                            Some(b.clone())
+                        }
+                        Some(_) => guard.take().map(|(b, _)| b),
+                        None => None,
+                    }
+                };
+                if let Some(b) = barrier {
+                    b.wait().await;
+                }
+            }
+            Ok(found)
         }
 
         async fn find_many(
@@ -1804,22 +1896,37 @@ mod tests {
         .await;
         assert_eq!(bad_prev, StatusCode::BAD_REQUEST);
 
-        // Exhaust 6 wrong guesses in screenshot mode -> lost + community failures = 1
+        // Exhaust 6 wrong guesses in screenshot mode while authenticated -> lost + community failures = 1
         let wrong_ids: Vec<String> = (0..8)
             .map(|i| format!("m{i}"))
             .filter(|id| id != &daily.targets.screenshot)
             .take(6)
             .collect();
+        mongo
+            .insert_one(
+                PLAY_PROGRESS_COLLECTION,
+                doc! {
+                    "_id": "user-1:2026-12-27:screenshot",
+                    "userId": "user-1",
+                    "date": "2026-12-27",
+                    "mode": "screenshot",
+                    "guesses": &wrong_ids[..5],
+                    "status": "playing",
+                    "attempts": 5_i64,
+                },
+            )
+            .await
+            .unwrap();
         let (loss_status, _, loss_body) = read_response(
             app.clone()
                 .oneshot(
                     req("POST", "/v1/play/guess")
                         .header(header::CONTENT_TYPE, "application/json")
+                        .header(header::COOKIE, "better-auth.session_token=good-session")
                         .body(Body::from(
                             json!({
                                 "mode": "screenshot",
-                                "offerId": wrong_ids[5],
-                                "previousGuesses": &wrong_ids[..5]
+                                "offerId": wrong_ids[5]
                             })
                             .to_string(),
                         ))
@@ -1845,7 +1952,7 @@ mod tests {
             1
         );
 
-        // Emoji mode win on first try
+        // Stateless guest completion returns win/reveal but never mutates community counters
         let (emoji_win, _, emoji_body) = read_response(
             app.clone()
                 .oneshot(
@@ -1863,5 +1970,173 @@ mod tests {
         assert_eq!(emoji_win, StatusCode::OK);
         assert_eq!(emoji_body["data"]["status"], "won");
         assert_eq!(emoji_body["data"]["attempts"], 1);
+        let (emoji_retry, _, _) = read_response(
+            app.clone()
+                .oneshot(
+                    req("POST", "/v1/play/guess")
+                        .header(header::CONTENT_TYPE, "application/json")
+                        .body(Body::from(
+                            json!({ "mode": "emoji", "offerId": daily.targets.emoji }).to_string(),
+                        ))
+                        .unwrap(),
+                )
+                .await
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(emoji_retry, StatusCode::OK);
+        let after_guest = mongo
+            .find_one(PLAY_DAILY_COLLECTION, doc! { "_id": "2026-12-27" }, None)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            parse_daily_counters(&after_guest, PlayMode::Emoji).solves,
+            0
+        );
+    }
+
+    #[tokio::test]
+    async fn concurrent_guess_cas_prevents_double_counting() {
+        let docs: Vec<Document> = (0..6)
+            .map(|i| pool_doc(&format!("c{i}"), &format!("Game {i}"), None))
+            .collect();
+        let mongo = Arc::new(MockPlayMongo::with_pool(docs));
+        let (app, state) = test_app(mongo.clone());
+        let pool_entries = load_enabled_pool(&state).await.unwrap();
+        let d = NaiveDate::from_ymd_opt(2026, 12, 27).unwrap();
+        let daily = load_or_create_daily(&state, d, &pool_entries)
+            .await
+            .unwrap();
+
+        // 1. Two concurrent winning first-guess requests for classic -> exactly 1 succeeds, solves == 1
+        mongo.arm_progress_barrier(Arc::new(tokio::sync::Barrier::new(2)));
+        let classic_target = daily.targets.classic.clone();
+        let req_a = req("POST", "/v1/play/guess")
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::COOKIE, "better-auth.session_token=good-session")
+            .body(Body::from(
+                json!({ "mode": "classic", "offerId": classic_target }).to_string(),
+            ))
+            .unwrap();
+        let req_b = req("POST", "/v1/play/guess")
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::COOKIE, "better-auth.session_token=good-session")
+            .body(Body::from(
+                json!({ "mode": "classic", "offerId": classic_target }).to_string(),
+            ))
+            .unwrap();
+        let (res_a, res_b) = tokio::join!(app.clone().oneshot(req_a), app.clone().oneshot(req_b));
+        *mongo.progress_read_barrier.lock().unwrap() = None;
+        let (status_a, _, _) = read_response(res_a.unwrap()).await;
+        let (status_b, _, _) = read_response(res_b.unwrap()).await;
+        let mut statuses = [status_a, status_b];
+        statuses.sort_by_key(|s| s.as_u16());
+        assert_eq!(statuses, [StatusCode::OK, StatusCode::CONFLICT]);
+        let after_first = mongo
+            .find_one(PLAY_DAILY_COLLECTION, doc! { "_id": "2026-12-27" }, None)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            parse_daily_counters(&after_first, PlayMode::Classic).solves,
+            1
+        );
+
+        // 2. Two concurrent completing subsequent-guess requests for emoji -> exactly 1 succeeds, solves == 1
+        let emoji_target = daily.targets.emoji.clone();
+        let wrong_emoji = (0..6)
+            .map(|i| format!("c{i}"))
+            .find(|id| id != &emoji_target)
+            .unwrap();
+        mongo
+            .insert_one(
+                PLAY_PROGRESS_COLLECTION,
+                doc! {
+                    "_id": "user-1:2026-12-27:emoji",
+                    "userId": "user-1",
+                    "date": "2026-12-27",
+                    "mode": "emoji",
+                    "guesses": [wrong_emoji],
+                    "status": "playing",
+                    "attempts": 1_i64,
+                },
+            )
+            .await
+            .unwrap();
+        mongo.arm_progress_barrier(Arc::new(tokio::sync::Barrier::new(2)));
+        let req_c = req("POST", "/v1/play/guess")
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::COOKIE, "better-auth.session_token=good-session")
+            .body(Body::from(
+                json!({ "mode": "emoji", "offerId": emoji_target }).to_string(),
+            ))
+            .unwrap();
+        let req_d = req("POST", "/v1/play/guess")
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::COOKIE, "better-auth.session_token=good-session")
+            .body(Body::from(
+                json!({ "mode": "emoji", "offerId": emoji_target }).to_string(),
+            ))
+            .unwrap();
+        let (res_c, res_d) = tokio::join!(app.clone().oneshot(req_c), app.clone().oneshot(req_d));
+        *mongo.progress_read_barrier.lock().unwrap() = None;
+        let (status_c, _, _) = read_response(res_c.unwrap()).await;
+        let (status_d, _, _) = read_response(res_d.unwrap()).await;
+        let mut statuses2 = [status_c, status_d];
+        statuses2.sort_by_key(|s| s.as_u16());
+        assert_eq!(statuses2, [StatusCode::OK, StatusCode::CONFLICT]);
+        let after_second = mongo
+            .find_one(PLAY_DAILY_COLLECTION, doc! { "_id": "2026-12-27" }, None)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            parse_daily_counters(&after_second, PlayMode::Emoji).solves,
+            1
+        );
+
+        // 3. Two concurrent POST /v1/play/sync calls for screenshot -> synced=1, skipped=1, solves==1
+        let screenshot_target = daily.targets.screenshot.clone();
+        mongo.arm_progress_barrier(Arc::new(tokio::sync::Barrier::new(2)));
+        let sync_body = json!({
+            "entries": [
+                { "date": "2026-12-27", "mode": "screenshot", "guesses": [screenshot_target] }
+            ]
+        })
+        .to_string();
+        let req_e = req("POST", "/v1/play/sync")
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::COOKIE, "better-auth.session_token=good-session")
+            .body(Body::from(sync_body.clone()))
+            .unwrap();
+        let req_f = req("POST", "/v1/play/sync")
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::COOKIE, "better-auth.session_token=good-session")
+            .body(Body::from(sync_body))
+            .unwrap();
+        let (res_e, res_f) = tokio::join!(app.clone().oneshot(req_e), app.clone().oneshot(req_f));
+        *mongo.progress_read_barrier.lock().unwrap() = None;
+        let (se, _, be) = read_response(res_e.unwrap()).await;
+        let (sf, _, bf) = read_response(res_f.unwrap()).await;
+        assert_eq!(se, StatusCode::OK);
+        assert_eq!(sf, StatusCode::OK);
+        assert_eq!(
+            be["data"]["synced"].as_u64().unwrap() + bf["data"]["synced"].as_u64().unwrap(),
+            1
+        );
+        assert_eq!(
+            be["data"]["skipped"].as_u64().unwrap() + bf["data"]["skipped"].as_u64().unwrap(),
+            1
+        );
+        let after_sync = mongo
+            .find_one(PLAY_DAILY_COLLECTION, doc! { "_id": "2026-12-27" }, None)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            parse_daily_counters(&after_sync, PlayMode::Screenshot).solves,
+            1
+        );
     }
 }
