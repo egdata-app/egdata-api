@@ -1793,6 +1793,10 @@ mod tests {
         let shot_clues_str = daily_body["data"]["modes"]["screenshot"]["clues"].to_string();
         assert!(!shot_clues_str.contains("cdn.example"));
         assert!(!shot_clues_str.contains("https://s/"));
+        let classic_clues = &daily_body["data"]["modes"]["classic"]["clues"];
+        assert!(classic_clues.get("developer").is_none());
+        assert!(classic_clues["techHint"].is_null());
+        assert!(classic_clues["emojiHint"].is_null());
         assert_eq!(
             daily_body["data"]["modes"]["emoji"]["clues"]["emojis"]
                 .as_array()
