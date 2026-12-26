@@ -2790,6 +2790,17 @@
   },
   {
     "apiVersion": "v1",
+    "operationId": "getPlayArtworkImage",
+    "method": "GET",
+    "path": "/v1/play/image",
+    "sources": [
+      "src/v1/router.ts",
+      "rust/crates/egdata-routes-v1/src/play.rs"
+    ],
+    "status": "active"
+  },
+  {
+    "apiVersion": "v1",
     "operationId": "getPlayDaily",
     "method": "GET",
     "path": "/v1/play/daily",

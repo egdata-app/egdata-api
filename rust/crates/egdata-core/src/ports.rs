@@ -535,6 +535,18 @@ pub trait OgRendererPort: Send + Sync {
         self.render_image(html_with_cover, width, height, format)
             .await
     }
+
+    async fn render_required_cover_image(
+        &self,
+        html_with_cover: &str,
+        cover_url: &str,
+        width: u32,
+        height: u32,
+        format: OgImageFormat,
+    ) -> Result<Vec<u8>, CoreError> {
+        self.render_image_with_cover(html_with_cover, "", Some(cover_url), width, height, format)
+            .await
+    }
 }
 
 /// Resolves `/v1/catalog/hydrate` requests into ordered NDJSON root lines.

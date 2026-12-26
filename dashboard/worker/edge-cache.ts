@@ -36,6 +36,10 @@ const V1_TTL_RULES: V1TtlRule[] = [
     ttlSeconds: HOUR,
   },
   {
+    test: /^\/v1\/play\/image$/,
+    ttlSeconds: DAY,
+  },
+  {
     test: /^\/v1\/(?:offers\/[^/]+\/og(?:\.webp)?|sandboxes\/[^/]+\/og(?:\.webp)?)$/,
     ttlSeconds: HOUR,
   },

@@ -1055,10 +1055,7 @@ impl OgRendererPort for TakumiOgRenderer {
         height: u32,
         format: CoreOgImageFormat,
     ) -> Result<Vec<u8>, CoreError> {
-        let infra_fmt = match format {
-            CoreOgImageFormat::Png => InfraOgImageFormat::Png,
-            CoreOgImageFormat::Webp => InfraOgImageFormat::Webp,
-        };
+        let infra_fmt = infra_og_format(format);
         if let Some(bytes) = fetch_og_cover(cover_url, Self::image_http())
             .await
             .filter(|bytes| og_cover_bytes_are_renderable(bytes))
@@ -1081,6 +1078,37 @@ impl OgRendererPort for TakumiOgRenderer {
             HashMap::new(),
         )
         .map_err(internal_error)
+    }
+
+    async fn render_required_cover_image(
+        &self,
+        html_with_cover: &str,
+        cover_url: &str,
+        width: u32,
+        height: u32,
+        format: CoreOgImageFormat,
+    ) -> Result<Vec<u8>, CoreError> {
+        let infra_fmt = infra_og_format(format);
+        let bytes = fetch_og_cover(Some(cover_url), Self::image_http())
+            .await
+            .filter(|bytes| og_cover_bytes_are_renderable(bytes))
+            .ok_or_else(|| {
+                CoreError::Upstream("Failed to fetch or decode required artwork image.".into())
+            })?;
+        render_html_to_image_with_image_bytes(
+            html_with_cover,
+            (width, height),
+            infra_fmt,
+            vec![(std::sync::Arc::<str>::from(cover_url), bytes)],
+        )
+        .map_err(internal_error)
+    }
+}
+
+fn infra_og_format(format: CoreOgImageFormat) -> InfraOgImageFormat {
+    match format {
+        CoreOgImageFormat::Png => InfraOgImageFormat::Png,
+        CoreOgImageFormat::Webp => InfraOgImageFormat::Webp,
     }
 }
 
@@ -1246,6 +1274,64 @@ mod tests {
             rendered, fallback,
             "failed fetch must render canonical no-cover HTML"
         );
+    }
+
+    #[tokio::test]
+    async fn takumi_renderer_required_cover_fails_when_source_is_missing() {
+        let cover = include_bytes!("../../egdata-api/tests/fixtures/og-parity-cover.png");
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let body = cover.to_vec();
+        let server = tokio::spawn(async move {
+            for _ in 0..2 {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                let mut request = [0u8; 1024];
+                let n = socket.read(&mut request).await.unwrap_or(0);
+                let request = String::from_utf8_lossy(&request[..n]);
+                let response = if request.starts_with("GET /cover ") {
+                    format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        body.len()
+                    )
+                } else {
+                    "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                        .to_string()
+                };
+                let _ = socket.write_all(response.as_bytes()).await;
+                if request.starts_with("GET /cover ") {
+                    let _ = socket.write_all(&body).await;
+                }
+            }
+        });
+        let renderer = TakumiOgRenderer::new();
+        let with_cover = format!(
+            "<div style='width:40px;height:40px;overflow:hidden'><img src='http://{addr}/cover' style='width:40px;height:40px;object-fit:cover'/></div>"
+        );
+        let rendered = OgRendererPort::render_required_cover_image(
+            &renderer,
+            &with_cover,
+            &format!("http://{addr}/cover"),
+            40,
+            40,
+            CoreOgImageFormat::Webp,
+        )
+        .await
+        .unwrap();
+        assert_eq!(&rendered[0..4], b"RIFF");
+        assert_eq!(&rendered[8..12], b"WEBP");
+
+        let err = OgRendererPort::render_required_cover_image(
+            &renderer,
+            &with_cover,
+            &format!("http://{addr}/missing"),
+            40,
+            40,
+            CoreOgImageFormat::Webp,
+        )
+        .await
+        .unwrap_err();
+        server.await.unwrap();
+        assert!(matches!(err, CoreError::Upstream(_)));
     }
     use crate::auth_pg::{AuthSessionRecord, AuthUserRecord};
     use crate::catalog_mongo::{CatalogMongoError, MongoDatabaseSource};

@@ -1,4 +1,4 @@
-//! Static metadata registry for all 176 `/v1` API operations.
+//! Static metadata registry for all 177 `/v1` API operations.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -1956,10 +1956,27 @@ fn play_operations() -> Vec<V1OperationMetadata> {
             V1Scope::CatalogRead,
             V1AuthMode::Key,
         )
-        .desc("Returns today's (or the requested UTC date's) puzzle number, initial/current mode clues, community solve counts, and authenticated user progress when a valid Better Auth session is supplied via `X-Play-Session` (or `Cookie`). Withholds target IDs until the corresponding round is completed. Responses are never shared-cached.")
+        .desc("Returns today's (or the requested UTC date's) puzzle number, initial/current mode clues, community solve counts, and authenticated user progress when a valid Better Auth session is supplied via `X-Play-Session` (or `Cookie`). Screenshot/Artwork mode exposes opaque signed zoom tokens (`imageTokens`) for `GET /v1/play/image` rather than raw source URLs. Withholds target IDs until the corresponding round is completed. Responses are never shared-cached.")
         .params(vec![query_str(
             "date",
             "Optional UTC puzzle date in YYYY-MM-DD format bounded between the epoch date and today.",
+        )]),
+        op(
+            "getPlayArtworkImage",
+            V1HttpMethod::Get,
+            "/v1/play/image",
+            "Get cropped daily play artwork clue",
+            &["Play"],
+            V1Scope::CatalogRead,
+            V1AuthMode::Key,
+        )
+        .desc("Verifies an opaque HMAC-SHA256 signed `(date, stage)` token and returns a deterministic server-side zoomed WebP crop (960x540, capped at 85% visible for stages `0..=5` and 100% for stage `6` on finish) without exposing offer IDs, titles, or source URLs.")
+        .kind(V1ResponseKind::Image)
+        .params(vec![query_parameter(
+            "t",
+            "Opaque signed artwork clue token returned in `clues.imageTokens`.",
+            json!({ "type": "string" }),
+            Some(true),
         )]),
         op(
             "submitPlayGuess",
@@ -1970,7 +1987,7 @@ fn play_operations() -> Vec<V1OperationMetadata> {
             V1Scope::CatalogRead,
             V1AuthMode::Key,
         )
-        .desc("Evaluates a single guess server-side against the daily target for the requested mode (`classic`, `screenshot`, or `emoji`), persists progress when authenticated via `X-Play-Session` (or `Cookie`), and returns tile comparisons, unlocked clues, and reveal data on completion.")
+        .desc("Evaluates a single guess server-side against the daily target for the requested mode (`classic`, `screenshot`, or `emoji`), persists progress when authenticated via `X-Play-Session` (or `Cookie`), and returns tile comparisons, unlocked clues (including opaque signed artwork tokens in `imageTokens` instead of raw URLs), and reveal data on completion.")
         .body(
             true,
             "Guess mode, offer ID, optional puzzle date, and optional guest previous guesses.",
@@ -2033,11 +2050,11 @@ fn play_operations() -> Vec<V1OperationMetadata> {
     ]
 }
 
-/// Returns the complete static slice of all 176 `/v1` operations.
+/// Returns the complete static slice of all 177 `/v1` operations.
 pub fn v1_operations() -> &'static [V1OperationMetadata] {
     static OPERATIONS: OnceLock<Vec<V1OperationMetadata>> = OnceLock::new();
     OPERATIONS.get_or_init(|| {
-        let mut ops = Vec::with_capacity(176);
+        let mut ops = Vec::with_capacity(177);
         ops.extend(system_operations());
         ops.extend(catalog_operations());
         ops.extend(offers_operations());
@@ -2115,12 +2132,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_all_176_operations_registered_and_unique() {
+    fn test_all_177_operations_registered_and_unique() {
         let all = v1_operations();
-        assert_eq!(all.len(), 176);
+        assert_eq!(all.len(), 177);
 
         let public = v1_public_operations();
-        // 7 XML + 4 Image = 11 excluded -> 165 public operations
+        // 7 XML + 5 Image = 12 excluded -> 165 public operations
         assert_eq!(public.len(), 165);
 
         let legacy_map = v1_operations_by_legacy_path();

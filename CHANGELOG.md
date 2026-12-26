@@ -2,6 +2,25 @@
 
 Generated from validated change records. Recorded dates are not deployment dates.
 
+## 2026-12-26 — Serve server-cropped zoomed artwork via signed /v1/play/image tokens
+
+Record: [play-artwork-zoom](https://github.com/egdata-app/egdata-api/blob/main/changes/records/play-artwork-zoom.json).
+
+- **v1 GET /v1/play/image** (getPlayArtworkImage; added; compatible)
+  - Before: No /v1 endpoint existed to render and serve server-side cropped artwork clues for EGDATA Play.
+  - After: GET /v1/play/image?t=&lt;token&gt; verifies an opaque HMAC-SHA256 signed (date, stage) token, renders a deterministic server-side zoomed WebP crop (960x540, capped at 85% visible for stages 0..=5 and 100% for stage 6 on finish) from the game's wide key art without exposing offer IDs, titles, or source URLs, caches output in Redis and at the edge for 24 hours, and returns 400 INVALID_IMAGE_TOKEN on invalid tokens or 404 PLAY_IMAGE_NOT_FOUND when missing.
+  - Client action: None
+- **v1 GET /v1/play/daily** (getPlayDaily; changed; breaking)
+  - Before: Screenshot mode clues returned raw Epic CDN screenshot URLs in `modes.screenshot.clues.screenshots`, exposing game titles and full uncropped images.
+  - After: Screenshot mode clues now return opaque signed zoom tokens in `imageTokens`, along with `currentStage`, `totalStages`, `zoomPercent`, and `isFullReveal`, and keep `screenshots` empty (`[]`) so raw source URLs and titles are never leaked before round completion. Completed reveal payloads now also include `keyImage`.
+  - Client action: Read `clues.imageTokens` and render via `/v1/play/image?t=&lt;token&gt;` instead of raw `clues.screenshots` URLs.
+- **v1 POST /v1/play/guess** (submitPlayGuess; changed; breaking)
+  - Before: Screenshot mode guess responses returned raw Epic CDN screenshot URLs in `clues.screenshots`.
+  - After: Screenshot mode guess responses now return opaque signed zoom tokens in `clues.imageTokens`, along with `currentStage`, `totalStages`, `zoomPercent`, and `isFullReveal` (unlocking the full 100% stage 6 token only on win/loss), and keep `clues.screenshots` empty (`[]`). Completed reveal payloads now also include `keyImage`.
+  - Client action: Read `clues.imageTokens` and render via `/v1/play/image?t=&lt;token&gt;` instead of raw `clues.screenshots` URLs.
+
+Verification: cd rust && cargo clippy --workspace --all-targets -- -D warnings; cd rust && cargo test -p egdata-core && cargo test -p egdata-infra && cargo test -p egdata-routes-v1 --lib; cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers; pnpm openapi:check; pnpm docs:check; pnpm release:check --base origin/main.
+
 ## 2026-12-26 — Add /v1/play/* endpoints for the EGDATA Play daily guessing game
 
 Record: [play-daily-v1](https://github.com/egdata-app/egdata-api/blob/main/changes/records/play-daily-v1.json).

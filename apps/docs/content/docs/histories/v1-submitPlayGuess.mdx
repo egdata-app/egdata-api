@@ -5,6 +5,17 @@ description: History for POST /v1/play/guess
 
 `POST /v1/play/guess` — active. Recorded dates are not deployment dates.
 
+## 2026-12-26 — Serve server-cropped zoomed artwork via signed /v1/play/image tokens
+
+Record: [play-artwork-zoom](https://github.com/egdata-app/egdata-api/blob/main/changes/records/play-artwork-zoom.json).
+
+- **v1 POST /v1/play/guess** (submitPlayGuess; changed; breaking)
+  - Before: Screenshot mode guess responses returned raw Epic CDN screenshot URLs in `clues.screenshots`.
+  - After: Screenshot mode guess responses now return opaque signed zoom tokens in `clues.imageTokens`, along with `currentStage`, `totalStages`, `zoomPercent`, and `isFullReveal` (unlocking the full 100% stage 6 token only on win/loss), and keep `clues.screenshots` empty (`[]`). Completed reveal payloads now also include `keyImage`.
+  - Client action: Read `clues.imageTokens` and render via `/v1/play/image?t=&lt;token&gt;` instead of raw `clues.screenshots` URLs.
+
+Verification: cd rust && cargo clippy --workspace --all-targets -- -D warnings; cd rust && cargo test -p egdata-core && cargo test -p egdata-infra && cargo test -p egdata-routes-v1 --lib; cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers; pnpm openapi:check; pnpm docs:check; pnpm release:check --base origin/main.
+
 ## 2026-12-26 — Add /v1/play/* endpoints for the EGDATA Play daily guessing game
 
 Record: [play-daily-v1](https://github.com/egdata-app/egdata-api/blob/main/changes/records/play-daily-v1.json).

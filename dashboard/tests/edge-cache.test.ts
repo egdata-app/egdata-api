@@ -1052,6 +1052,7 @@ describe("Worker-level post-auth edge caching", () => {
 
   it("bypasses shared edge cache for personalized /v1/play endpoints while caching pool", () => {
     expect(isV1RequestCacheable("GET", "/v1/play/pool")).toBe(true);
+    expect(isV1RequestCacheable("GET", "/v1/play/image")).toBe(true);
     expect(isV1RequestCacheable("GET", "/v1/play/daily")).toBe(false);
     expect(isV1RequestCacheable("GET", "/v1/play/stats")).toBe(false);
     expect(isV1RequestCacheable("POST", "/v1/play/guess")).toBe(false);

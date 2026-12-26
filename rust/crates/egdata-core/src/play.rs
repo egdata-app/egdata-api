@@ -2,10 +2,27 @@
 
 use std::collections::{BTreeMap, HashSet};
 
+use base64::{
+    Engine as _,
+    engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
+};
 use chrono::{Duration, NaiveDate};
+use hmac::{Hmac, Mac};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
+
+type HmacSha256 = Hmac<Sha256>;
+
+/// Rendered server-side artwork puzzle dimensions (16:9).
+pub const PLAY_ARTWORK_WIDTH: u32 = 960;
+pub const PLAY_ARTWORK_HEIGHT: u32 = 540;
+/// Number of progressive zoom stages available while playing (`0..=5`).
+pub const PLAY_ARTWORK_STAGES: u8 = 6;
+/// Stage index representing the full 100% uncropped artwork revealed after completion.
+pub const PLAY_ARTWORK_FULL_STAGE: u8 = 6;
+/// Fraction of the full image width/height visible at each stage (`0..=5` in-play capped at 85%, `6` = 100%).
+pub const PLAY_ARTWORK_VISIBLE_FRACTIONS: [f64; 7] = [0.22, 0.32, 0.44, 0.58, 0.72, 0.85, 1.00];
 
 /// Puzzle #1 UTC date (`2026-12-26`).
 pub const PLAY_EPOCH_YEAR: i32 = 2026;
@@ -124,6 +141,8 @@ pub struct PlayPoolEntry {
     pub title: String,
     pub slug: Option<String>,
     pub thumbnail: Option<String>,
+    #[serde(default)]
+    pub key_image: Option<String>,
     pub rank_score: i64,
     pub enabled: bool,
     pub genres: Vec<String>,
@@ -140,13 +159,27 @@ pub struct PlayPoolEntry {
 }
 
 impl PlayPoolEntry {
+    /// Returns the preferred wide key artwork URL, falling back to first screenshot or thumbnail.
+    pub fn artwork_url(&self) -> Option<&str> {
+        self.key_image
+            .as_deref()
+            .filter(|s| !s.trim().is_empty())
+            .or_else(|| {
+                self.screenshots
+                    .first()
+                    .map(String::as_str)
+                    .filter(|s| !s.trim().is_empty())
+            })
+            .or_else(|| self.thumbnail.as_deref().filter(|s| !s.trim().is_empty()))
+    }
+
     pub fn is_eligible_for(&self, mode: PlayMode) -> bool {
         if !self.enabled {
             return false;
         }
         match mode {
             PlayMode::Classic => true,
-            PlayMode::Screenshot => self.screenshots.len() >= 3,
+            PlayMode::Screenshot => self.artwork_url().is_some(),
             PlayMode::Emoji => self.emojis.len() >= 4,
         }
     }
@@ -561,7 +594,6 @@ pub fn build_mode_clues(mode: PlayMode, target: &PlayPoolEntry, wrong_guesses: u
             })
         }
         PlayMode::Screenshot => {
-            let visible = (1 + wrong_guesses).min(target.screenshots.len());
             let genre_hint = if wrong_guesses >= 4 {
                 Some(&target.genres)
             } else {
@@ -573,8 +605,8 @@ pub fn build_mode_clues(mode: PlayMode, target: &PlayPoolEntry, wrong_guesses: u
                 None
             };
             json!({
-                "screenshots": &target.screenshots[..visible],
-                "totalScreenshots": target.screenshots.len(),
+                "screenshots": [],
+                "totalScreenshots": PLAY_ARTWORK_STAGES,
                 "genreHint": genre_hint,
                 "releaseYearHint": release_year_hint,
             })
@@ -609,6 +641,7 @@ pub fn reveal_payload(target: &PlayPoolEntry) -> Value {
         "title": target.title,
         "slug": target.slug,
         "thumbnail": target.thumbnail,
+        "keyImage": target.artwork_url(),
         "genres": target.genres,
         "publisher": target.publisher,
         "developer": target.developer,
@@ -620,6 +653,218 @@ pub fn reveal_payload(target: &PlayPoolEntry) -> Value {
         "techHighlights": target.tech_highlights,
         "screenshots": target.screenshots,
         "emojis": target.emojis,
+    })
+}
+
+/// Positioning parameters used to crop and zoom an artwork image server-side.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArtworkCrop {
+    pub stage: u8,
+    pub zoom_percent: u8,
+    pub img_w: u32,
+    pub img_h: u32,
+    pub left: i32,
+    pub top: i32,
+}
+
+/// Computes deterministic server-side crop/zoom coordinates for a daily puzzle stage.
+///
+/// Stages `0..=5` keep the visible fraction capped at `85%` and anchor on a deterministic
+/// upper-biased focus point derived from `date` and `offer_id`. Stage `6` returns the full
+/// `100%` uncropped frame for completed rounds.
+pub fn compute_artwork_crop(date: &str, offer_id: &str, stage: u8) -> ArtworkCrop {
+    let clamped = stage.min(PLAY_ARTWORK_FULL_STAGE);
+    let visible = PLAY_ARTWORK_VISIBLE_FRACTIONS[clamped as usize];
+    let zoom_percent = (visible * 100.0).round() as u8;
+
+    if clamped >= PLAY_ARTWORK_FULL_STAGE {
+        return ArtworkCrop {
+            stage: PLAY_ARTWORK_FULL_STAGE,
+            zoom_percent: 100,
+            img_w: PLAY_ARTWORK_WIDTH,
+            img_h: PLAY_ARTWORK_HEIGHT,
+            left: 0,
+            top: 0,
+        };
+    }
+
+    let mut hasher = Sha256::new();
+    hasher.update(format!("egdata-play-artwork-focus:{date}:{offer_id}").as_bytes());
+    let digest = hasher.finalize();
+    let u1 = u16::from_be_bytes([digest[0], digest[1]]) as f64 / 65535.0;
+    let u2 = u16::from_be_bytes([digest[2], digest[3]]) as f64 / 65535.0;
+    let fx = 0.25 + u1 * 0.50;
+    let fy = 0.22 + u2 * 0.43;
+
+    let scale = 1.0 / visible;
+    let img_w = (PLAY_ARTWORK_WIDTH as f64 * scale).round() as u32;
+    let img_h = (PLAY_ARTWORK_HEIGHT as f64 * scale).round() as u32;
+    let max_x = img_w.saturating_sub(PLAY_ARTWORK_WIDTH) as f64;
+    let max_y = img_h.saturating_sub(PLAY_ARTWORK_HEIGHT) as f64;
+    let offset_x = (fx * img_w as f64 - (PLAY_ARTWORK_WIDTH as f64 / 2.0))
+        .round()
+        .clamp(0.0, max_x) as i32;
+    let offset_y = (fy * img_h as f64 - (PLAY_ARTWORK_HEIGHT as f64 / 2.0))
+        .round()
+        .clamp(0.0, max_y) as i32;
+
+    ArtworkCrop {
+        stage: clamped,
+        zoom_percent,
+        img_w,
+        img_h,
+        left: -offset_x,
+        top: -offset_y,
+    }
+}
+
+fn escape_html_attr(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    for ch in raw.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#39;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            other => out.push(other),
+        }
+    }
+    out
+}
+
+/// Builds HTML markup for Takumi to render a cropped/zoomed artwork frame.
+pub fn render_artwork_crop_html(source_url: Option<&str>, crop: &ArtworkCrop) -> String {
+    match source_url.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(url) => format!(
+            r#"<div style="position:relative;width:{PLAY_ARTWORK_WIDTH}px;height:{PLAY_ARTWORK_HEIGHT}px;overflow:hidden;background-color:#0f131a;"><img src="{}" style="position:absolute;left:{}px;top:{}px;width:{}px;height:{}px;object-fit:cover;" /></div>"#,
+            escape_html_attr(url),
+            crop.left,
+            crop.top,
+            crop.img_w,
+            crop.img_h,
+        ),
+        None => format!(
+            r#"<div style="width:{PLAY_ARTWORK_WIDTH}px;height:{PLAY_ARTWORK_HEIGHT}px;background-color:#0f131a;"></div>"#
+        ),
+    }
+}
+
+fn artwork_hmac_key(secret: &str) -> [u8; 32] {
+    let mut hasher = Sha256::new();
+    hasher.update(format!("egdata-play-artwork-token-v1:{secret}").as_bytes());
+    let digest = hasher.finalize();
+    let mut key = [0u8; 32];
+    key.copy_from_slice(&digest);
+    key
+}
+
+/// Signs an opaque token identifying only `(date, stage)` without leaking offer ID or title.
+pub fn sign_artwork_token(date: &str, stage: u8, secret: &str) -> String {
+    let payload = format!("{date}:{stage}");
+    let key = artwork_hmac_key(secret);
+    let mac_bytes = match HmacSha256::new_from_slice(&key) {
+        Ok(mut mac) => {
+            mac.update(payload.as_bytes());
+            mac.finalize().into_bytes()
+        }
+        Err(_) => return String::new(),
+    };
+    format!(
+        "{}.{}",
+        URL_SAFE_NO_PAD.encode(payload.as_bytes()),
+        URL_SAFE_NO_PAD.encode(&mac_bytes[..16]),
+    )
+}
+
+/// Verifies an opaque artwork token and returns `(date, stage)` if authentic and in range.
+pub fn verify_artwork_token(token: &str, secret: &str) -> Option<(String, u8)> {
+    let (payload_b64, sig_b64) = token.trim().split_once('.')?;
+    if sig_b64.contains('.') || payload_b64.is_empty() || sig_b64.is_empty() {
+        return None;
+    }
+    let payload_bytes = URL_SAFE_NO_PAD.decode(payload_b64).ok()?;
+    let provided_sig = URL_SAFE_NO_PAD.decode(sig_b64).ok()?;
+    if provided_sig.len() != 16 {
+        return None;
+    }
+
+    let key = artwork_hmac_key(secret);
+    let mut mac = HmacSha256::new_from_slice(&key).ok()?;
+    mac.update(&payload_bytes);
+    let expected = mac.finalize().into_bytes();
+    let mut diff = 0u8;
+    for (a, b) in provided_sig.iter().zip(&expected[..16]) {
+        diff |= a ^ b;
+    }
+    if diff != 0 {
+        return None;
+    }
+
+    let payload = std::str::from_utf8(&payload_bytes).ok()?;
+    let (date, stage_raw) = payload.split_once(':')?;
+    if NaiveDate::parse_from_str(date, "%Y-%m-%d").is_err() {
+        return None;
+    }
+    let stage = stage_raw.parse::<u8>().ok()?;
+    if stage > PLAY_ARTWORK_FULL_STAGE {
+        return None;
+    }
+    Some((date.to_string(), stage))
+}
+
+/// Encodes rendered artwork bytes for Redis caching.
+pub fn encode_cached_image_bytes(bytes: &[u8]) -> String {
+    STANDARD.encode(bytes)
+}
+
+/// Decodes cached artwork bytes previously encoded with [`encode_cached_image_bytes`].
+pub fn decode_cached_image_bytes(raw: &str) -> Option<Vec<u8>> {
+    STANDARD.decode(raw.trim()).ok()
+}
+
+/// Builds Screenshot/Artwork mode clues carrying only opaque signed zoom tokens (zero raw URLs).
+pub fn build_screenshot_clues_with_tokens(
+    date: &str,
+    target: &PlayPoolEntry,
+    wrong_guesses: usize,
+    finished: bool,
+    secret: &str,
+) -> Value {
+    let unlocked_stage = wrong_guesses.min((PLAY_ARTWORK_STAGES - 1) as usize) as u8;
+    let mut tokens: Vec<String> = (0..=unlocked_stage)
+        .map(|s| sign_artwork_token(date, s, secret))
+        .collect();
+    if finished {
+        tokens.push(sign_artwork_token(date, PLAY_ARTWORK_FULL_STAGE, secret));
+    }
+    let current_stage = if finished {
+        PLAY_ARTWORK_FULL_STAGE
+    } else {
+        unlocked_stage
+    };
+    let zoom_percent =
+        (PLAY_ARTWORK_VISIBLE_FRACTIONS[current_stage as usize] * 100.0).round() as u8;
+    let genre_hint = if wrong_guesses >= 4 {
+        Some(&target.genres)
+    } else {
+        None
+    };
+    let release_year_hint = if wrong_guesses >= 5 {
+        Some(target.release_year)
+    } else {
+        None
+    };
+    json!({
+        "imageTokens": tokens,
+        "currentStage": current_stage,
+        "totalStages": PLAY_ARTWORK_STAGES,
+        "zoomPercent": zoom_percent,
+        "isFullReveal": finished,
+        "screenshots": [],
+        "totalScreenshots": PLAY_ARTWORK_STAGES,
+        "genreHint": genre_hint,
+        "releaseYearHint": release_year_hint,
     })
 }
 
@@ -761,6 +1006,7 @@ mod tests {
             title: title.into(),
             slug: Some(id.into()),
             thumbnail: Some(format!("https://cdn.example/{id}.jpg")),
+            key_image: Some(format!("https://cdn.example/{id}-wide.jpg")),
             rank_score: 500,
             enabled: true,
             genres: vec!["Action".into(), "RPG".into()],
@@ -960,13 +1206,9 @@ mod tests {
             "Unreal"
         );
 
-        assert_eq!(
-            build_mode_clues(PlayMode::Screenshot, &target, 0)["screenshots"]
-                .as_array()
-                .unwrap()
-                .len(),
-            1
-        );
+        let shot_clues = build_mode_clues(PlayMode::Screenshot, &target, 0);
+        assert_eq!(shot_clues["screenshots"].as_array().unwrap().len(), 0);
+        assert_eq!(shot_clues["totalScreenshots"], PLAY_ARTWORK_STAGES);
         assert_eq!(
             build_mode_clues(PlayMode::Screenshot, &target, 4)["genreHint"],
             json!(["Action", "RPG"])
@@ -1038,5 +1280,92 @@ mod tests {
         counters.total_guesses = 10;
         assert_eq!(counters.average_guesses(), Some(3.33));
         assert_eq!(counters.to_json()["avgGuesses"], 3.33);
+    }
+
+    #[test]
+    fn artwork_crop_tokens_html_and_clues() {
+        let s0 = compute_artwork_crop("2026-12-26", "offer-1", 0);
+        let s0_repeat = compute_artwork_crop("2026-12-26", "offer-1", 0);
+        assert_eq!(s0, s0_repeat);
+        assert_eq!(s0.zoom_percent, 22);
+        assert!(s0.img_w > PLAY_ARTWORK_WIDTH);
+        assert!(s0.img_h > PLAY_ARTWORK_HEIGHT);
+        assert!(s0.left <= 0 && s0.top <= 0);
+        assert!(s0.left >= -(s0.img_w as i32 - PLAY_ARTWORK_WIDTH as i32));
+        assert!(s0.top >= -(s0.img_h as i32 - PLAY_ARTWORK_HEIGHT as i32));
+
+        let s5 = compute_artwork_crop("2026-12-26", "offer-1", 5);
+        assert_eq!(s5.zoom_percent, 85);
+        assert!(s5.img_w < s0.img_w);
+
+        let full = compute_artwork_crop("2026-12-26", "offer-1", 99);
+        assert_eq!(full.stage, PLAY_ARTWORK_FULL_STAGE);
+        assert_eq!(full.zoom_percent, 100);
+        assert_eq!(full.img_w, PLAY_ARTWORK_WIDTH);
+        assert_eq!(full.img_h, PLAY_ARTWORK_HEIGHT);
+        assert_eq!((full.left, full.top), (0, 0));
+
+        let html = render_artwork_crop_html(Some("https://cdn.example/a?x=1&y=\"2\""), &s0);
+        assert!(html.contains("&amp;y=&quot;2&quot;"));
+        assert!(html.contains("overflow:hidden"));
+        let fallback_html = render_artwork_crop_html(None, &s0);
+        assert!(!fallback_html.contains("<img"));
+
+        let secret = "super-secret-artwork-signing-key-32b";
+        let tok = sign_artwork_token("2026-12-26", 2, secret);
+        assert!(!tok.contains("offer-1"));
+        assert_eq!(
+            verify_artwork_token(&tok, secret),
+            Some(("2026-12-26".into(), 2))
+        );
+        assert!(verify_artwork_token(&tok, "wrong-secret").is_none());
+        assert!(verify_artwork_token(&format!("{tok}.extra"), secret).is_none());
+        assert!(verify_artwork_token("not-a-token", secret).is_none());
+        let bad_stage = sign_artwork_token("2026-12-26", 7, secret);
+        assert!(verify_artwork_token(&bad_stage, secret).is_none());
+        let bad_date = sign_artwork_token("2026-99-99", 0, secret);
+        assert!(verify_artwork_token(&bad_date, secret).is_none());
+        // Tampered payload
+        let (_, sig) = tok.split_once('.').unwrap();
+        let forged_payload = URL_SAFE_NO_PAD.encode(b"2026-12-26:6");
+        assert!(verify_artwork_token(&format!("{forged_payload}.{sig}"), secret).is_none());
+
+        let encoded = encode_cached_image_bytes(b"RIFFtestWEBP");
+        assert_eq!(
+            decode_cached_image_bytes(&encoded).as_deref(),
+            Some(b"RIFFtestWEBP".as_slice())
+        );
+        assert!(decode_cached_image_bytes("!!!not-base64!!!").is_none());
+
+        let entry = sample_entry("secret-game", "Secret Game");
+        let playing = build_screenshot_clues_with_tokens("2026-12-26", &entry, 2, false, secret);
+        assert_eq!(playing["imageTokens"].as_array().unwrap().len(), 3);
+        assert_eq!(playing["currentStage"], 2);
+        assert_eq!(playing["zoomPercent"], 44);
+        assert_eq!(playing["isFullReveal"], false);
+        assert_eq!(playing["screenshots"].as_array().unwrap().len(), 0);
+        let playing_str = playing.to_string();
+        assert!(!playing_str.contains("cdn.example"));
+        assert!(!playing_str.contains("secret-game"));
+
+        let finished = build_screenshot_clues_with_tokens("2026-12-26", &entry, 5, true, secret);
+        assert_eq!(finished["imageTokens"].as_array().unwrap().len(), 7);
+        assert_eq!(finished["currentStage"], 6);
+        assert_eq!(finished["zoomPercent"], 100);
+        assert_eq!(finished["isFullReveal"], true);
+        assert_eq!(finished["genreHint"], json!(["Action", "RPG"]));
+        assert_eq!(finished["releaseYearHint"], 2023);
+        assert_eq!(
+            reveal_payload(&entry)["keyImage"],
+            "https://cdn.example/secret-game-wide.jpg"
+        );
+
+        // Blank/whitespace image fields must not make an entry eligible for Screenshot/Artwork mode.
+        let mut blank_art = sample_entry("blank-art", "Blank Art");
+        blank_art.key_image = Some("   ".into());
+        blank_art.screenshots = vec!["".into(), "  ".into()];
+        blank_art.thumbnail = None;
+        assert!(blank_art.artwork_url().is_none());
+        assert!(!blank_art.is_eligible_for(PlayMode::Screenshot));
     }
 }
