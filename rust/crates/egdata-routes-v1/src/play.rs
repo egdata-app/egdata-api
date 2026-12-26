@@ -195,29 +195,6 @@ fn parse_daily_record(doc: &Document) -> Option<PlayDailyRecord> {
     })
 }
 
-fn parse_mode_stats_doc(doc: Option<&Document>) -> ModeStats {
-    let Some(doc) = doc else {
-        return ModeStats::default();
-    };
-    let mut guess_distribution = BTreeMap::new();
-    if let Ok(dist) = doc.get_document("guessDistribution") {
-        for (k, v) in dist {
-            if let Some(count) = bson_u64(Some(v)) {
-                guess_distribution.insert(k.clone(), count as u32);
-            }
-        }
-    }
-    ModeStats {
-        played: bson_u64(doc.get("played")).unwrap_or(0),
-        won: bson_u64(doc.get("won")).unwrap_or(0),
-        current_streak: bson_u64(doc.get("currentStreak")).unwrap_or(0),
-        max_streak: bson_u64(doc.get("maxStreak")).unwrap_or(0),
-        last_completed_date: bson_opt_string(doc.get("lastCompletedDate")),
-        last_won_date: bson_opt_string(doc.get("lastWonDate")),
-        guess_distribution,
-    }
-}
-
 fn mode_stats_to_bson(stats: &ModeStats) -> Document {
     let mut dist = Document::new();
     for (k, v) in &stats.guess_distribution {
@@ -234,21 +211,6 @@ fn mode_stats_to_bson(stats: &ModeStats) -> Document {
     }
 }
 
-fn user_stats_json(doc: Option<&Document>) -> Value {
-    let mut out = Map::new();
-    for mode in PlayMode::ALL {
-        let mode_doc = doc
-            .and_then(|d| d.get_document("modes").ok())
-            .and_then(|m| m.get_document(mode.as_str()).ok());
-        let parsed = parse_mode_stats_doc(mode_doc);
-        out.insert(
-            mode.as_str().to_string(),
-            serde_json::to_value(parsed).unwrap_or(Value::Null),
-        );
-    }
-    Value::Object(out)
-}
-
 fn today_utc(state: &AppState) -> NaiveDate {
     (state.now)().date_naive()
 }
@@ -257,7 +219,31 @@ fn resolve_date_param(state: &AppState, raw: Option<&str>) -> Result<NaiveDate, 
     parse_play_date(raw, today_utc(state)).map_err(|msg| bad_request("INVALID_DATE", msg, None))
 }
 
+const PLAY_SESSION_HEADER: &str = "x-play-session";
+
+fn normalize_play_session_cookie(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    if trimmed.contains('=') {
+        Some(trimmed.to_string())
+    } else {
+        Some(format!("better-auth.session_token={trimmed}"))
+    }
+}
+
 async fn resolve_optional_user_id(state: &AppState, headers: &HeaderMap) -> Option<String> {
+    if let Some(raw) = headers
+        .get(PLAY_SESSION_HEADER)
+        .and_then(|v| v.to_str().ok())
+        && let Some(cookie) = normalize_play_session_cookie(raw)
+        && let Ok(Some(session)) = state.session_verifier.verify_token(&cookie).await
+        && !session.subject.trim().is_empty()
+    {
+        return Some(session.subject);
+    }
+
     if let Some(cookie) = headers.get(header::COOKIE).and_then(|v| v.to_str().ok())
         && !cookie.trim().is_empty()
         && let Ok(Some(session)) = state.session_verifier.verify_token(cookie).await
@@ -266,18 +252,19 @@ async fn resolve_optional_user_id(state: &AppState, headers: &HeaderMap) -> Opti
         return Some(session.subject);
     }
 
-    if let Some(auth) = headers
-        .get(header::AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())
-        && let Some(token) = auth.strip_prefix("Bearer ")
-        && !token.trim().is_empty()
-        && let Ok(Some(session)) = state.session_verifier.verify_token(token.trim()).await
-        && !session.subject.trim().is_empty()
-    {
-        return Some(session.subject);
-    }
-
     None
+}
+
+fn extract_optional_date_field(body: &Value) -> Result<Option<&str>, ProblemError> {
+    match body.get("date") {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(s)) => Ok(Some(s.as_str())),
+        Some(_) => Err(bad_request(
+            "INVALID_DATE",
+            "The `date` field must be a string in YYYY-MM-DD format.",
+            None,
+        )),
+    }
 }
 
 fn require_user_id(user_id: Option<String>) -> Result<String, ProblemError> {
@@ -305,6 +292,51 @@ async fn load_enabled_pool(state: &AppState) -> Result<Vec<PlayPoolEntry>, Probl
         .map_err(|_| internal_error())?;
 
     Ok(rows.iter().filter_map(parse_pool_entry).collect())
+}
+
+async fn load_pool_entries_by_ids(
+    state: &AppState,
+    ids: &[String],
+) -> Result<Vec<PlayPoolEntry>, ProblemError> {
+    let unique: Vec<String> = {
+        let mut seen = HashSet::new();
+        ids.iter()
+            .filter(|id| !id.trim().is_empty() && seen.insert((*id).clone()))
+            .cloned()
+            .collect()
+    };
+    if unique.is_empty() {
+        return Ok(Vec::new());
+    }
+    let rows = state
+        .mongo
+        .find_many(
+            PLAY_POOL_COLLECTION,
+            doc! { "_id": { "$in": unique } },
+            MongoFindOptions::default(),
+        )
+        .await
+        .map_err(|_| internal_error())?;
+    Ok(rows.iter().filter_map(parse_pool_entry).collect())
+}
+
+async fn extend_pool_map_for_ids(
+    state: &AppState,
+    pool_map: &mut HashMap<String, PlayPoolEntry>,
+    ids: &[String],
+) -> Result<(), ProblemError> {
+    let missing: Vec<String> = ids
+        .iter()
+        .filter(|id| !pool_map.contains_key(id.as_str()))
+        .cloned()
+        .collect();
+    if missing.is_empty() {
+        return Ok(());
+    }
+    for entry in load_pool_entries_by_ids(state, &missing).await? {
+        pool_map.insert(entry.offer_id.clone(), entry);
+    }
+    Ok(())
 }
 
 async fn load_or_create_daily(
@@ -404,72 +436,84 @@ fn progress_id(user_id: &str, date: &str, mode: PlayMode) -> String {
     format!("{user_id}:{date}:{}", mode.as_str())
 }
 
-async fn recompute_and_save_user_stats(
+async fn compute_and_persist_user_stats(
     state: &AppState,
     user_id: &str,
-    modes: &[PlayMode],
+    persist: bool,
 ) -> Result<Value, ProblemError> {
-    let mut set_doc = Document::new();
+    let rows = state
+        .mongo
+        .find_many(
+            PLAY_PROGRESS_COLLECTION,
+            doc! {
+                "userId": user_id,
+                "status": { "$in": ["won", "lost"] },
+            },
+            MongoFindOptions::default(),
+        )
+        .await
+        .map_err(|_| internal_error())?;
+
+    let mut by_mode: BTreeMap<PlayMode, Vec<(NaiveDate, bool, usize)>> = BTreeMap::new();
+    for mode in PlayMode::ALL {
+        by_mode.insert(mode, Vec::new());
+    }
+
+    for row in rows {
+        let Some(mode) = row.get_str("mode").ok().and_then(PlayMode::parse) else {
+            continue;
+        };
+        let Some(date_raw) = bson_opt_string(row.get("date")) else {
+            continue;
+        };
+        let Ok(date) = NaiveDate::parse_from_str(&date_raw, "%Y-%m-%d") else {
+            continue;
+        };
+        let won = row.get_str("status").ok() == Some("won");
+        let attempts = bson_u64(row.get("attempts")).unwrap_or(0) as usize;
+        if attempts > 0
+            && let Some(list) = by_mode.get_mut(&mode)
+        {
+            list.push((date, won, attempts));
+        }
+    }
+
     let now_bson = bson::DateTime::from_chrono((state.now)());
+    let mut set_doc = Document::new();
     set_doc.insert("userId", user_id);
     set_doc.insert("updatedAt", now_bson);
+    let mut out = Map::new();
 
-    for &mode in modes {
-        let rows = state
-            .mongo
-            .find_many(
-                PLAY_PROGRESS_COLLECTION,
-                doc! {
-                    "userId": user_id,
-                    "mode": mode.as_str(),
-                    "status": { "$in": ["won", "lost"] },
-                },
-                MongoFindOptions::default(),
-            )
-            .await
-            .map_err(|_| internal_error())?;
-
-        let mut completions = Vec::new();
-        for row in rows {
-            let Some(date_raw) = bson_opt_string(row.get("date")) else {
-                continue;
-            };
-            let Ok(date) = NaiveDate::parse_from_str(&date_raw, "%Y-%m-%d") else {
-                continue;
-            };
-            let won = row.get_str("status").ok() == Some("won");
-            let attempts = bson_u64(row.get("attempts")).unwrap_or(0) as usize;
-            if attempts > 0 {
-                completions.push((date, won, attempts));
-            }
-        }
+    for mode in PlayMode::ALL {
+        let completions = by_mode.remove(&mode).unwrap_or_default();
         let stats = recompute_mode_stats(&completions);
         set_doc.insert(
             format!("modes.{}", mode.as_str()),
             mode_stats_to_bson(&stats),
         );
+        out.insert(
+            mode.as_str().to_string(),
+            serde_json::to_value(stats).unwrap_or(Value::Null),
+        );
     }
 
-    state
-        .mongo
-        .update_one(
-            PLAY_STATS_COLLECTION,
-            doc! { "_id": user_id },
-            doc! {
-                "$set": set_doc,
-                "$setOnInsert": { "createdAt": now_bson },
-            },
-            true,
-        )
-        .await
-        .map_err(|_| internal_error())?;
+    if persist {
+        // Best-effort denormalized snapshot update; reads derive directly from play_user_progress.
+        let _ = state
+            .mongo
+            .update_one(
+                PLAY_STATS_COLLECTION,
+                doc! { "_id": user_id },
+                doc! {
+                    "$set": set_doc,
+                    "$setOnInsert": { "createdAt": now_bson },
+                },
+                true,
+            )
+            .await;
+    }
 
-    let updated = state
-        .mongo
-        .find_one(PLAY_STATS_COLLECTION, doc! { "_id": user_id }, None)
-        .await
-        .map_err(|_| internal_error())?;
-    Ok(user_stats_json(updated.as_ref()))
+    Ok(Value::Object(out))
 }
 
 async fn increment_daily_community_stats(
@@ -586,15 +630,23 @@ async fn get_daily(State(state): State<AppState>, request: Request) -> Response 
         let query = parse_strict_query_uri(&uri, &["date"])?;
         let date = resolve_date_param(&state, query.get("date").map(String::as_str))?;
         let pool = load_enabled_pool(&state).await?;
-        let by_id: HashMap<&str, &PlayPoolEntry> =
-            pool.iter().map(|e| (e.offer_id.as_str(), e)).collect();
+        let mut by_id: HashMap<String, PlayPoolEntry> = pool
+            .iter()
+            .cloned()
+            .map(|e| (e.offer_id.clone(), e))
+            .collect();
         let daily = load_or_create_daily(&state, date, &pool).await?;
+        let target_ids: Vec<String> = PlayMode::ALL
+            .into_iter()
+            .map(|m| daily.targets.get(m).to_string())
+            .collect();
+        extend_pool_map_for_ids(&state, &mut by_id, &target_ids).await?;
         let user_id = resolve_optional_user_id(&state, &headers).await;
 
         let mut modes_json = Map::new();
         for mode in PlayMode::ALL {
             let target_id = daily.targets.get(mode);
-            let target = by_id.get(target_id).copied().ok_or_else(internal_error)?;
+            let target = by_id.get(target_id).ok_or_else(internal_error)?;
             let community = daily
                 .stats
                 .get(&mode)
@@ -613,10 +665,12 @@ async fn get_daily(State(state): State<AppState>, request: Request) -> Response 
                     .as_ref()
                     .map(|d| bson_string_vec(d.get("guesses")))
                     .unwrap_or_default();
+                extend_pool_map_for_ids(&state, &mut by_id, &guess_ids).await?;
                 let guess_entries: Vec<&PlayPoolEntry> = guess_ids
                     .iter()
-                    .filter_map(|id| by_id.get(id.as_str()).copied())
+                    .filter_map(|id| by_id.get(id.as_str()))
                     .collect();
+                let target = by_id.get(target_id).ok_or_else(internal_error)?;
                 let eval = evaluate_guess_history(mode, target, &guess_entries);
                 (
                     eval.clues,
@@ -644,12 +698,7 @@ async fn get_daily(State(state): State<AppState>, request: Request) -> Response 
         }
 
         let stats = if let Some(uid) = user_id.as_deref() {
-            let doc = state
-                .mongo
-                .find_one(PLAY_STATS_COLLECTION, doc! { "_id": uid }, None)
-                .await
-                .map_err(|_| internal_error())?;
-            user_stats_json(doc.as_ref())
+            compute_and_persist_user_stats(&state, uid, false).await?
         } else {
             Value::Null
         };
@@ -699,22 +748,29 @@ async fn submit_guess(State(state): State<AppState>, request: Request) -> Respon
             .filter(|s| !s.is_empty())
             .ok_or_else(|| bad_request("INVALID_GUESS", "The `offerId` field is required.", None))?
             .to_string();
-        let date = resolve_date_param(&state, body.get("date").and_then(Value::as_str))?;
+        let date = resolve_date_param(&state, extract_optional_date_field(&body)?)?;
 
         let pool = load_enabled_pool(&state).await?;
-        let by_id: HashMap<&str, &PlayPoolEntry> =
-            pool.iter().map(|e| (e.offer_id.as_str(), e)).collect();
-        if !by_id.contains_key(offer_id.as_str()) {
+        let enabled_by_id: HashSet<&str> = pool.iter().map(|e| e.offer_id.as_str()).collect();
+        if !enabled_by_id.contains(offer_id.as_str()) {
             return Err(bad_request(
                 "INVALID_GUESS",
                 "The specified `offerId` is not in the active play pool.",
                 None,
             ));
         }
+        let mut by_id: HashMap<String, PlayPoolEntry> = pool
+            .iter()
+            .cloned()
+            .map(|e| (e.offer_id.clone(), e))
+            .collect();
 
         let daily = load_or_create_daily(&state, date, &pool).await?;
-        let target_id = daily.targets.get(mode);
-        let target = by_id.get(target_id).copied().ok_or_else(internal_error)?;
+        let target_id = daily.targets.get(mode).to_string();
+        extend_pool_map_for_ids(&state, &mut by_id, std::slice::from_ref(&target_id)).await?;
+        if !by_id.contains_key(target_id.as_str()) {
+            return Err(internal_error());
+        }
 
         let (had_existing, prior_attempts, mut prior_ids): (bool, usize, Vec<String>) =
             if let Some(uid) = user_id.as_deref() {
@@ -751,7 +807,7 @@ async fn submit_guess(State(state): State<AppState>, request: Request) -> Respon
                             None,
                         )
                     })?;
-                    if !by_id.contains_key(id) {
+                    if !enabled_by_id.contains(id) {
                         return Err(bad_request(
                             "INVALID_PREVIOUS_GUESSES",
                             "All `previousGuesses` entries must be in the active play pool.",
@@ -767,9 +823,12 @@ async fn submit_guess(State(state): State<AppState>, request: Request) -> Respon
                 (false, 0, Vec::new())
             };
 
+        extend_pool_map_for_ids(&state, &mut by_id, &prior_ids).await?;
+        let target = by_id.get(target_id.as_str()).ok_or_else(internal_error)?;
+
         let prior_entries: Vec<&PlayPoolEntry> = prior_ids
             .iter()
-            .filter_map(|id| by_id.get(id.as_str()).copied())
+            .filter_map(|id| by_id.get(id.as_str()))
             .collect();
         let prior_eval = evaluate_guess_history(mode, target, &prior_entries);
         if prior_eval.status != "playing" {
@@ -791,7 +850,7 @@ async fn submit_guess(State(state): State<AppState>, request: Request) -> Respon
         prior_ids.push(offer_id);
         let all_entries: Vec<&PlayPoolEntry> = prior_ids
             .iter()
-            .filter_map(|id| by_id.get(id.as_str()).copied())
+            .filter_map(|id| by_id.get(id.as_str()))
             .collect();
         let eval = evaluate_guess_history(mode, target, &all_entries);
         let completed_now = eval.status != "playing";
@@ -856,7 +915,7 @@ async fn submit_guess(State(state): State<AppState>, request: Request) -> Respon
             if completed_now {
                 increment_daily_community_stats(&state, &daily.date, mode, won, eval.attempts)
                     .await;
-                recompute_and_save_user_stats(&state, uid, &[mode]).await?
+                compute_and_persist_user_stats(&state, uid, true).await?
             } else {
                 Value::Null
             }
@@ -898,11 +957,7 @@ async fn get_stats(State(state): State<AppState>, request: Request) -> Response 
     let result = async {
         parse_strict_query_uri(&uri, &[])?;
         let user_id = require_user_id(resolve_optional_user_id(&state, &headers).await)?;
-        let stats_doc = state
-            .mongo
-            .find_one(PLAY_STATS_COLLECTION, doc! { "_id": &user_id }, None)
-            .await
-            .map_err(|_| internal_error())?;
+        let stats = compute_and_persist_user_stats(&state, &user_id, false).await?;
         let recent_docs = state
             .mongo
             .find_many(
@@ -931,7 +986,7 @@ async fn get_stats(State(state): State<AppState>, request: Request) -> Response 
         Ok::<_, ProblemError>((
             json!({
                 "userId": user_id,
-                "stats": user_stats_json(stats_doc.as_ref()),
+                "stats": stats,
                 "recent": recent,
             }),
             json!({ "count": recent.len() }),
@@ -971,13 +1026,16 @@ async fn sync_progress(State(state): State<AppState>, request: Request) -> Respo
         }
 
         let pool = load_enabled_pool(&state).await?;
-        let by_id: HashMap<&str, &PlayPoolEntry> =
-            pool.iter().map(|e| (e.offer_id.as_str(), e)).collect();
+        let enabled_by_id: HashSet<&str> = pool.iter().map(|e| e.offer_id.as_str()).collect();
+        let mut by_id: HashMap<String, PlayPoolEntry> = pool
+            .iter()
+            .cloned()
+            .map(|e| (e.offer_id.clone(), e))
+            .collect();
 
         let mut synced = 0usize;
         let mut skipped = 0usize;
         let mut rejected = 0usize;
-        let mut touched_modes = HashSet::new();
         let now_bson = bson::DateTime::from_chrono((state.now)());
 
         for entry in entries {
@@ -1022,7 +1080,7 @@ async fn sync_progress(State(state): State<AppState>, request: Request) -> Respo
                     valid = false;
                     break;
                 };
-                if !by_id.contains_key(id) {
+                if !enabled_by_id.contains(id) {
                     valid = false;
                     break;
                 }
@@ -1036,14 +1094,15 @@ async fn sync_progress(State(state): State<AppState>, request: Request) -> Respo
             }
 
             let daily = load_or_create_daily(&state, date, &pool).await?;
-            let target_id = daily.targets.get(mode);
-            let Some(target) = by_id.get(target_id).copied() else {
+            let target_id = daily.targets.get(mode).to_string();
+            extend_pool_map_for_ids(&state, &mut by_id, std::slice::from_ref(&target_id)).await?;
+            let Some(target) = by_id.get(target_id.as_str()) else {
                 rejected += 1;
                 continue;
             };
             let guess_entries: Vec<&PlayPoolEntry> = valid_ids
                 .iter()
-                .filter_map(|id| by_id.get(id.as_str()).copied())
+                .filter_map(|id| by_id.get(id.as_str()))
                 .collect();
             let eval = evaluate_guess_history(mode, target, &guess_entries);
             valid_ids.truncate(eval.attempts);
@@ -1085,20 +1144,9 @@ async fn sync_progress(State(state): State<AppState>, request: Request) -> Respo
             }
 
             synced += 1;
-            touched_modes.insert(mode);
         }
 
-        let stats = if !touched_modes.is_empty() {
-            let modes: Vec<PlayMode> = touched_modes.into_iter().collect();
-            recompute_and_save_user_stats(&state, &user_id, &modes).await?
-        } else {
-            let doc = state
-                .mongo
-                .find_one(PLAY_STATS_COLLECTION, doc! { "_id": &user_id }, None)
-                .await
-                .map_err(|_| internal_error())?;
-            user_stats_json(doc.as_ref())
-        };
+        let stats = compute_and_persist_user_stats(&state, &user_id, synced > 0).await?;
 
         Ok::<_, ProblemError>((
             json!({
@@ -1370,7 +1418,8 @@ mod tests {
     #[async_trait]
     impl SessionVerifierPort for MockSessionVerifier {
         async fn verify_token(&self, token: &str) -> Result<Option<VerifiedSession>, CoreError> {
-            if token.contains("good-session") {
+            // Mirror BetterAuthVerifier: requires a named session cookie header.
+            if token.contains("better-auth.session_token=good-session") {
                 Ok(Some(VerifiedSession {
                     subject: "user-1".into(),
                     claims: BTreeMap::new(),
@@ -1626,12 +1675,13 @@ mod tests {
         .await;
         assert_eq!(auth_wrong, StatusCode::OK);
 
+        // Authenticate via gateway-safe X-Play-Session header (raw token wrapped automatically).
         let (dup_status, _, dup_body) = read_response(
             app.clone()
                 .oneshot(
                     req("POST", "/v1/play/guess")
                         .header(header::CONTENT_TYPE, "application/json")
-                        .header(header::AUTHORIZATION, "Bearer good-session")
+                        .header(PLAY_SESSION_HEADER, "good-session")
                         .body(Body::from(
                             json!({ "mode": "classic", "offerId": wrong_id }).to_string(),
                         ))
@@ -1643,6 +1693,41 @@ mod tests {
         .await;
         assert_eq!(dup_status, StatusCode::CONFLICT);
         assert_eq!(dup_body["code"], "DUPLICATE_GUESS");
+
+        // Non-string date field returns 400 INVALID_DATE instead of defaulting to today.
+        let (bad_type_date, _, bad_type_body) = read_response(
+            app.clone()
+                .oneshot(
+                    req("POST", "/v1/play/guess")
+                        .header(header::CONTENT_TYPE, "application/json")
+                        .header(PLAY_SESSION_HEADER, "good-session")
+                        .body(Body::from(
+                            json!({ "mode": "classic", "offerId": wrong_id, "date": 123 })
+                                .to_string(),
+                        ))
+                        .unwrap(),
+                )
+                .await
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(bad_type_date, StatusCode::BAD_REQUEST);
+        assert_eq!(bad_type_body["code"], "INVALID_DATE");
+
+        // Raw Authorization: Bearer token is intentionally not treated as a Better Auth cookie.
+        let (bearer_stats, _, _) = read_response(
+            app.clone()
+                .oneshot(
+                    req("GET", "/v1/play/stats")
+                        .header(header::AUTHORIZATION, "Bearer good-session")
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(bearer_stats, StatusCode::UNAUTHORIZED);
 
         let (auth_win, _, auth_win_body) = read_response(
             app.clone()
@@ -2138,5 +2223,118 @@ mod tests {
             parse_daily_counters(&after_sync, PlayMode::Screenshot).solves,
             1
         );
+    }
+
+    #[tokio::test]
+    async fn disabled_targets_and_prior_guesses_remain_evaluable() {
+        let docs: Vec<Document> = (0..5)
+            .map(|i| pool_doc(&format!("d{i}"), &format!("Game {i}"), None))
+            .collect();
+        let mongo = Arc::new(MockPlayMongo::with_pool(docs));
+        let (app, state) = test_app(mongo.clone());
+        let pool_entries = load_enabled_pool(&state).await.unwrap();
+        let d = NaiveDate::from_ymd_opt(2026, 12, 27).unwrap();
+        let daily = load_or_create_daily(&state, d, &pool_entries)
+            .await
+            .unwrap();
+        let classic_target = daily.targets.classic.clone();
+        let prior_wrong = (0..5)
+            .map(|i| format!("d{i}"))
+            .find(|id| id != &classic_target)
+            .unwrap();
+        let next_valid = (0..5)
+            .map(|i| format!("d{i}"))
+            .find(|id| id != &classic_target && id != &prior_wrong)
+            .unwrap();
+
+        // Save an in-progress round, then disable both the target and the prior wrong guess.
+        mongo
+            .insert_one(
+                PLAY_PROGRESS_COLLECTION,
+                doc! {
+                    "_id": "user-1:2026-12-27:classic",
+                    "userId": "user-1",
+                    "date": "2026-12-27",
+                    "mode": "classic",
+                    "guesses": [&prior_wrong],
+                    "status": "playing",
+                    "attempts": 1_i64,
+                },
+            )
+            .await
+            .unwrap();
+        mongo
+            .update_one(
+                PLAY_POOL_COLLECTION,
+                doc! { "_id": &classic_target },
+                doc! { "$set": { "enabled": false } },
+                false,
+            )
+            .await
+            .unwrap();
+        mongo
+            .update_one(
+                PLAY_POOL_COLLECTION,
+                doc! { "_id": &prior_wrong },
+                doc! { "$set": { "enabled": false } },
+                false,
+            )
+            .await
+            .unwrap();
+
+        // GET /v1/play/daily still succeeds and preserves the disabled prior attempt count.
+        let (daily_status, _, daily_body) = read_response(
+            app.clone()
+                .oneshot(
+                    req("GET", "/v1/play/daily")
+                        .header(PLAY_SESSION_HEADER, "good-session")
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(daily_status, StatusCode::OK);
+        assert_eq!(
+            daily_body["data"]["modes"]["classic"]["progress"]["attempts"],
+            1
+        );
+
+        // Submitting a newly disabled offer is rejected, while a still-enabled offer advances the round.
+        let (disabled_guess_status, _, _) = read_response(
+            app.clone()
+                .oneshot(
+                    req("POST", "/v1/play/guess")
+                        .header(header::CONTENT_TYPE, "application/json")
+                        .header(PLAY_SESSION_HEADER, "good-session")
+                        .body(Body::from(
+                            json!({ "mode": "classic", "offerId": classic_target }).to_string(),
+                        ))
+                        .unwrap(),
+                )
+                .await
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(disabled_guess_status, StatusCode::BAD_REQUEST);
+
+        let (valid_guess_status, _, valid_guess_body) = read_response(
+            app.clone()
+                .oneshot(
+                    req("POST", "/v1/play/guess")
+                        .header(header::CONTENT_TYPE, "application/json")
+                        .header(PLAY_SESSION_HEADER, "good-session")
+                        .body(Body::from(
+                            json!({ "mode": "classic", "offerId": next_valid }).to_string(),
+                        ))
+                        .unwrap(),
+                )
+                .await
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(valid_guess_status, StatusCode::OK);
+        assert_eq!(valid_guess_body["data"]["attempts"], 2);
     }
 }

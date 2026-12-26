@@ -11,7 +11,7 @@ Record: [play-daily-v1](https://github.com/egdata-app/egdata-api/blob/main/chang
 
 - **v1 POST /v1/play/sync** (syncPlayProgress; added; compatible)
   - Before: No /v1 endpoint existed to import guest localStorage play history into an authenticated account.
-  - After: POST /v1/play/sync requires a valid Better Auth session (401 SESSION_REQUIRED otherwise), validates up to 30 guest puzzle rounds server-side against play_daily and play_pool, skips existing server rounds, persists new ones, and recomputes exact per-mode streaks.
+  - After: POST /v1/play/sync requires a valid Better Auth session via X-Play-Session or Cookie (401 SESSION_REQUIRED otherwise), validates up to 30 guest puzzle rounds server-side against play_daily and play_pool, atomically insert-skips existing server rounds, persists new ones, and returns authoritative per-mode streaks.
   - Client action: None
 
 Verification: cd rust && cargo fmt --all -- --check; cd rust && cargo clippy --workspace --all-targets -- -D warnings; cd rust && cargo test --workspace; cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers; pnpm openapi:check; pnpm docs:check; pnpm release:check --base origin/main.

@@ -1956,7 +1956,7 @@ fn play_operations() -> Vec<V1OperationMetadata> {
             V1Scope::CatalogRead,
             V1AuthMode::Key,
         )
-        .desc("Returns today's (or the requested UTC date's) puzzle number, initial/current mode clues, community solve counts, and authenticated user progress when a valid Better Auth session is supplied. Responses are never shared-cached.")
+        .desc("Returns today's (or the requested UTC date's) puzzle number, initial/current mode clues, community solve counts, and authenticated user progress when a valid Better Auth session is supplied via `X-Play-Session` (or `Cookie`). Withholds target IDs until the corresponding round is completed. Responses are never shared-cached.")
         .params(vec![query_str(
             "date",
             "Optional UTC puzzle date in YYYY-MM-DD format bounded between the epoch date and today.",
@@ -1970,7 +1970,7 @@ fn play_operations() -> Vec<V1OperationMetadata> {
             V1Scope::CatalogRead,
             V1AuthMode::Key,
         )
-        .desc("Evaluates a single guess server-side against the daily target for the requested mode (`classic`, `screenshot`, or `emoji`), persists progress when authenticated, and returns tile comparisons, unlocked clues, and reveal data on completion.")
+        .desc("Evaluates a single guess server-side against the daily target for the requested mode (`classic`, `screenshot`, or `emoji`), persists progress when authenticated via `X-Play-Session` (or `Cookie`), and returns tile comparisons, unlocked clues, and reveal data on completion.")
         .body(
             true,
             "Guess mode, offer ID, optional puzzle date, and optional guest previous guesses.",
@@ -1995,7 +1995,7 @@ fn play_operations() -> Vec<V1OperationMetadata> {
             V1Scope::ProfilesRead,
             V1AuthMode::Key,
         )
-        .desc("Returns per-mode streaks, win counts, guess distributions, and recent play history for the authenticated Better Auth user. Returns 401 SESSION_REQUIRED when unauthenticated."),
+        .desc("Returns per-mode streaks, win counts, guess distributions, and recent play history for the Better Auth user authenticated via `X-Play-Session` (or `Cookie`). Returns 401 SESSION_REQUIRED when unauthenticated."),
         op(
             "syncPlayProgress",
             V1HttpMethod::Post,
@@ -2005,7 +2005,7 @@ fn play_operations() -> Vec<V1OperationMetadata> {
             V1Scope::ProfilesRead,
             V1AuthMode::Key,
         )
-        .desc("Imports up to 30 guest puzzle rounds into the authenticated Better Auth user's account, skipping existing server records and recomputing exact streaks server-side. Returns 401 SESSION_REQUIRED when unauthenticated.")
+        .desc("Imports up to 30 guest puzzle rounds into the Better Auth user's account authenticated via `X-Play-Session` (or `Cookie`), skipping existing server records and recomputing exact streaks server-side. Returns 401 SESSION_REQUIRED when unauthenticated.")
         .body(
             true,
             "Array of completed or in-progress guest puzzle rounds to import.",
