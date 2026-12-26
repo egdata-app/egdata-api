@@ -783,4 +783,50 @@ mod tests {
                 .is_none()
         );
     }
+
+    #[test]
+    fn renders_cropped_artwork_webp_distinct_from_full_frame() {
+        let source_html = r#"<div style="display:flex;flex-wrap:wrap;width:200px;height:100px;"><div style="width:100px;height:50px;background:#e11d48;"></div><div style="width:100px;height:50px;background:#22c55e;"></div><div style="width:100px;height:50px;background:#2563eb;"></div><div style="width:100px;height:50px;background:#eab308;"></div></div>"#;
+        let source_png =
+            render_html_to_image(source_html, (200, 100), OgImageFormat::Png, HashMap::new())
+                .unwrap();
+
+        let url: Arc<str> = Arc::from("https://cdn.example/test-keyart.png");
+        let crop_zoom = egdata_core::play::compute_artwork_crop("2026-12-26", "offer-1", 0);
+        let crop_full = egdata_core::play::compute_artwork_crop(
+            "2026-12-26",
+            "offer-1",
+            egdata_core::play::PLAY_ARTWORK_FULL_STAGE,
+        );
+
+        let zoomed_webp = render_html_to_image_with_image_bytes(
+            &egdata_core::play::render_artwork_crop_html(Some(&url), &crop_zoom),
+            (
+                egdata_core::play::PLAY_ARTWORK_WIDTH,
+                egdata_core::play::PLAY_ARTWORK_HEIGHT,
+            ),
+            OgImageFormat::Webp,
+            vec![(url.clone(), source_png.clone())],
+        )
+        .unwrap();
+        let full_webp = render_html_to_image_with_image_bytes(
+            &egdata_core::play::render_artwork_crop_html(Some(&url), &crop_full),
+            (
+                egdata_core::play::PLAY_ARTWORK_WIDTH,
+                egdata_core::play::PLAY_ARTWORK_HEIGHT,
+            ),
+            OgImageFormat::Webp,
+            vec![(url, source_png)],
+        )
+        .unwrap();
+
+        assert_eq!(&zoomed_webp[0..4], b"RIFF");
+        assert_eq!(&zoomed_webp[8..12], b"WEBP");
+        assert_eq!(&full_webp[0..4], b"RIFF");
+        assert_eq!(&full_webp[8..12], b"WEBP");
+        assert_ne!(
+            zoomed_webp, full_webp,
+            "stage 0 zoomed crop must differ from full frame WebP"
+        );
+    }
 }

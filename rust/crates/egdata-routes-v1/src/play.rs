@@ -4,22 +4,24 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use axum::{
-    body::to_bytes,
+    body::{Body, to_bytes},
     extract::{Request, State},
-    http::{HeaderMap, HeaderValue, Method, Uri, header},
+    http::{HeaderMap, HeaderValue, Method, StatusCode, Uri, header},
     response::Response,
 };
 use bson::{Bson, Document, doc};
 use chrono::{Duration, NaiveDate};
 use egdata_core::{
     play::{
-        ModeStats, PLAY_EPOCH_DAY, PLAY_EPOCH_MONTH, PLAY_EPOCH_YEAR, PlayDailyModeCounters,
-        PlayDailyRecord, PlayDailyTargets, PlayMode, PlayPoolEntry, SizeOrLauncher,
-        build_mode_clues, evaluate_guess_history, next_reset_at, parse_play_date,
-        puzzle_number_for_date, recompute_mode_stats, select_daily_targets,
+        ModeStats, PLAY_ARTWORK_HEIGHT, PLAY_ARTWORK_WIDTH, PLAY_EPOCH_DAY, PLAY_EPOCH_MONTH,
+        PLAY_EPOCH_YEAR, PlayDailyModeCounters, PlayDailyRecord, PlayDailyTargets, PlayMode,
+        PlayPoolEntry, SizeOrLauncher, build_mode_clues, build_screenshot_clues_with_tokens,
+        compute_artwork_crop, decode_cached_image_bytes, encode_cached_image_bytes,
+        evaluate_guess_history, next_reset_at, parse_play_date, puzzle_number_for_date,
+        recompute_mode_stats, render_artwork_crop_html, select_daily_targets, verify_artwork_token,
     },
-    ports::MongoFindOptions,
-    v1::{ProblemError, bad_request, require_json_content_type},
+    ports::{MongoFindOptions, OgImageFormat},
+    v1::{ProblemError, bad_request, not_found, require_json_content_type},
 };
 use serde_json::{Map, Value, json};
 
@@ -38,18 +40,34 @@ const PLAY_DAILY_COLLECTION: &str = "play_daily";
 const PLAY_PROGRESS_COLLECTION: &str = "play_user_progress";
 const PLAY_STATS_COLLECTION: &str = "play_user_stats";
 const POOL_CACHE_TTL: u64 = 300;
+const ARTWORK_CACHE_TTL: u64 = 86_400;
 const MAX_BODY_BYTES: usize = 64 * 1024;
 const MAX_SYNC_ENTRIES: usize = 30;
 const RECENT_HISTORY_LIMIT: i64 = 365;
 
-/// Mounts the five `/v1/play/*` routes under `prefix` (`/v1`).
+/// Mounts the `/v1/play/*` routes under `prefix` (`/v1`).
 pub fn route_group(prefix: &str) -> RouteGroup {
     RouteGroup::new(prefix)
         .get("/play/pool", get_pool)
         .get("/play/daily", get_daily)
+        .get("/play/image", get_artwork_image)
         .post("/play/guess", submit_guess)
         .get("/play/stats", get_stats)
         .post("/play/sync", sync_progress)
+}
+
+fn artwork_signing_secret(state: &AppState) -> &str {
+    state
+        .config
+        .v1_cursor_secret
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .or_else(|| {
+            let c = state.config.cookie_secret.trim();
+            (!c.is_empty()).then_some(c)
+        })
+        .unwrap_or(state.config.jwt_secret.as_str())
 }
 
 fn request_id(request: &Request) -> String {
@@ -144,6 +162,7 @@ fn parse_pool_entry(doc: &Document) -> Option<PlayPoolEntry> {
         title,
         slug: bson_opt_string(doc.get("slug")),
         thumbnail: bson_opt_string(doc.get("thumbnail")),
+        key_image: bson_opt_string(doc.get("keyImage")),
         rank_score: bson_i64(doc.get("rankScore")).unwrap_or(0),
         enabled,
         genres: bson_string_vec(doc.get("genres")),
@@ -672,8 +691,19 @@ async fn get_daily(State(state): State<AppState>, request: Request) -> Response 
                     .collect();
                 let target = by_id.get(target_id).ok_or_else(internal_error)?;
                 let eval = evaluate_guess_history(mode, target, &guess_entries);
+                let clues = if mode == PlayMode::Screenshot {
+                    build_screenshot_clues_with_tokens(
+                        &daily.date,
+                        target,
+                        eval.wrong_guesses,
+                        eval.status != "playing",
+                        artwork_signing_secret(&state),
+                    )
+                } else {
+                    eval.clues
+                };
                 (
-                    eval.clues,
+                    clues,
                     Some(json!({
                         "status": eval.status,
                         "attempts": eval.attempts,
@@ -683,7 +713,18 @@ async fn get_daily(State(state): State<AppState>, request: Request) -> Response 
                     })),
                 )
             } else {
-                (build_mode_clues(mode, target, 0), None)
+                let clues = if mode == PlayMode::Screenshot {
+                    build_screenshot_clues_with_tokens(
+                        &daily.date,
+                        target,
+                        0,
+                        false,
+                        artwork_signing_secret(&state),
+                    )
+                } else {
+                    build_mode_clues(mode, target, 0)
+                };
+                (clues, None)
             };
 
             modes_json.insert(
@@ -925,6 +966,17 @@ async fn submit_guess(State(state): State<AppState>, request: Request) -> Respon
         };
 
         let latest_guess = eval.guesses.last().cloned().unwrap_or(Value::Null);
+        let clues = if mode == PlayMode::Screenshot {
+            build_screenshot_clues_with_tokens(
+                &daily.date,
+                target,
+                eval.wrong_guesses,
+                completed_now,
+                artwork_signing_secret(&state),
+            )
+        } else {
+            eval.clues
+        };
         let payload = json!({
             "mode": mode.as_str(),
             "date": daily.date,
@@ -934,7 +986,7 @@ async fn submit_guess(State(state): State<AppState>, request: Request) -> Respon
             "maxGuesses": eval.max_guesses,
             "guess": latest_guess,
             "guesses": eval.guesses,
-            "clues": eval.clues,
+            "clues": clues,
             "reveal": eval.reveal,
             "stats": stats_json,
         });
@@ -1161,6 +1213,126 @@ async fn sync_progress(State(state): State<AppState>, request: Request) -> Respo
     .await;
 
     finish(&method, &uri, &req_id, result, true)
+}
+
+fn artwork_image_response(method: &Method, req_id: &str, bytes: Vec<u8>) -> Response {
+    let mut headers = HeaderMap::new();
+    headers.insert(header::CONTENT_TYPE, HeaderValue::from_static("image/webp"));
+    headers.insert(
+        header::CONTENT_DISPOSITION,
+        HeaderValue::from_static("inline; filename=\"artwork.webp\""),
+    );
+    headers.insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("private, max-age=86400, immutable"),
+    );
+    headers.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+    if !req_id.is_empty()
+        && let Ok(val) = HeaderValue::from_str(req_id)
+    {
+        headers.insert("x-request-id", val);
+    }
+    let body = if *method == Method::HEAD {
+        Body::empty()
+    } else {
+        Body::from(bytes)
+    };
+    let mut response = Response::new(body);
+    *response.status_mut() = StatusCode::OK;
+    *response.headers_mut() = headers;
+    response
+}
+
+async fn get_artwork_image(State(state): State<AppState>, request: Request) -> Response {
+    let uri = request.uri().clone();
+    let method = request.method().clone();
+    let req_id = request_id(&request);
+
+    let result = async {
+        let query = parse_strict_query_uri(&uri, &["t"])?;
+        let token = query
+            .get("t")
+            .map(|s| s.trim())
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| {
+                bad_request(
+                    "INVALID_IMAGE_TOKEN",
+                    "The `t` artwork token query parameter is required.",
+                    None,
+                )
+            })?;
+        let (date, stage) = verify_artwork_token(token, artwork_signing_secret(&state))
+            .ok_or_else(|| {
+                bad_request(
+                    "INVALID_IMAGE_TOKEN",
+                    "The supplied artwork token is invalid or tampered.",
+                    None,
+                )
+            })?;
+
+        let cache_key = format!("play:artwork:v1:{date}:{stage}");
+        if let Ok(Some(cached)) = state.cache.get(&cache_key).await
+            && let Some(bytes) = decode_cached_image_bytes(&cached)
+        {
+            return Ok(artwork_image_response(&method, &req_id, bytes));
+        }
+
+        let daily_doc = state
+            .mongo
+            .find_one(PLAY_DAILY_COLLECTION, doc! { "_id": &date }, None)
+            .await
+            .map_err(|_| internal_error())?
+            .ok_or_else(|| not_found("PLAY_IMAGE_NOT_FOUND", "No puzzle exists for this token."))?;
+        let daily = parse_daily_record(&daily_doc).ok_or_else(internal_error)?;
+        let target_id = daily.targets.screenshot;
+        let pool_doc = state
+            .mongo
+            .find_one(PLAY_POOL_COLLECTION, doc! { "_id": &target_id }, None)
+            .await
+            .map_err(|_| internal_error())?
+            .ok_or_else(|| {
+                not_found(
+                    "PLAY_IMAGE_NOT_FOUND",
+                    "The artwork for this puzzle is unavailable.",
+                )
+            })?;
+        let entry = parse_pool_entry(&pool_doc).ok_or_else(internal_error)?;
+        let source_url = entry.artwork_url();
+        let crop = compute_artwork_crop(&date, &entry.offer_id, stage);
+        let html_with = render_artwork_crop_html(source_url, &crop);
+        let html_without = render_artwork_crop_html(None, &crop);
+        let bytes = state
+            .og
+            .render_image_with_cover(
+                &html_with,
+                &html_without,
+                source_url,
+                PLAY_ARTWORK_WIDTH,
+                PLAY_ARTWORK_HEIGHT,
+                OgImageFormat::Webp,
+            )
+            .await
+            .map_err(|_| internal_error())?;
+        let _ = state
+            .cache
+            .set(
+                &cache_key,
+                &encode_cached_image_bytes(&bytes),
+                ARTWORK_CACHE_TTL,
+            )
+            .await;
+
+        Ok::<_, ProblemError>(artwork_image_response(&method, &req_id, bytes))
+    }
+    .await;
+
+    match result {
+        Ok(response) => response,
+        Err(error) => no_store(problem_response(&error, uri.path(), Some(&req_id))),
+    }
 }
 
 #[cfg(test)]
@@ -1443,6 +1615,7 @@ mod tests {
             "title": title,
             "slug": id,
             "thumbnail": format!("https://cdn.example/{id}.jpg"),
+            "keyImage": format!("https://cdn.example/{id}-wide.jpg"),
             "rankScore": 1000_i64,
             "enabled": true,
             "genres": ["Action", "RPG"],
@@ -1566,12 +1739,30 @@ mod tests {
         assert_eq!(daily_body["data"]["authenticated"], false);
         assert!(daily_body["data"].get("targets").is_none());
         assert_eq!(
-            daily_body["data"]["modes"]["screenshot"]["clues"]["screenshots"]
+            daily_body["data"]["modes"]["screenshot"]["clues"]["imageTokens"]
                 .as_array()
                 .unwrap()
                 .len(),
             1
         );
+        assert_eq!(
+            daily_body["data"]["modes"]["screenshot"]["clues"]["screenshots"]
+                .as_array()
+                .unwrap()
+                .len(),
+            0
+        );
+        assert_eq!(
+            daily_body["data"]["modes"]["screenshot"]["clues"]["isFullReveal"],
+            false
+        );
+        assert_eq!(
+            daily_body["data"]["modes"]["screenshot"]["clues"]["zoomPercent"],
+            22
+        );
+        let shot_clues_str = daily_body["data"]["modes"]["screenshot"]["clues"].to_string();
+        assert!(!shot_clues_str.contains("cdn.example"));
+        assert!(!shot_clues_str.contains("https://s/"));
         assert_eq!(
             daily_body["data"]["modes"]["emoji"]["clues"]["emojis"]
                 .as_array()
@@ -2336,5 +2527,228 @@ mod tests {
         .await;
         assert_eq!(valid_guess_status, StatusCode::OK);
         assert_eq!(valid_guess_body["data"]["attempts"], 2);
+    }
+
+    struct MockOgRenderer {
+        calls: std::sync::atomic::AtomicUsize,
+    }
+
+    #[async_trait]
+    impl egdata_core::ports::OgRendererPort for MockOgRenderer {
+        async fn render_image(
+            &self,
+            _html: &str,
+            _width: u32,
+            _height: u32,
+            _format: OgImageFormat,
+        ) -> Result<Vec<u8>, CoreError> {
+            self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok(b"RIFFmockWEBP".to_vec())
+        }
+
+        async fn render_image_with_cover(
+            &self,
+            html_with_cover: &str,
+            _html_without_cover: &str,
+            cover_url: Option<&str>,
+            _width: u32,
+            _height: u32,
+            _format: OgImageFormat,
+        ) -> Result<Vec<u8>, CoreError> {
+            self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let tag = format!(
+                "RIFF:{}:{}:WEBP",
+                cover_url.unwrap_or("none"),
+                html_with_cover.len()
+            );
+            Ok(tag.into_bytes())
+        }
+    }
+
+    #[tokio::test]
+    async fn artwork_image_endpoint_tokens_cache_disabled_and_reveal() {
+        let docs: Vec<Document> = (0..4)
+            .map(|i| pool_doc(&format!("a{i}"), &format!("Art {i}"), None))
+            .collect();
+        let mongo = Arc::new(MockPlayMongo::with_pool(docs));
+        let og = Arc::new(MockOgRenderer {
+            calls: std::sync::atomic::AtomicUsize::new(0),
+        });
+        let mut state = test_app_state(ApiConfig::default());
+        state.mongo = mongo.clone();
+        state.cache = Arc::new(MockCache::default());
+        state.session_verifier = Arc::new(MockSessionVerifier);
+        state.og = og.clone();
+        state.now = || Utc.with_ymd_and_hms(2026, 12, 27, 12, 0, 0).unwrap();
+        let app = crate::router(&state).with_state(state.clone());
+
+        // Missing & tampered tokens -> 400 private, no-store
+        let (missing_status, missing_hdrs, missing_body) = read_response(
+            app.clone()
+                .oneshot(req("GET", "/v1/play/image").body(Body::empty()).unwrap())
+                .await
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(missing_status, StatusCode::BAD_REQUEST);
+        assert_eq!(missing_body["code"], "INVALID_IMAGE_TOKEN");
+        assert_eq!(missing_hdrs["cache-control"], "private, no-store");
+
+        let (bad_status, _, bad_body) = read_response(
+            app.clone()
+                .oneshot(
+                    req("GET", "/v1/play/image?t=tampered.token")
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(bad_status, StatusCode::BAD_REQUEST);
+        assert_eq!(bad_body["code"], "INVALID_IMAGE_TOKEN");
+
+        // Valid token before daily exists -> 404
+        let secret = artwork_signing_secret(&state);
+        let tok_missing_day = egdata_core::play::sign_artwork_token("2026-12-26", 0, secret);
+        let (nf_status, _, nf_body) = read_response(
+            app.clone()
+                .oneshot(
+                    req("GET", &format!("/v1/play/image?t={tok_missing_day}"))
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(nf_status, StatusCode::NOT_FOUND);
+        assert_eq!(nf_body["code"], "PLAY_IMAGE_NOT_FOUND");
+
+        // Materialize today's daily via GET /v1/play/daily
+        let (daily_status, _, daily_body) = read_response(
+            app.clone()
+                .oneshot(req("GET", "/v1/play/daily").body(Body::empty()).unwrap())
+                .await
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(daily_status, StatusCode::OK);
+        let tok0 = daily_body["data"]["modes"]["screenshot"]["clues"]["imageTokens"][0]
+            .as_str()
+            .unwrap()
+            .to_string();
+
+        let daily_doc = mongo
+            .find_one(PLAY_DAILY_COLLECTION, doc! { "_id": "2026-12-27" }, None)
+            .await
+            .unwrap()
+            .unwrap();
+        let shot_target = daily_doc
+            .get_document("targets")
+            .unwrap()
+            .get_str("screenshot")
+            .unwrap()
+            .to_string();
+
+        // Disable the target in play_pool; image rendering must still work!
+        mongo
+            .update_one(
+                PLAY_POOL_COLLECTION,
+                doc! { "_id": &shot_target },
+                doc! { "$set": { "enabled": false } },
+                false,
+            )
+            .await
+            .unwrap();
+
+        let resp1 = app
+            .clone()
+            .oneshot(
+                req("GET", &format!("/v1/play/image?t={tok0}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp1.status(), StatusCode::OK);
+        assert_eq!(resp1.headers()[header::CONTENT_TYPE], "image/webp");
+        assert_eq!(
+            resp1.headers()[header::CACHE_CONTROL],
+            "private, max-age=86400, immutable"
+        );
+        assert_eq!(resp1.headers()[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
+        let bytes1 = resp1.into_body().collect().await.unwrap().to_bytes();
+        assert!(bytes1.starts_with(b"RIFF:"));
+        assert_eq!(og.calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+
+        // Second request hits Redis cache and skips renderer
+        let resp2 = app
+            .clone()
+            .oneshot(
+                req("GET", &format!("/v1/play/image?t={tok0}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp2.status(), StatusCode::OK);
+        let bytes2 = resp2.into_body().collect().await.unwrap().to_bytes();
+        assert_eq!(bytes1, bytes2);
+        assert_eq!(og.calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+
+        // HEAD returns 200 with empty body
+        let head_resp = app
+            .clone()
+            .oneshot(
+                req("HEAD", &format!("/v1/play/image?t={tok0}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(head_resp.status(), StatusCode::OK);
+        let head_bytes = head_resp.into_body().collect().await.unwrap().to_bytes();
+        assert!(head_bytes.is_empty());
+
+        // Re-enable target and verify winning unlocks stage 6 full reveal token
+        mongo
+            .update_one(
+                PLAY_POOL_COLLECTION,
+                doc! { "_id": &shot_target },
+                doc! { "$set": { "enabled": true } },
+                false,
+            )
+            .await
+            .unwrap();
+        let (win_status, _, win_body) = read_response(
+            app.clone()
+                .oneshot(
+                    req("POST", "/v1/play/guess")
+                        .header(header::CONTENT_TYPE, "application/json")
+                        .body(Body::from(
+                            json!({ "mode": "screenshot", "offerId": shot_target }).to_string(),
+                        ))
+                        .unwrap(),
+                )
+                .await
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(win_status, StatusCode::OK);
+        assert_eq!(win_body["data"]["clues"]["isFullReveal"], true);
+        assert_eq!(win_body["data"]["clues"]["currentStage"], 6);
+        assert_eq!(win_body["data"]["clues"]["zoomPercent"], 100);
+        assert_eq!(
+            win_body["data"]["clues"]["imageTokens"]
+                .as_array()
+                .unwrap()
+                .len(),
+            2
+        );
+        assert_eq!(
+            win_body["data"]["reveal"]["keyImage"],
+            format!("https://cdn.example/{shot_target}-wide.jpg")
+        );
     }
 }

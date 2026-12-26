@@ -249,6 +249,7 @@
     "v1-getOfferTechAudit",
     "v1-getOfferTechnologies",
     "v1-getOfferTops",
+    "v1-getPlayArtworkImage",
     "v1-getPlayDaily",
     "v1-getPlayPool",
     "v1-getPlayStats",

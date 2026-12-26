@@ -1441,6 +1441,14 @@ export const generatedV1Routes: GeneratedV1Route[] = [
     "scope": "catalog:read"
   },
   {
+    "operationId": "getPlayArtworkImage",
+    "path": "/v1/play/image",
+    "methods": [
+      "GET"
+    ],
+    "scope": "catalog:read"
+  },
+  {
     "operationId": "submitPlayGuess",
     "path": "/v1/play/guess",
     "methods": [

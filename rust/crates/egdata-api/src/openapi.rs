@@ -150,7 +150,7 @@ mod tests {
         assert_eq!(manifest["v1Coverage"], inventory);
         assert_eq!(manifest["v1Document"], build_v1_document());
         assert_eq!(manifest["legacyDocument"], build_legacy_document());
-        assert_eq!(manifest["v1Routes"].as_array().unwrap().len(), 176);
+        assert_eq!(manifest["v1Routes"].as_array().unwrap().len(), 177);
         assert_eq!(
             serde_json::from_str::<Value>(&run(&["generate-openapi"]).unwrap()).unwrap(),
             build_v1_document()

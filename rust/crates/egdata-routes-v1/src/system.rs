@@ -1737,6 +1737,7 @@ mod tests {
                     "/v1/blog/{slug}",
                     "/v1/play/pool",
                     "/v1/play/daily",
+                    "/v1/play/image",
                     "/v1/play/guess",
                     "/v1/play/stats",
                     "/v1/play/sync",
