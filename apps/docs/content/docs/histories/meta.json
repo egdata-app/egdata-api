@@ -249,6 +249,9 @@
     "v1-getOfferTechAudit",
     "v1-getOfferTechnologies",
     "v1-getOfferTops",
+    "v1-getPlayDaily",
+    "v1-getPlayPool",
+    "v1-getPlayStats",
     "v1-getProfile",
     "v1-getProfileAchievements",
     "v1-getProfileInformation",
@@ -341,6 +344,8 @@
     "v1-searchFreeGames",
     "v1-searchOfferFacets",
     "v1-searchOffers",
-    "v1-searchOffersRedirect"
+    "v1-searchOffersRedirect",
+    "v1-submitPlayGuess",
+    "v1-syncPlayProgress"
   ]
 }

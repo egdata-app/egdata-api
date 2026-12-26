@@ -1,0 +1,17 @@
+---
+title: v1 getPlayStats
+description: History for GET /v1/play/stats
+---
+
+`GET /v1/play/stats` — active. Recorded dates are not deployment dates.
+
+## 2026-12-26 — Add /v1/play/* endpoints for the EGDATA Play daily guessing game
+
+Record: [play-daily-v1](https://github.com/egdata-app/egdata-api/blob/main/changes/records/play-daily-v1.json).
+
+- **v1 GET /v1/play/stats** (getPlayStats; added; compatible)
+  - Before: No /v1 endpoint existed to retrieve per-mode streaks and recent EGDATA Play history.
+  - After: GET /v1/play/stats requires a valid Better Auth session via X-Play-Session or Cookie (401 SESSION_REQUIRED otherwise) and returns authoritative per-mode streak/distribution statistics derived from play_user_progress along with up to 30 recent play_user_progress records.
+  - Client action: None
+
+Verification: cd rust && cargo fmt --all -- --check; cd rust && cargo clippy --workspace --all-targets -- -D warnings; cd rust && cargo test --workspace; cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers; pnpm openapi:check; pnpm docs:check; pnpm release:check --base origin/main.

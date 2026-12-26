@@ -1,0 +1,17 @@
+---
+title: v1 getPlayDaily
+description: History for GET /v1/play/daily
+---
+
+`GET /v1/play/daily` — active. Recorded dates are not deployment dates.
+
+## 2026-12-26 — Add /v1/play/* endpoints for the EGDATA Play daily guessing game
+
+Record: [play-daily-v1](https://github.com/egdata-app/egdata-api/blob/main/changes/records/play-daily-v1.json).
+
+- **v1 GET /v1/play/daily** (getPlayDaily; added; compatible)
+  - Before: No /v1 endpoint existed to serve daily EGDATA Play puzzle metadata, initial clues, or player progress.
+  - After: GET /v1/play/daily lazily materializes play_daily for the requested UTC date (defaulting to today, bounded between 2026-12-26 and today), returns puzzleNumber, nextResetAt, mode clues, community stats, and authenticated Better Auth user progress and streaks (via X-Play-Session or Cookie), withholding target IDs until the corresponding round is completed.
+  - Client action: None
+
+Verification: cd rust && cargo fmt --all -- --check; cd rust && cargo clippy --workspace --all-targets -- -D warnings; cd rust && cargo test --workspace; cd rust && cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers; pnpm openapi:check; pnpm docs:check; pnpm release:check --base origin/main.

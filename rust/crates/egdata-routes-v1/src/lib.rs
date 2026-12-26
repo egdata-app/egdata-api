@@ -24,6 +24,7 @@ pub mod offer_regional_price;
 pub mod offer_relations;
 pub mod offers;
 pub mod og;
+pub mod play;
 pub mod profiles;
 pub mod promotions;
 pub mod radar;
@@ -131,6 +132,7 @@ pub fn routes() -> RouteGroup {
         .merge(hardware::route_group("/v1"))
         .merge(promotions::route_group("/v1"))
         .merge(profiles::route_group("/v1"))
+        .merge(play::route_group("/v1"))
         .merge(offers::route_group("/v1"))
         .merge(offer_prices::route_group("/v1"))
         .merge(offer_compatibility::route_group("/v1"))
@@ -334,7 +336,7 @@ mod tests {
             "{:?}",
             coverage.undocumented_handlers
         );
-        assert_eq!(coverage.documented, 171);
+        assert_eq!(coverage.documented, 176);
         assert_eq!(coverage.implemented, coverage.documented);
         assert!(coverage.missing_handlers.is_empty());
     }

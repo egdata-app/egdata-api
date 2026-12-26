@@ -260,6 +260,9 @@ export function isV1RequestCacheable(
   }
   if (upper !== "GET" && upper !== "HEAD") return false;
   if (pathname.endsWith("/catalog/hydrate")) return false;
+  if (pathname === "/v1/play/daily" || pathname === "/v1/play/stats") {
+    return false;
+  }
   return true;
 }
 

@@ -2790,6 +2790,39 @@
   },
   {
     "apiVersion": "v1",
+    "operationId": "getPlayDaily",
+    "method": "GET",
+    "path": "/v1/play/daily",
+    "sources": [
+      "src/v1/router.ts",
+      "rust/crates/egdata-routes-v1/src/play.rs"
+    ],
+    "status": "active"
+  },
+  {
+    "apiVersion": "v1",
+    "operationId": "getPlayPool",
+    "method": "GET",
+    "path": "/v1/play/pool",
+    "sources": [
+      "src/v1/router.ts",
+      "rust/crates/egdata-routes-v1/src/play.rs"
+    ],
+    "status": "active"
+  },
+  {
+    "apiVersion": "v1",
+    "operationId": "getPlayStats",
+    "method": "GET",
+    "path": "/v1/play/stats",
+    "sources": [
+      "src/v1/router.ts",
+      "rust/crates/egdata-routes-v1/src/play.rs"
+    ],
+    "status": "active"
+  },
+  {
+    "apiVersion": "v1",
     "operationId": "getProfile",
     "method": "GET",
     "path": "/v1/profiles/{id}",
@@ -3893,6 +3926,28 @@
       "src/v1/operations/search.ts",
       "src/v1/routes/search.ts",
       "rust/crates/egdata-routes-v1/src/search.rs"
+    ],
+    "status": "active"
+  },
+  {
+    "apiVersion": "v1",
+    "operationId": "submitPlayGuess",
+    "method": "POST",
+    "path": "/v1/play/guess",
+    "sources": [
+      "src/v1/router.ts",
+      "rust/crates/egdata-routes-v1/src/play.rs"
+    ],
+    "status": "active"
+  },
+  {
+    "apiVersion": "v1",
+    "operationId": "syncPlayProgress",
+    "method": "POST",
+    "path": "/v1/play/sync",
+    "sources": [
+      "src/v1/router.ts",
+      "rust/crates/egdata-routes-v1/src/play.rs"
     ],
     "status": "active"
   }
