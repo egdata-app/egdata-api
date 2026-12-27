@@ -511,6 +511,7 @@ export async function deliverPendingWebhooks(
     /\/+$/,
     "",
   );
+  const leaseUntil = now + 5 * 60_000;
   const { results } = await env.DB.prepare(
     `SELECT d.project_id,
             d.record_id,
@@ -526,14 +527,16 @@ export async function deliverPendingWebhooks(
        JOIN project_alert_preferences p ON p.project_id = d.project_id
        JOIN change_records c ON c.id = d.record_id
       WHERE d.channel = 'webhook'
-        AND d.status IN ('queued', 'failed')
         AND d.attempts < 5
-        AND d.next_attempt_at <= ?
+        AND (
+          (d.status IN ('queued', 'failed') AND d.next_attempt_at <= ?)
+          OR (d.status = 'delivering' AND d.next_attempt_at <= ?)
+        )
         AND p.webhook_url IS NOT NULL
       ORDER BY d.next_attempt_at ASC, d.created_at ASC
       LIMIT 10`,
   )
-    .bind(now)
+    .bind(now, now)
     .all<{
       project_id: string;
       record_id: string;
@@ -551,14 +554,37 @@ export async function deliverPendingWebhooks(
   let failed = 0;
 
   for (const row of results) {
+    // Atomically claim the row with a 5-minute lease so concurrent cron runs never double-deliver.
+    const claim = await env.DB.prepare(
+      `UPDATE alert_notification_deliveries
+          SET status = 'delivering', next_attempt_at = ?
+        WHERE project_id = ? AND record_id = ? AND channel = 'webhook'
+          AND attempts < 5
+          AND (
+            (status IN ('queued', 'failed') AND next_attempt_at <= ?)
+            OR (status = 'delivering' AND next_attempt_at <= ?)
+          )`,
+    )
+      .bind(leaseUntil, row.project_id, row.record_id, now, now)
+      .run();
+    if ((claim.meta?.changes ?? 0) !== 1) {
+      continue;
+    }
+
     const validated = validateWebhookUrl(row.webhook_url);
     if (!validated.ok) {
       await env.DB.prepare(
         `UPDATE alert_notification_deliveries
             SET status = 'failed', attempts = 5, last_error = ?
-          WHERE project_id = ? AND record_id = ? AND channel = 'webhook'`,
+          WHERE project_id = ? AND record_id = ? AND channel = 'webhook'
+            AND status = 'delivering' AND next_attempt_at = ?`,
       )
-        .bind(validated.error.slice(0, 200), row.project_id, row.record_id)
+        .bind(
+          validated.error.slice(0, 200),
+          row.project_id,
+          row.record_id,
+          leaseUntil,
+        )
         .run();
       failed++;
       continue;
@@ -613,9 +639,10 @@ export async function deliverPendingWebhooks(
         await env.DB.prepare(
           `UPDATE alert_notification_deliveries
               SET status = 'sent', attempts = attempts + 1, last_error = NULL, sent_at = ?
-            WHERE project_id = ? AND record_id = ? AND channel = 'webhook'`,
+            WHERE project_id = ? AND record_id = ? AND channel = 'webhook'
+              AND status = 'delivering' AND next_attempt_at = ?`,
         )
-          .bind(now, row.project_id, row.record_id)
+          .bind(now, row.project_id, row.record_id, leaseUntil)
           .run();
         sent++;
       } else {
@@ -624,13 +651,15 @@ export async function deliverPendingWebhooks(
           `UPDATE alert_notification_deliveries
               SET status = 'failed', attempts = attempts + 1,
                   last_error = ?, next_attempt_at = ?
-            WHERE project_id = ? AND record_id = ? AND channel = 'webhook'`,
+            WHERE project_id = ? AND record_id = ? AND channel = 'webhook'
+              AND status = 'delivering' AND next_attempt_at = ?`,
         )
           .bind(
             `HTTP ${response.status}`,
             now + backoff,
             row.project_id,
             row.record_id,
+            leaseUntil,
           )
           .run();
         failed++;
@@ -643,9 +672,10 @@ export async function deliverPendingWebhooks(
         `UPDATE alert_notification_deliveries
             SET status = 'failed', attempts = attempts + 1,
                 last_error = ?, next_attempt_at = ?
-          WHERE project_id = ? AND record_id = ? AND channel = 'webhook'`,
+          WHERE project_id = ? AND record_id = ? AND channel = 'webhook'
+            AND status = 'delivering' AND next_attempt_at = ?`,
       )
-        .bind(message, now + backoff, row.project_id, row.record_id)
+        .bind(message, now + backoff, row.project_id, row.record_id, leaseUntil)
         .run();
       failed++;
     }

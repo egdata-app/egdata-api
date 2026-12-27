@@ -144,7 +144,7 @@ function ExplorerSession({ operationId }: { operationId?: string }) {
         if (!controller.signal.aborted) {
           setHistorySummary({
             endpoints: summary.endpoints,
-            counts: summary.counts ?? {},
+            counts: summary.operationCounts ?? {},
             totalRecords: summary.totalRecords ?? 0,
             latestMergedAt: summary.latestMergedAt ?? null,
           });

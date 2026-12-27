@@ -792,6 +792,7 @@ export async function publicHistory(env: DashboardEnv, request?: Request) {
       removed: 0,
       security: 0,
     };
+    const operationCounts: Record<string, number> = {};
     let latestMergedAt: number | null = null;
     for (const row of records.results) {
       if (latestMergedAt === null || row.merged_at > latestMergedAt) {
@@ -803,15 +804,22 @@ export async function publicHistory(env: DashboardEnv, request?: Request) {
       } else {
         counts.compatible++;
       }
+      const seenOps = new Set<string>();
       for (const ep of rec.endpoints) {
         if (ep.type in counts) {
           counts[ep.type]++;
+        }
+        const opKey = `${ep.apiVersion}:${ep.operationId}`;
+        if (!seenOps.has(opKey)) {
+          seenOps.add(opKey);
+          operationCounts[opKey] = (operationCounts[opKey] ?? 0) + 1;
         }
       }
     }
     const body = JSON.stringify({
       endpoints,
       counts,
+      operationCounts,
       totalRecords: records.results.length,
       latestMergedAt,
       label: mergeLabel,

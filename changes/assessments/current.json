@@ -1,6 +1,6 @@
 {
   "baseCommit": "88001203fc660d5eeb50f9a9a8e1d126d61aca42",
-  "diffHash": "2a024f91e4a87fce3e4e36533ac455d80da093efd930e01a32a2b27d937bfbda",
+  "diffHash": "6b404eebcbad20c9d4ee5ea24e616ed07bbf115008634638a1eaebd3f5a3f3c1",
   "operations": [
     {
       "endpoint": "legacy:autocompleteOffers",

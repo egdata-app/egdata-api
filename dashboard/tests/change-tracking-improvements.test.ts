@@ -641,6 +641,35 @@ describe("SSRF validation, preferences, emails, webhooks, and weekly digests", (
     expect(whResult).toEqual({ sent: 1, failed: 0 });
     expect(fetchSpy).toHaveBeenCalledTimes(1);
 
+    // Concurrent cron runs claim each webhook delivery once via an atomic lease.
+    sqlite
+      .prepare(
+        `UPDATE alert_notification_deliveries
+            SET status = 'queued', attempts = 0, next_attempt_at = ?, sent_at = NULL
+          WHERE channel = 'webhook'`,
+      )
+      .run(BASE_TIME);
+    fetchSpy.mockClear();
+    const [r1, r2] = await Promise.all([
+      deliverPendingWebhooks(env, BASE_TIME + 2000),
+      deliverPendingWebhooks(env, BASE_TIME + 2000),
+    ]);
+    expect(r1.sent + r2.sent).toBe(1);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    // Stale 'delivering' lease past leaseUntil is reclaimed cleanly.
+    sqlite
+      .prepare(
+        `UPDATE alert_notification_deliveries
+            SET status = 'delivering', attempts = 1, next_attempt_at = ?, sent_at = NULL
+          WHERE channel = 'webhook'`,
+      )
+      .run(BASE_TIME + 1000);
+    fetchSpy.mockClear();
+    const reclaimed = await deliverPendingWebhooks(env, BASE_TIME + 2000);
+    expect(reclaimed).toEqual({ sent: 1, failed: 0 });
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
     // Digest skips on Tuesday UTC
     const tuesday = BASE_TIME + DAY_MS;
     expect(await enqueueWeeklyDigests(env, tuesday)).toEqual({
@@ -715,10 +744,15 @@ describe("publicHistory pagination, ETag, and feeds", () => {
           "https://devs.egdata.app/_dashboard/reference/history?summary=true",
         ),
       )
-    ).json()) as { totalRecords: number; counts: { fixed: number; compatible: number } };
+    ).json()) as {
+      totalRecords: number;
+      counts: { fixed: number; compatible: number };
+      operationCounts: Record<string, number>;
+    };
     expect(summaryRes.totalRecords).toBe(1);
     expect(summaryRes.counts.fixed).toBe(1);
     expect(summaryRes.counts.compatible).toBe(1);
+    expect(summaryRes.operationCounts["v1:getOffer"]).toBe(1);
 
     // Scoped by operationId
     const opRes = (await (

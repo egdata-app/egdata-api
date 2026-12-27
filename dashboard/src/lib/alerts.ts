@@ -92,6 +92,7 @@ export type EndpointRegistryRow = {
 export type ReferenceHistorySummary = {
   endpoints: EndpointRegistryRow[];
   counts: Record<string, number>;
+  operationCounts: Record<string, number>;
   totalRecords: number;
   latestMergedAt: number | null;
   label: string;
@@ -154,23 +155,27 @@ export function getProjectOperations(projectId: string) {
   );
 }
 
-export function getAlertPreferences(projectId: string) {
-  return apiFetch<AlertPreferences>(
+export async function getAlertPreferences(
+  projectId: string,
+): Promise<AlertPreferences> {
+  const res = await apiFetch<{ preferences: AlertPreferences }>(
     `/alerts/${encodeURIComponent(projectId)}/preferences`,
   );
+  return res.preferences;
 }
 
-export function updateAlertPreferences(
+export async function updateAlertPreferences(
   projectId: string,
   payload: UpdateAlertPreferencesInput,
-) {
-  return apiFetch<AlertPreferences>(
+): Promise<AlertPreferences> {
+  const res = await apiFetch<{ preferences: AlertPreferences }>(
     `/alerts/${encodeURIComponent(projectId)}/preferences`,
     {
       method: "PUT",
       body: JSON.stringify(payload),
     },
   );
+  return res.preferences;
 }
 
 export function testAlertWebhook(projectId: string) {
@@ -180,24 +185,35 @@ export function testAlertWebhook(projectId: string) {
   );
 }
 
-export function getWatchlist(projectId: string) {
-  return apiFetch<WatchlistResponse>(
+export async function getWatchlist(
+  projectId: string,
+): Promise<WatchlistResponse> {
+  const res = await apiFetch<{ watched: string[] }>(
     `/alerts/${encodeURIComponent(projectId)}/watchlist`,
   );
+  return { operationIds: res.watched };
 }
 
-export function watchEndpoint(projectId: string, operationId: string) {
-  return apiFetch<UpdateWatchlistResponse>(
+export async function watchEndpoint(
+  projectId: string,
+  operationId: string,
+): Promise<UpdateWatchlistResponse> {
+  const res = await apiFetch<{ ok: true; watched: string[] }>(
     `/alerts/${encodeURIComponent(projectId)}/watchlist/${encodeURIComponent(operationId)}`,
     { method: "PUT" },
   );
+  return { ok: true, operationIds: res.watched };
 }
 
-export function unwatchEndpoint(projectId: string, operationId: string) {
-  return apiFetch<UpdateWatchlistResponse>(
+export async function unwatchEndpoint(
+  projectId: string,
+  operationId: string,
+): Promise<UpdateWatchlistResponse> {
+  const res = await apiFetch<{ ok: true; watched: string[] }>(
     `/alerts/${encodeURIComponent(projectId)}/watchlist/${encodeURIComponent(operationId)}`,
     { method: "DELETE" },
   );
+  return { ok: true, operationIds: res.watched };
 }
 
 async function referenceFetch<T>(
