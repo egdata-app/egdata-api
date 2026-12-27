@@ -568,14 +568,16 @@ include recipients and end-user impact, not just egdata's operational benefit.
 Apply the selected minimal fields and retention, including aggregate-only owner
 reports. Verify that the deployed portal fonts and account icon make no external
 Google Fonts/Epic-avatar requests; verify legacy avatar cleanup and session expiry.
-The Google Analytics event endpoint in `src/index.ts` is unversioned `/ping`,
-outside the v1 router. It receives main-website events and is outside this notice's
-scope; verify that production routing matches the checked-in separation.
+The Google Analytics event endpoint is unversioned `/ping` in
+`rust/crates/egdata-routes-legacy`, outside the v1 router. It receives
+main-website events and is outside this notice's scope; verify that production
+routing matches the checked-in separation.
 
-For custom anti-abuse, check `src/middleware/anti-abuse.ts`,
-`src/services/anti-abuse-runtime.ts`, and route ordering in `src/index.ts` against
-actual production settings. Observation still processes data, and scoped trials
-can enforce during observe mode. Assess legacy processing and historical Aikido data separately
+For custom anti-abuse, check `rust/crates/egdata-core/src/abuse/` and route
+ordering in `rust/crates/egdata-api/src/runtime.rs` against actual production
+settings. Observation still processes data, and scoped trials can enforce
+during observe mode. Assess legacy processing and historical Aikido data
+separately
 for profiling and Article 22 effects; a request-review mailbox alone does not
 establish that all required safeguards are implemented. Record any applicable
 Article 22 exception and meaningful human-review procedure; assess DPIA necessity

@@ -13,6 +13,7 @@ import {
   BookOpen,
   FolderPlus,
   Folders,
+  History,
   KeyRound,
   Plus,
   ShieldCheck,
@@ -120,7 +121,9 @@ function DashboardShell() {
     currentPath === "/docs" ||
     currentPath.startsWith("/docs/") ||
     currentPath === "/problems" ||
-    currentPath.startsWith("/problems/");
+    currentPath.startsWith("/problems/") ||
+    currentPath === "/changelog" ||
+    currentPath.startsWith("/changelog/");
 
   useEffect(() => {
     const seo = resolveDashboardSeo(currentPath, window.location.origin);
@@ -249,6 +252,7 @@ function DashboardShell() {
     { to: "/analytics", label: "Usage", icon: BarChart3 },
     { to: "/limits", label: "Rate Limits", icon: Sparkles },
     { to: "/docs", label: "API Reference", icon: BookOpen },
+    { to: "/changelog", label: "Changelog", icon: History },
     {
       to: "/alerts",
       label: `Alerts${unreadAlerts ? ` (${unreadAlerts})` : ""}`,
@@ -444,6 +448,12 @@ function DashboardShell() {
             <Link to="/docs" className="hover:text-epic-text transition-colors">
               API Docs
             </Link>
+            <Link
+              to="/changelog"
+              className="hover:text-epic-text transition-colors"
+            >
+              Changelog
+            </Link>
             {supportDiscordConfigured && (
               <a
                 href={DISCORD_SUPPORT_PATH}
@@ -560,6 +570,12 @@ function UnauthenticatedLanding({
           >
             <BookOpen className="w-3.5 h-3.5" />
             API Docs
+          </Link>
+          <Link
+            to="/changelog"
+            className="hover:text-epic-text transition-colors hidden sm:inline"
+          >
+            Changelog
           </Link>
           <Link
             to="/docs/$slug"
@@ -692,6 +708,12 @@ function UnauthenticatedLanding({
         <div className="mt-3 flex justify-center gap-4">
           <Link to="/docs" className="underline">
             API Docs
+          </Link>
+          <Link
+            to="/changelog"
+            className="hover:text-epic-text transition-colors hidden sm:inline"
+          >
+            Changelog
           </Link>
           <Link
             to="/docs/$slug"

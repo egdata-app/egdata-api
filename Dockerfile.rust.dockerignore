@@ -7,5 +7,3 @@ rust/scripts/
 rust/rust-toolchain.toml
 rust/crates/*/tests/
 !openapi/
-!src/static/
-!src/graphql/typedefs.ts

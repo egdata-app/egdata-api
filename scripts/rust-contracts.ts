@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { OpenAPIV3 } from "openapi-types";
 
@@ -23,7 +24,12 @@ type Manifest = {
 };
 let manifest: Manifest | undefined;
 export function rustContracts(): Manifest {
-  return (manifest ??= JSON.parse(
+  if (manifest) return manifest;
+  const manifestPath = process.env.EGDATA_RUST_TOOLING_MANIFEST?.trim();
+  if (manifestPath && existsSync(manifestPath)) {
+    return (manifest = JSON.parse(readFileSync(manifestPath, "utf8")));
+  }
+  return (manifest = JSON.parse(
     execFileSync(
       "cargo",
       [

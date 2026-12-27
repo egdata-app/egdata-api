@@ -15,23 +15,23 @@ reviews:
     enabled: true
     drafts: false
   path_filters:
-    - "!dist/**"
+    - "!rust/target/**"
     - "!apps/docs/dist/**"
     - "!apps/docs/.wrangler/**"
     - "!apps/docs/node_modules/**"
     - "!apps/docs/.source/**"
   path_instructions:
-    - path: "src/routes/**/*.{ts,tsx}"
+    - path: "rust/crates/egdata-routes-*/src/**/*.rs"
       instructions: |
         Treat these files as public REST endpoint handlers. Focus on request validation, authentication behavior, cache key correctness, response shape stability, status codes, pagination, filtering, sorting, regional behavior, and error semantics.
 
-        For any structural public endpoint change, require matching documentation updates in `apps/docs/`, OpenAPI updates under `openapi/` or `src/openapi/`, and validated change records covering every affected stable operation ID. Structural changes include adding, removing, or renaming routes, methods, query/path/body parameters, filters, sort options, response fields, response status codes, auth requirements, documented error behavior, pagination behavior, or deprecations.
-    - path: "src/openapi/**/*.{ts,json}"
+        For any structural public endpoint change, require matching documentation updates in `apps/docs/`, OpenAPI updates under `openapi/` or `rust/crates/egdata-openapi/`, and validated change records covering every affected stable operation ID.
+    - path: "rust/crates/egdata-openapi/src/**/*.rs"
       instructions: |
         Ensure the OpenAPI contract stays synchronized with the route implementation and the public docs in `apps/docs/`. Flag missing request parameters, response fields, auth metadata, visibility metadata, examples, and stale generated output.
     - path: "openapi/**/*.json"
       instructions: |
-        Review generated OpenAPI output for consistency with `src/openapi/`, route behavior, and `apps/docs/`. Flag stale or incomplete contract snapshots.
+        Review generated OpenAPI output for consistency with `rust/crates/egdata-openapi/`, route behavior, and `apps/docs/`. Flag stale or incomplete contract snapshots.
     - path: "apps/docs/**/*.{md,mdx,ts,tsx,json,jsonc}"
       instructions: |
         Review documentation for public API accuracy. When endpoint structure changes, verify the docs describe the new request parameters, filters, response fields, auth requirements, errors, pagination, deprecations, and examples. Cross-check against OpenAPI where applicable.

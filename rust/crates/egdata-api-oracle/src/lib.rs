@@ -12,16 +12,22 @@ use egdata_infra::bson_json::bson_doc_to_js_json;
 use egdata_routes_v1::router;
 use serde_json::{Value, json};
 use sha1::{Digest, Sha1};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use tower::ServiceExt;
 
 #[derive(Default)]
-pub struct RecordedReads {
+struct RecordedReadsState {
     name: String,
-    remaining: Mutex<Vec<Value>>,
-    release_read: tokio::sync::Notify,
-    read_resumed: tokio::sync::Notify,
-    drained: tokio::sync::Notify,
+    remaining: Vec<Value>,
+    release_read: Arc<tokio::sync::Notify>,
+    read_resumed: Arc<tokio::sync::Notify>,
+    drained: Arc<tokio::sync::Notify>,
+}
+
+#[derive(Default)]
+pub struct RecordedReads {
+    state: Mutex<RecordedReadsState>,
 }
 
 // The current giveaway route loads desktop and mobile offers concurrently in Node.
@@ -118,19 +124,39 @@ fn upgrade_frozen_legacy_robots_response(response: &mut Value) {
 
 impl RecordedReads {
     pub fn from_case(case: &Value) -> Self {
-        Self {
-            name: case["name"].as_str().unwrap().into(),
-            remaining: Mutex::new(upgrade_frozen_node_trace(
-                case["trace"].as_array().unwrap().clone(),
-            )),
-            ..Default::default()
-        }
+        let reads = Self::default();
+        reads.reset(
+            case["name"].as_str().unwrap(),
+            upgrade_frozen_node_trace(case["trace"].as_array().unwrap().clone()),
+        );
+        reads
+    }
+
+    pub fn reset(&self, name: impl Into<String>, remaining: Vec<Value>) {
+        let mut state = self.state.lock().unwrap();
+        state.name = name.into();
+        state.remaining = remaining;
+        state.release_read = Arc::new(tokio::sync::Notify::new());
+        state.read_resumed = Arc::new(tokio::sync::Notify::new());
+        state.drained = Arc::new(tokio::sync::Notify::new());
+    }
+
+    fn current_name(&self) -> String {
+        self.state.lock().unwrap().name.clone()
+    }
+
+    fn remaining_len(&self) -> usize {
+        self.state.lock().unwrap().remaining.len()
     }
 
     async fn wait_for_gate(&self, entry: &Value) {
         if entry["releaseAfterResponse"] == true {
-            self.release_read.notified().await;
-            self.read_resumed.notify_one();
+            let (release_read, read_resumed) = {
+                let state = self.state.lock().unwrap();
+                (state.release_read.clone(), state.read_resumed.clone())
+            };
+            release_read.notified().await;
+            read_resumed.notify_one();
         }
         if entry["yieldBeforeReturn"] == true {
             tokio::task::yield_now().await;
@@ -145,129 +171,149 @@ impl RecordedReads {
         let Some(remaining) = remaining else {
             return request.await;
         };
+        let (release_read, read_resumed, drained) = {
+            let state = self.state.lock().unwrap();
+            (
+                state.release_read.clone(),
+                state.read_resumed.clone(),
+                state.drained.clone(),
+            )
+        };
         let timeout = std::time::Duration::from_secs(5);
         let response = tokio::time::timeout(timeout, request)
             .await
             .expect("the HTTP error must precede the held read");
-        assert_eq!(
-            self.remaining.lock().unwrap().len(),
-            remaining,
-            "{} pending follow-ups",
-            self.name
-        );
-        self.release_read.notify_one();
-        tokio::time::timeout(timeout, self.read_resumed.notified())
+        {
+            let state = self.state.lock().unwrap();
+            assert_eq!(
+                state.remaining.len(),
+                remaining,
+                "{} pending follow-ups",
+                state.name
+            );
+        }
+        release_read.notify_one();
+        tokio::time::timeout(timeout, read_resumed.notified())
             .await
             .expect("the held read must continue after the error");
         if remaining > 0 {
-            tokio::time::timeout(timeout, self.drained.notified())
+            tokio::time::timeout(timeout, drained.notified())
                 .await
                 .expect("the sibling follow-ups must finish");
         }
         response
     }
     pub fn assert_finished(&self) {
+        let state = self.state.lock().unwrap();
         assert!(
-            self.remaining.lock().unwrap().is_empty(),
+            state.remaining.is_empty(),
             "{} missing service calls",
-            self.name
+            state.name
         );
     }
     fn replay(&self, call: Value) -> Result<Value, CoreError> {
         Self::result(self.take_entry(call))
     }
     fn take_entry(&self, call: Value) -> Value {
-        let mut remaining = self.remaining.lock().unwrap();
-        let index = remaining
-            .iter()
-            .position(|entry| entry["call"] == call)
-            .unwrap_or_else(|| {
-                panic!(
-                    "{}: unexpected {call}; expected {:?}",
-                    self.name,
-                    remaining.first().map(|e| &e["call"])
-                )
-            });
-        let entry = remaining.remove(index);
-        if remaining.is_empty() {
-            self.drained.notify_one();
-        }
-        // Independent joins can resolve in a different order. Reads within either
-        // platform's requirements chain, and Redis operations, remain ordered.
-        if index > 0 && (self.name == "GraphQL profile" || self.name.starts_with("v1 profile ")) {
-            // The profile implementations launch independent service reads concurrently.
-            // Redis reads and writes for an individual key must still be ordered.
-            if let Some(key) = call.get("key") {
-                assert!(
-                    remaining[..index]
-                        .iter()
-                        .all(|entry| entry["call"].get("key") != Some(key)),
-                    "out-of-order profile cache key {key}"
-                );
-            }
-        } else if index > 0
-            && (self.name == "free-games-current-populated"
-                || self.name.starts_with("v1 giveaway concurrent "))
-        {
-            let id = giveaway_lookup_id(&call).expect("expected an offer enrichment read");
-            assert!(
-                remaining[..index].iter().all(
-                    |entry| giveaway_lookup_id(&entry["call"]).is_some_and(|prior| prior != id)
-                ),
-                "giveaway read out of order for {id}"
-            );
-        } else if index > 0 {
-            assert_eq!(index, 1, "{} read order", self.name);
-            let pending = &remaining[0]["call"];
-            let price_join = call["method"] == "many"
-                && pending["method"] == "many"
-                && matches!(
-                    (call["collection"].as_str(), pending["collection"].as_str()),
-                    (Some("pricev2"), Some("offers")) | (Some("offers"), Some("pricev2"))
-                );
-            let platform_join = [pending, &call]
+        let (entry, notify_drained) = {
+            let mut state = self.state.lock().unwrap();
+            let index = state
+                .remaining
                 .iter()
-                .all(|c| c["method"] == "one" && c["collection"] == "offer_requirements")
-                && matches!(
-                    (
-                        pending["query"]["platform"].as_str(),
-                        call["query"]["platform"].as_str()
-                    ),
-                    (Some("windows"), Some("macos")) | (Some("macos"), Some("windows"))
-                );
-            let counted_page = matches!(
-                (call["method"].as_str(), pending["method"].as_str()),
-                (Some("many"), Some("count")) | (Some("count"), Some("many"))
-            ) && call["collection"] == pending["collection"]
-                && call["query"] == pending["query"];
-            assert!(
-                price_join || platform_join || counted_page,
-                "{} read order: {call} before {pending}",
-                self.name
-            );
-        }
-        // Mongo compound sort priority depends on insertion order.
-        if call["method"] == "many" {
-            assert_eq!(
-                call["options"]["sort"].to_string(),
-                entry["call"]["options"]["sort"].to_string(),
-                "{} sort order",
-                self.name
-            );
-        } else if call["method"] == "aggregate" {
-            for (stage, expected) in call["query"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .zip(entry["call"]["query"].as_array().unwrap())
+                .position(|entry| entry["call"] == call)
+                .unwrap_or_else(|| {
+                    panic!(
+                        "{}: unexpected {call}; expected {:?}",
+                        state.name,
+                        state.remaining.first().map(|e| &e["call"])
+                    )
+                });
+            let entry = state.remaining.remove(index);
+            let notify_drained = state.remaining.is_empty().then(|| state.drained.clone());
+            // Independent joins can resolve in a different order. Reads within either
+            // platform's requirements chain, and Redis operations, remain ordered.
+            if index > 0
+                && (state.name == "GraphQL profile" || state.name.starts_with("v1 profile "))
             {
-                assert_eq!(
-                    stage["$sort"].to_string(),
-                    expected["$sort"].to_string(),
-                    "{} pipeline sort order",
-                    self.name
+                // The profile implementations launch independent service reads concurrently.
+                // Redis reads and writes for an individual key must still be ordered.
+                if let Some(key) = call.get("key") {
+                    assert!(
+                        state.remaining[..index]
+                            .iter()
+                            .all(|entry| entry["call"].get("key") != Some(key)),
+                        "out-of-order profile cache key {key}"
+                    );
+                }
+            } else if index > 0
+                && (state.name == "free-games-current-populated"
+                    || state.name.starts_with("v1 giveaway concurrent "))
+            {
+                let id = giveaway_lookup_id(&call).expect("expected an offer enrichment read");
+                assert!(
+                    state.remaining[..index]
+                        .iter()
+                        .all(|entry| giveaway_lookup_id(&entry["call"])
+                            .is_some_and(|prior| prior != id)),
+                    "giveaway read out of order for {id}"
+                );
+            } else if index > 0 {
+                assert_eq!(index, 1, "{} read order", state.name);
+                let pending = &state.remaining[0]["call"];
+                let price_join = call["method"] == "many"
+                    && pending["method"] == "many"
+                    && matches!(
+                        (call["collection"].as_str(), pending["collection"].as_str()),
+                        (Some("pricev2"), Some("offers")) | (Some("offers"), Some("pricev2"))
+                    );
+                let platform_join = [pending, &call]
+                    .iter()
+                    .all(|c| c["method"] == "one" && c["collection"] == "offer_requirements")
+                    && matches!(
+                        (
+                            pending["query"]["platform"].as_str(),
+                            call["query"]["platform"].as_str()
+                        ),
+                        (Some("windows"), Some("macos")) | (Some("macos"), Some("windows"))
+                    );
+                let counted_page = matches!(
+                    (call["method"].as_str(), pending["method"].as_str()),
+                    (Some("many"), Some("count")) | (Some("count"), Some("many"))
+                ) && call["collection"] == pending["collection"]
+                    && call["query"] == pending["query"];
+                assert!(
+                    price_join || platform_join || counted_page,
+                    "{} read order: {call} before {pending}",
+                    state.name
                 );
             }
+            // Mongo compound sort priority depends on insertion order.
+            if call["method"] == "many" {
+                assert_eq!(
+                    call["options"]["sort"].to_string(),
+                    entry["call"]["options"]["sort"].to_string(),
+                    "{} sort order",
+                    state.name
+                );
+            } else if call["method"] == "aggregate" {
+                for (stage, expected) in call["query"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .zip(entry["call"]["query"].as_array().unwrap())
+                {
+                    assert_eq!(
+                        stage["$sort"].to_string(),
+                        expected["$sort"].to_string(),
+                        "{} pipeline sort order",
+                        state.name
+                    );
+                }
+            }
+            (entry, notify_drained)
+        };
+        if let Some(drained) = notify_drained {
+            drained.notify_one();
         }
         entry
     }
@@ -479,7 +525,7 @@ impl MongoStorePort for RecordedReads {
     }
     async fn count_documents(&self, collection: &str, filter: Document) -> Result<u64, CoreError> {
         let mut query = fixture_doc(&filter);
-        if self.name.starts_with("legacy stats")
+        if self.current_name().starts_with("legacy stats")
             && let Ok(dates) = filter.get_document("creationDate")
         {
             use chrono::{DateTime, Datelike, Local, Utc};
@@ -620,16 +666,17 @@ impl ResponseCachePort for RecordedReads {
             return Ok(Some(raw.into()));
         }
         let hit = Self::result(entry)?;
-        if self.name == "GraphQL profile" {
+        let name = self.current_name();
+        if name == "GraphQL profile" {
             return Ok(hit["rawCache"].as_str().map(str::to_owned));
         }
-        if (self.name.starts_with("legacy-profile-raw-cache-")
-            || self.name.starts_with("legacy-build-raw-cache-"))
+        if (name.starts_with("legacy-profile-raw-cache-")
+            || name.starts_with("legacy-build-raw-cache-"))
             && let Some(raw) = hit["rawCache"].as_str()
         {
             return Ok(Some(raw.to_owned()));
         }
-        if self.name.starts_with("state code ") || self.name == "state storage unavailable" {
+        if name.starts_with("state code ") || name == "state storage unavailable" {
             return Ok(hit.as_str().map(str::to_owned));
         }
         Ok((!hit.is_null()).then(|| hit.to_string()))
@@ -680,7 +727,10 @@ impl egdata_core::ports::ProfileRefreshPort for RecordedReads {
     }
     async fn status(&self, id: &str) -> Result<Option<String>, CoreError> {
         let value=self.replay(json!({"service":"primaryRedis","method":"get","key":format!("refresh-achievements:{id}")}))?;
-        if self.name.starts_with("legacy-profile-raw-status-") {
+        if self
+            .current_name()
+            .starts_with("legacy-profile-raw-status-")
+        {
             return Ok(value["rawCache"].as_str().map(str::to_owned));
         }
         Ok((!value.is_null()).then(|| value.to_string()))
@@ -729,29 +779,33 @@ async fn offer_price_history_http_node_oracle() {
 
 pub async fn replay_mongo_oracle(fixture: &str) {
     let cases: Vec<Value> = serde_json::from_str(fixture).unwrap();
+    let reads = Arc::new(RecordedReads::default());
+    let mut apps: HashMap<Option<String>, axum::Router> = HashMap::new();
     for case in cases {
-        let reads = Arc::new(RecordedReads {
-            name: case["name"].as_str().unwrap().into(),
-            remaining: Mutex::new(upgrade_frozen_node_trace(
-                case["trace"].as_array().unwrap().clone(),
-            )),
-            ..Default::default()
+        let name = case["name"].as_str().unwrap();
+        let trace = upgrade_frozen_node_trace(case["trace"].as_array().unwrap().clone());
+        reads.reset(name, trace);
+        let cursor_secret = (case["cursorSecret"] != false).then(|| {
+            case["cursorSecret"]
+                .as_str()
+                .unwrap_or("deterministic-collection-cursor-secret-for-oracle")
+                .into()
         });
-        let mut state = test_app_state(ApiConfig {
-            v1_cursor_secret: (case["cursorSecret"] != false).then(|| {
-                case["cursorSecret"]
-                    .as_str()
-                    .unwrap_or("deterministic-collection-cursor-secret-for-oracle")
-                    .into()
-            }),
-            v1_worker_token: Some("oracle-worker".into()),
-            ..Default::default()
-        });
-        state.now = || "2026-11-17T00:00:00Z".parse().unwrap();
-        state.mongo = reads.clone();
-        state.cache = reads.clone();
-        state.epic = reads.clone();
-        let app = router(&state).with_state(state);
+        let app = apps
+            .entry(cursor_secret.clone())
+            .or_insert_with(|| {
+                let mut state = test_app_state(ApiConfig {
+                    v1_cursor_secret: cursor_secret,
+                    v1_worker_token: Some("oracle-worker".into()),
+                    ..Default::default()
+                });
+                state.now = || "2026-11-17T00:00:00Z".parse().unwrap();
+                state.mongo = reads.clone();
+                state.cache = reads.clone();
+                state.epic = reads.clone();
+                router(&state).with_state(state)
+            })
+            .clone();
         let mut request = Request::builder()
             .method(case["request"]["method"].as_str().unwrap_or("GET"))
             .uri(case["request"]["path"].as_str().unwrap())
@@ -777,13 +831,9 @@ pub async fn replay_mongo_oracle(fixture: &str) {
                 .unwrap(),
         )
         .await;
-        assert_eq!(actual, case["response"], "{}", reads.name);
+        assert_eq!(actual, case["response"], "{name}");
         if case["failedRead"] != true {
-            assert!(
-                reads.remaining.lock().unwrap().is_empty(),
-                "{} missing reads",
-                reads.name
-            );
+            assert_eq!(reads.remaining_len(), 0, "{name} missing reads");
         }
     }
 }
@@ -791,27 +841,42 @@ pub async fn replay_mongo_oracle(fixture: &str) {
 /// Exercise a legacy route through the same middleware and service calls as a real request.
 pub async fn replay_legacy_oracle(fixture: &str) {
     let cases: Vec<Value> = serde_json::from_str(fixture).unwrap();
+    let reads = Arc::new(RecordedReads::default());
+    let mut default_app: Option<axum::Router> = None;
+    let mut session_app: Option<axum::Router> = None;
     for mut case in cases {
         if case["name"] == "legacy /regions" {
             upgrade_frozen_legacy_regions_response(&mut case["response"]);
         } else if case["name"] == "legacy /robots.txt" {
             upgrade_frozen_legacy_robots_response(&mut case["response"]);
         }
-        let reads = Arc::new(RecordedReads::from_case(&case));
-        let mut state = test_app_state(ApiConfig::default());
-        state.saved_queries = reads.clone();
-        state.job_api = reads.clone();
-        state.opensearch = reads.clone();
-        state.profile_refresh = reads.clone();
-        state.epic = reads.clone();
-        if reads.name.starts_with("legacy-profile-") {
-            state.session_verifier = reads.clone();
-        }
-        state.now = || "2026-11-17T00:00:00Z".parse().unwrap();
-        state.ga = reads.clone();
-        state.mongo = reads.clone();
-        state.cache = reads.clone();
-        let app = egdata_api::runtime::application(state);
+        let name = case["name"].as_str().unwrap();
+        let trace = upgrade_frozen_node_trace(case["trace"].as_array().unwrap().clone());
+        reads.reset(name, trace);
+        let uses_recorded_session = name.starts_with("legacy-profile-");
+        let slot = if uses_recorded_session {
+            &mut session_app
+        } else {
+            &mut default_app
+        };
+        let app = slot
+            .get_or_insert_with(|| {
+                let mut state = test_app_state(ApiConfig::default());
+                state.saved_queries = reads.clone();
+                state.job_api = reads.clone();
+                state.opensearch = reads.clone();
+                state.profile_refresh = reads.clone();
+                state.epic = reads.clone();
+                if uses_recorded_session {
+                    state.session_verifier = reads.clone();
+                }
+                state.now = || "2026-11-17T00:00:00Z".parse().unwrap();
+                state.ga = reads.clone();
+                state.mongo = reads.clone();
+                state.cache = reads.clone();
+                egdata_api::runtime::application(state)
+            })
+            .clone();
         let source = &case["request"];
         let mut builder = Request::builder()
             .method(source["method"].as_str().unwrap())
@@ -840,21 +905,18 @@ pub async fn replay_legacy_oracle(fixture: &str) {
             .await
             .unwrap();
         if let Some(headers) = case["additionalHeaders"].as_object() {
-            for (name, expected) in headers {
+            for (header_name, expected) in headers {
                 assert_eq!(
-                    response.headers().get(name).map(|v| v.to_str().unwrap()),
+                    response
+                        .headers()
+                        .get(header_name)
+                        .map(|v| v.to_str().unwrap()),
                     expected.as_str(),
-                    "{} {name}",
-                    reads.name
+                    "{name} {header_name}"
                 );
             }
         }
-        assert_eq!(
-            capture_response(response).await,
-            case["response"],
-            "{}",
-            reads.name
-        );
+        assert_eq!(capture_response(response).await, case["response"], "{name}");
         reads.assert_finished();
     }
 }
@@ -889,10 +951,7 @@ async fn graphql_profile_http_node_oracle() {
 pub async fn replay_graphql(name: &str, fixture: &str) {
     use http_body_util::BodyExt;
     let cases: Vec<Value> = serde_json::from_str(fixture).unwrap();
-    let reads = Arc::new(RecordedReads {
-        name: name.into(),
-        ..Default::default()
-    });
+    let reads = Arc::new(RecordedReads::default());
     let mut state = test_app_state(ApiConfig::default());
     state.mongo = reads.clone();
     if name == "GraphQL profile" {
@@ -902,8 +961,8 @@ pub async fn replay_graphql(name: &str, fixture: &str) {
     let app = egdata_api::runtime::application(state);
     let mut differences = Vec::new();
     for case in cases {
-        let name = case["name"].as_str().unwrap();
-        *reads.remaining.lock().unwrap() = case["trace"].as_array().unwrap().clone();
+        let case_name = case["name"].as_str().unwrap();
+        reads.reset(name, case["trace"].as_array().unwrap().clone());
         let source = &case["request"];
         let mut request = Request::builder()
             .method(source["method"].as_str().unwrap())
@@ -930,12 +989,14 @@ pub async fn replay_graphql(name: &str, fixture: &str) {
         let actual = String::from_utf8(body.collect().await.unwrap().to_bytes().to_vec()).unwrap();
         let expected = case["response"]["body"].as_str().unwrap();
         if actual != expected {
-            differences.push(format!("{name} body: {actual:?}, expected {expected:?}"));
+            differences.push(format!(
+                "{case_name} body: {actual:?}, expected {expected:?}"
+            ));
         }
         let expected_status = case["response"]["status"].as_u64().unwrap() as u16;
         if parts.status.as_u16() != expected_status {
             differences.push(format!(
-                "{name} status: {}, expected {expected_status}",
+                "{case_name} status: {}, expected {expected_status}",
                 parts.status
             ));
         }
@@ -951,13 +1012,12 @@ pub async fn replay_graphql(name: &str, fixture: &str) {
             let actual = parts.headers.get(key).and_then(|v| v.to_str().ok());
             let expected = case["response"]["headers"][key].as_str();
             if actual != expected {
-                differences.push(format!("{name} {key}: {actual:?}, expected {expected:?}"));
+                differences.push(format!(
+                    "{case_name} {key}: {actual:?}, expected {expected:?}"
+                ));
             }
         }
-        assert!(
-            reads.remaining.lock().unwrap().is_empty(),
-            "{name} missing reads"
-        );
+        assert_eq!(reads.remaining_len(), 0, "{case_name} missing reads");
     }
     assert!(differences.is_empty(), "{}", differences.join("\n"));
 }

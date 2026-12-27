@@ -1,8 +1,15 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import {
+  deliverPendingWebhooks,
+  enqueueWeeklyDigests,
+} from "./alert-notifications.js";
+import {
   alertRoutes,
   handleChangeIngestion,
+  handleDeploymentIngestion,
+  publicChangelogAtomFeed,
+  publicChangelogJsonFeed,
   publicHistory,
 } from "./alert-routes.js";
 import { recordApiTelemetry } from "./analytics.js";
@@ -1057,10 +1064,16 @@ export default {
   },
   async scheduled(_event: ScheduledController, env: DashboardEnv) {
     await deliverDeveloperMail(env);
+    await deliverPendingWebhooks(env).catch((err) => {
+      console.error("Webhook delivery failed", err);
+    });
     await reconcileBillingState(env).catch((err) => {
       console.error("Billing reconciliation failed", err);
     });
     if (_event.cron !== "17 3 * * *") return;
+    await enqueueWeeklyDigests(env).catch((err) => {
+      console.error("Weekly digest enqueue failed", err);
+    });
     await purgeDeletedProjects(env.DB);
     await purgePrivacyRecords(env.DB);
     const oldest = new Date(Date.now() - 34 * 86_400_000)
@@ -1141,7 +1154,25 @@ export default {
           });
         }
       }
-      return handleChangeIngestion(request, env);
+      return handleChangeIngestion(request, env, ctx);
+    }
+    if (url.pathname === "/_internal/deployments") {
+      if (
+        env.RATE_LIMITER_DASHBOARD_API &&
+        typeof env.RATE_LIMITER_DASHBOARD_API.limit === "function"
+      ) {
+        const clientIp = request.headers.get("cf-connecting-ip") || "unknown";
+        const { success } = await env.RATE_LIMITER_DASHBOARD_API.limit({
+          key: `deploy:${clientIp}`,
+        });
+        if (!success) {
+          return new Response("Too Many Requests", {
+            status: 429,
+            headers: { "Cache-Control": "no-store", "Retry-After": "60" },
+          });
+        }
+      }
+      return handleDeploymentIngestion(request, env);
     }
     if (
       url.pathname === "/legal/history" &&
@@ -1169,7 +1200,19 @@ export default {
       url.pathname === "/_dashboard/reference/history" &&
       request.method === "GET"
     ) {
-      return publicHistory(env);
+      return publicHistory(env, request);
+    }
+    if (
+      url.pathname === "/_dashboard/reference/changelog.json" &&
+      request.method === "GET"
+    ) {
+      return publicChangelogJsonFeed(env, request);
+    }
+    if (
+      url.pathname === "/_dashboard/reference/changelog.xml" &&
+      request.method === "GET"
+    ) {
+      return publicChangelogAtomFeed(env, request);
     }
 
     // Verified Stripe webhooks bypass dashboard session and CSRF middleware and

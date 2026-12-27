@@ -2,8 +2,6 @@
   "exclude": ["node_modules", "rust/target"],
   "compilerOptions": {
     "strict": true,
-    "jsx": "react-jsx",
-    "jsxImportSource": "hono/jsx",
     "moduleResolution": "NodeNext",
     "module": "NodeNext",
     "isolatedModules": true

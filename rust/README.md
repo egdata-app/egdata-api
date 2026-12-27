@@ -1,7 +1,7 @@
 # Run the Rust API locally
 
-The local migration server runs all 154 documented `/v1` operations and serves
-`/graphql` with real service connections. The public gateway still uses Node.
+The local server runs all documented `/v1` operations, active legacy routes,
+and `/graphql` with real service connections.
 
 ## Crate layout
 
@@ -21,7 +21,7 @@ The HTTP surface is split into layers so unrelated routes compile in parallel:
 helper they both use lives in `egdata-http-core`, so Cargo compiles the two
 surfaces concurrently. Keep it that way when adding shared code.
 
-From the repository root, using the existing Node checkout's dotenv file:
+From the repository root, using a `.env` file:
 
 ```powershell
 node rust/scripts/dev.mjs --env-file "C:/path/to/egdata-api/.env" --port 4001
@@ -44,9 +44,6 @@ dedicated response cache treats failed reads as misses and skips failed writes.
 If `REDISPORT` has no valid TCP port after JavaScript-style `parseInt`
 parsing, the origin still starts, and shared Redis commands return an error.
 A configured dedicated cache or telemetry endpoint validates its own settings.
-Run `node rust/scripts/test-services.mjs --redis-recovery` from the repository
-root to exercise startup, health, queued commands and reconnection in both
-origins against disposable MongoDB and Redis instances.
 Configuration errors are reported without dumping connection strings or secrets.
 
 The launcher explicitly selects development mode, a public development gateway
@@ -134,48 +131,8 @@ Set `ORIGIN_AUTH_TOKEN` and `V1_WORKER_TOKEN` to the staging gateway’s `RUST_S
 From the repository root, run the following in PowerShell with Docker available.
 
 ```powershell
-docker build -f Dockerfile.rust -t egdata-rust-origin:local-migration .
-$env:EGDATA_TEST_ORIGIN_IMAGE = "egdata-rust-origin:local-migration"
-node rust/scripts/test-services.mjs --compare-origins
-Remove-Item Env:EGDATA_TEST_ORIGIN_IMAGE
-node rust/scripts/test-services.mjs llvm-cov --locked --workspace --all-targets --fail-under-lines 98 --fail-under-regions 98 -- --include-ignored
+docker build -f Dockerfile.rust -t egdata-rust-origin:local .
+node rust/scripts/test-services.mjs llvm-cov nextest --locked --workspace --all-targets --fail-under-lines 98 --fail-under-regions 98 --run-ignored all
 ```
 
-CI requires at least 98% workspace line coverage and 98% region coverage. The separate HTTP comparison checks observable parity with Node.
-
-LLVM reports the percentage of instrumented lines and regions executed at least
-once across the workspace. A single line can contain multiple regions, such as
-a cache-hit expression and a fallback closure. The totals include instrumented
-test helpers. Both percentages must reach 100%. The Node fixture and packaged
-HTTP comparisons separately check that the two origins agree on their responses.
-The coverage command starts authenticated OpenSearch alongside MongoDB, Redis,
-and Postgres. It compares mapping updates, paginated results, and error statuses
-against the Node SDK using a new index for each run.
-
-The comparison starts the production Node router on loopback and the static Rust image on a disposable Compose network. It seeds catalog, price, localization and search records, exercises both origins with `egdata-diff`, and verifies gateway authentication and OpenSearch access. Health service latencies and the search engine's reported execution time are measured separately on each request. The comparator validates each response's ETag against its original bytes before normalizing those measurements.
-
-For staging traffic comparison, provision `RUST_SHADOW_ORIGIN` and the secret `RUST_SHADOW_TOKEN` on the staging gateway. Set that token as the staging Rust origin's origin and worker token. Admitted GET and HEAD requests to v1 that reach the primary origin are copied to this secondary origin. Worker logs report the operation ID, both statuses, changed header names and a body comparison for responses up to 512 KiB. For health checks and the six OpenSearch reads that report engine duration, a `timing-only` result indicates that all fields other than measured durations matched and each supplied ETag was valid for its body. Changes in validator strength are reported separately. The production origin selection still uses `UPSTREAM_API_ORIGIN`.
-
-See [MIGRATION.md](MIGRATION.md) for the verified checkpoint and remaining gaps.
-
-Check the handler HTTP fixtures from the repository root:
-
-```powershell
-node rust/scripts/check-http-oracles.mjs
-```
-
-This runs the canonical Node handlers with controlled service responses, checks
-the recorded fixtures, then replays the requests against Rust. The runner
-requires a successful Node case for each registered operation. It compares
-HTTP status, selected headers and complete bodies. Collection and promotion
-cases also check Mongo filters, aggregation stages, sort priority, Redis keys,
-payloads and TTLs. Live-service comparisons are recorded in the migration checkpoint.
-The command never rewrites fixtures. After reviewing a canonical Node change,
-regenerate a specific suite explicitly, then rerun the check:
-
-```powershell
-$env:RUST_ORACLE_WRITE = '1'
-pnpm exec vitest run tests/rust-native-oracle.test.ts
-Remove-Item Env:RUST_ORACLE_WRITE
-node rust/scripts/check-http-oracles.mjs
-```
+CI requires at least 98% workspace line coverage and 98% region coverage.

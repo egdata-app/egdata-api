@@ -29,6 +29,11 @@ import {
   useRef,
   useState,
 } from "react";
+import {
+  type EndpointRegistryRow,
+  getReferenceHistoryForOperation,
+  getReferenceHistorySummary,
+} from "../lib/alerts";
 import { useDashboardAuth } from "../lib/auth-context";
 import { type ConsoleSession, useConsoleSession } from "../lib/console-session";
 import { groupDocs, guideDocs } from "../lib/docs/entries";
@@ -53,16 +58,19 @@ import { notify } from "./ui/Toast";
 
 const ScalarReference = lazy(() => import("./ScalarReference"));
 
-type History = {
-  endpoints: Array<{
-    apiVersion: string;
-    operationId: string;
-    method: string;
-    path: string;
-    status: string;
-  }>;
-  records: MergedRecord[];
+type HistorySummaryState = {
+  endpoints: EndpointRegistryRow[];
+  counts: Record<string, number>;
+  totalRecords: number;
+  latestMergedAt: number | null;
 };
+
+function historyCountFor(
+  counts: Record<string, number>,
+  operationId: string,
+): number {
+  return counts[`v1:${operationId}`] ?? counts[operationId] ?? 0;
+}
 
 const inputClass =
   "w-full rounded-lg border border-epic-border bg-epic-bg px-3 py-2 text-sm text-epic-text placeholder:text-epic-text-muted/60 focus:border-epic-accent focus:outline-none transition-colors";
@@ -96,10 +104,18 @@ function ExplorerSession({ operationId }: { operationId?: string }) {
   const consoleAccess = useConsoleSession(selectedProject?.id);
   const [document, setDocument] = useState<ApiDocument | null>(null);
   const [snapshot, setSnapshot] = useState<ApiDocument | null>(null);
-  const [history, setHistory] = useState<History>({
+  const [historySummary, setHistorySummary] = useState<HistorySummaryState>({
     endpoints: [],
-    records: [],
+    counts: {},
+    totalRecords: 0,
+    latestMergedAt: null,
   });
+  const [historyCache, setHistoryCache] = useState<
+    Record<string, MergedRecord[]>
+  >({});
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
+  const historyRequestedRef = useRef<Set<string>>(new Set());
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set());
@@ -124,18 +140,49 @@ function ExplorerSession({ operationId }: { operationId?: string }) {
         }
         setDocument(safeDocument(await r.json()));
       }),
-      fetch("/_dashboard/reference/history", {
-        signal: controller.signal,
-        cache: "no-store",
-      }).then(async (r) => {
-        if (!r.ok) throw new Error("Merged history is unavailable.");
-        setHistory(await r.json());
+      getReferenceHistorySummary(controller.signal).then((summary) => {
+        if (!controller.signal.aborted) {
+          setHistorySummary({
+            endpoints: summary.endpoints,
+            counts: summary.counts ?? {},
+            totalRecords: summary.totalRecords ?? 0,
+            latestMergedAt: summary.latestMergedAt ?? null,
+          });
+        }
       }),
     ]).catch((e) => {
       if (!controller.signal.aborted) setError(e.message);
     });
     return () => controller.abort();
   }, []);
+
+  // Lazily fetch history for the selected operation only (cached in memory)
+  useEffect(() => {
+    if (!operationId) return;
+    if (historyRequestedRef.current.has(operationId)) return;
+    historyRequestedRef.current.add(operationId);
+    const controller = new AbortController();
+    setHistoryLoading(true);
+    setHistoryError("");
+    void getReferenceHistoryForOperation(operationId, controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setHistoryCache((prev) => ({ ...prev, [operationId]: res.records }));
+        }
+      })
+      .catch((e) => {
+        historyRequestedRef.current.delete(operationId);
+        if (!controller.signal.aborted) {
+          setHistoryError(
+            e instanceof Error ? e.message : "Merged history is unavailable.",
+          );
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setHistoryLoading(false);
+      });
+    return () => controller.abort();
+  }, [operationId]);
 
   // Keyboard shortcut `/` to focus sidebar search when not typing in an input
   useEffect(() => {
@@ -181,7 +228,7 @@ function ExplorerSession({ operationId }: { operationId?: string }) {
     [snapshot, deployed],
   );
 
-  const historical = history.endpoints.find(
+  const historical = historySummary.endpoints.find(
     (e) => e.apiVersion === "v1" && e.operationId === operationId,
   );
 
@@ -193,7 +240,7 @@ function ExplorerSession({ operationId }: { operationId?: string }) {
     () => [
       ...deployed,
       ...references,
-      ...history.endpoints
+      ...historySummary.endpoints
         .filter(
           (e) =>
             e.apiVersion === "v1" &&
@@ -212,7 +259,7 @@ function ExplorerSession({ operationId }: { operationId?: string }) {
           },
         })),
     ],
-    [deployed, references, history.endpoints],
+    [deployed, references, historySummary.endpoints],
   );
 
   const declaredTags = (document ?? snapshot)?.tags ?? [];
@@ -275,16 +322,14 @@ function ExplorerSession({ operationId }: { operationId?: string }) {
   }, [referenceDocument, current]);
 
   const endpointHistoryRecords = useMemo(
-    () =>
-      operationId
-        ? history.records.filter((r) =>
-            r.record.endpoints.some(
-              (e) => e.apiVersion === "v1" && e.operationId === operationId,
-            ),
-          )
-        : [],
-    [history.records, operationId],
+    () => (operationId ? (historyCache[operationId] ?? []) : []),
+    [historyCache, operationId],
   );
+
+  const endpointHistoryCount = operationId
+    ? (historyCache[operationId]?.length ??
+      historyCountFor(historySummary.counts, operationId))
+    : 0;
 
   const totalMatchingOps = useMemo(
     () => filteredGroups.reduce((sum, g) => sum + g.operations.length, 0),
@@ -461,14 +506,30 @@ function ExplorerSession({ operationId }: { operationId?: string }) {
                             {op.method}
                           </span>
                           <span className="min-w-0 flex-1">
-                            <span
-                              className={`block text-xs truncate ${
-                                active
-                                  ? "font-semibold text-epic-text"
-                                  : "text-epic-text/90"
-                              }`}
-                            >
-                              {op.operation.summary || shortPath}
+                            <span className="flex items-center gap-1.5">
+                              <span
+                                className={`block text-xs truncate flex-1 ${
+                                  active
+                                    ? "font-semibold text-epic-text"
+                                    : "text-epic-text/90"
+                                }`}
+                              >
+                                {op.operation.summary || shortPath}
+                              </span>
+                              {historyCountFor(
+                                historySummary.counts,
+                                op.operationId,
+                              ) > 0 && (
+                                <span
+                                  title="Merged changelog entries"
+                                  className="text-[10px] font-mono px-1 rounded bg-epic-elevated text-epic-text-muted shrink-0"
+                                >
+                                  {historyCountFor(
+                                    historySummary.counts,
+                                    op.operationId,
+                                  )}
+                                </span>
+                              )}
                             </span>
                             <span className="block text-[11px] font-mono text-epic-text-muted truncate">
                               {shortPath}
@@ -665,6 +726,9 @@ function ExplorerSession({ operationId }: { operationId?: string }) {
               document={document}
               selectedProjectId={selectedProject?.id}
               historyRecords={endpointHistoryRecords}
+              historyCount={endpointHistoryCount}
+              historyLoading={historyLoading && !(operationId in historyCache)}
+              historyError={historyError}
               consoleSession={consoleAccess.session}
               endConsoleSession={consoleAccess.end}
             />
@@ -885,25 +949,23 @@ function EndpointDetailView({
   document,
   selectedProjectId,
   historyRecords,
+  historyCount,
+  historyLoading,
+  historyError,
   consoleSession,
   endConsoleSession,
 }: {
   operationId: string;
   current: Operation | undefined;
   liveOperation: Operation | undefined;
-  historical:
-    | {
-        apiVersion: string;
-        operationId: string;
-        method: string;
-        path: string;
-        status: string;
-      }
-    | undefined;
+  historical: EndpointRegistryRow | undefined;
   details: ApiDocument | null;
   document: ApiDocument | null;
   selectedProjectId: string | undefined;
   historyRecords: MergedRecord[];
+  historyCount: number;
+  historyLoading: boolean;
+  historyError: string;
   consoleSession: ConsoleSession | null;
   endConsoleSession: () => void;
 }) {
@@ -1061,9 +1123,9 @@ function EndpointDetailView({
               <span className="inline-flex items-center gap-2">
                 <HistoryIcon className="w-4 h-4" />
                 Change History
-                {historyRecords.length > 0 && (
+                {historyCount > 0 && (
                   <span className="text-[11px] font-mono px-1.5 py-0.2 rounded-full bg-epic-elevated text-epic-text">
-                    {historyRecords.length}
+                    {historyCount}
                   </span>
                 )}
               </span>
@@ -1118,10 +1180,23 @@ function EndpointDetailView({
                   </Link>
                 )}
               </div>
-              <EndpointHistory
-                entries={historyRecords}
-                operationId={operationId}
-              />
+              {historyError ? (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-epic-warning/30 bg-epic-warning/10 p-4 text-xs text-epic-warning"
+                >
+                  {historyError}
+                </div>
+              ) : historyLoading ? (
+                <div className="rounded-xl border border-epic-border bg-epic-surface p-8 text-xs text-epic-text-muted">
+                  Loading endpoint history…
+                </div>
+              ) : (
+                <EndpointHistory
+                  entries={historyRecords}
+                  operationId={operationId}
+                />
+              )}
             </div>
           </TabPanel>
         </Tabs>

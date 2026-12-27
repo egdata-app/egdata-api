@@ -106,13 +106,22 @@ fn active_cookie_secret(list: &str) -> Result<String, AuthPgError> {
         .ok_or(AuthPgError::InvalidSecretList)
 }
 
-/// Connects a `sqlx::PgPool` to Neon Postgres.
-pub async fn connect_auth_pool(config: &AuthPgConfig) -> Result<PgPool, AuthPgError> {
+/// Connects a `sqlx::PgPool` to Neon Postgres with a bounded acquire timeout.
+async fn connect_auth_pool_with_timeout(
+    config: &AuthPgConfig,
+    timeout: std::time::Duration,
+) -> Result<PgPool, AuthPgError> {
     PgPoolOptions::new()
         .max_connections(5)
+        .acquire_timeout(timeout)
         .connect(&config.connection_uri)
         .await
         .map_err(Into::into)
+}
+
+/// Connects a `sqlx::PgPool` to Neon Postgres.
+pub async fn connect_auth_pool(config: &AuthPgConfig) -> Result<PgPool, AuthPgError> {
+    connect_auth_pool_with_timeout(config, std::time::Duration::from_secs(5)).await
 }
 
 /// As in Node's pg.Pool, session requests open connections on demand.
@@ -814,12 +823,23 @@ mod tests {
 
     #[tokio::test]
     async fn connect_auth_pool_and_pg_repo_handle_unreachable_db() {
+        let invalid_cfg = AuthPgConfig {
+            connection_uri: "not-a-valid-uri".into(),
+            secret: "secret".into(),
+            cookie_cache_max_age_secs: 300,
+        };
+        assert!(connect_auth_pool(&invalid_cfg).await.is_err());
+
         let cfg = AuthPgConfig {
             connection_uri: "postgres://invalid:invalid@127.0.0.1:1/egdata".into(),
             secret: "secret".into(),
             cookie_cache_max_age_secs: 300,
         };
-        assert!(connect_auth_pool(&cfg).await.is_err());
+        assert!(
+            connect_auth_pool_with_timeout(&cfg, std::time::Duration::from_millis(50))
+                .await
+                .is_err()
+        );
 
         let lazy_pool = PgPoolOptions::new()
             .acquire_timeout(std::time::Duration::from_millis(50))

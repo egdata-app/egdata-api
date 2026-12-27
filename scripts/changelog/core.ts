@@ -14,31 +14,107 @@ import {
   type Snapshot,
 } from "./inventory.js";
 
+export type ChangeEndpointType =
+  | "added"
+  | "changed"
+  | "fixed"
+  | "deprecated"
+  | "removed"
+  | "security";
+
+export type ChangeEndpointDefaults = {
+  type?: ChangeEndpointType;
+  compatibility?: "compatible" | "breaking";
+  before?: string;
+  after?: string;
+  clientAction?: string;
+};
+
+export type ChangeEndpoint = Pick<
+  Endpoint,
+  "apiVersion" | "operationId" | "method" | "path"
+> &
+  ChangeEndpointDefaults & {
+    schemaFields?: string[];
+    replaces?: string;
+    replacement?: string | null;
+  };
+
+export type ResolvedChangeEndpoint = Pick<
+  Endpoint,
+  "apiVersion" | "operationId" | "method" | "path"
+> & {
+  type: ChangeEndpointType;
+  compatibility: "compatible" | "breaking";
+  before: string;
+  after: string;
+  clientAction: string;
+  schemaFields?: string[];
+  replaces?: string;
+  replacement?: string | null;
+};
+
 export type ChangeRecord = {
   id: string;
   recordedDate: string;
   title: string;
   corrects?: string;
   verification: string[];
-  endpoints: Array<
-    Pick<Endpoint, "apiVersion" | "operationId" | "method" | "path"> & {
-      type:
-        | "added"
-        | "changed"
-        | "fixed"
-        | "deprecated"
-        | "removed"
-        | "security";
-      compatibility: "compatible" | "breaking";
-      before: string;
-      after: string;
-      clientAction: string;
-      schemaFields?: string[];
-      replaces?: string;
-      replacement?: string | null;
-    }
-  >;
+  defaults?: ChangeEndpointDefaults;
+  endpoints: ChangeEndpoint[];
 };
+
+const VALID_TYPES = new Set<ChangeEndpointType>([
+  "added",
+  "changed",
+  "fixed",
+  "deprecated",
+  "removed",
+  "security",
+]);
+
+export function resolveRecordEndpoints(
+  record: ChangeRecord,
+): ResolvedChangeEndpoint[] {
+  const defaults = record.defaults ?? {};
+  return record.endpoints.map((endpoint) => {
+    const type = endpoint.type ?? defaults.type;
+    const compatibility = endpoint.compatibility ?? defaults.compatibility;
+    const before = endpoint.before ?? defaults.before;
+    const after = endpoint.after ?? defaults.after;
+    const clientAction = endpoint.clientAction ?? defaults.clientAction;
+    const key = endpointKey(endpoint);
+    if (!type || !VALID_TYPES.has(type)) {
+      throw new Error(`Missing or invalid type in ${record.id}: ${key}`);
+    }
+    if (compatibility !== "compatible" && compatibility !== "breaking") {
+      throw new Error(
+        `Missing or invalid compatibility in ${record.id}: ${key}`,
+      );
+    }
+    if (typeof before !== "string" || before.length < 8) {
+      throw new Error(
+        `Missing or short before description in ${record.id}: ${key}`,
+      );
+    }
+    if (typeof after !== "string" || after.length < 8) {
+      throw new Error(
+        `Missing or short after description in ${record.id}: ${key}`,
+      );
+    }
+    if (typeof clientAction !== "string" || clientAction.length < 4) {
+      throw new Error(`Missing or short clientAction in ${record.id}: ${key}`);
+    }
+    return {
+      ...endpoint,
+      type,
+      compatibility,
+      before,
+      after,
+      clientAction,
+    };
+  });
+}
 
 export type Assessment = {
   baseCommit: string;
@@ -97,6 +173,7 @@ export function recordsFrom(files: Snapshot): ChangeRecord[] {
       if (p !== `changes/records/${record.id}.json`) {
         throw new Error(`Record filename does not match ID: ${p}`);
       }
+      resolveRecordEndpoints(record as ChangeRecord);
       return record as ChangeRecord;
     })
     .sort(
@@ -107,12 +184,142 @@ export function recordsFrom(files: Snapshot): ChangeRecord[] {
 }
 
 const relevant = (p: string) =>
-  /^rust\/(Cargo\.(toml|lock)$|rust-toolchain\.toml$|crates\/[^/]+\/(Cargo\.toml$|src\/.*\.rs$))/.test(
+  /^rust\/(Cargo\.(toml|lock)$|rust-toolchain\.toml$|crates\/[^/]+\/(Cargo\.toml$|src\/(.*\.rs|schema\.graphql)$))/.test(
     p,
   ) ||
   /^(src\/|openapi\/|dashboard\/worker\/|dashboard\/(wrangler\.jsonc|package\.json)$|Dockerfile|rslib\.config\.|package\.json$|pnpm-(lock|workspace)\.yaml$)/.test(
     p,
   );
+
+/** Strip `#[cfg(test)]` modules/items and comments so test-only Rust edits do not flag runtime impact. */
+export function stripRustTestsAndComments(source: string): string {
+  const out: string[] = [];
+  let i = 0;
+  const n = source.length;
+  const skipStringOrChar = () => {
+    const start = i;
+    if (source[i] === '"') {
+      i++;
+      while (i < n && source[i] !== '"') {
+        if (source[i] === "\\") i++;
+        i++;
+      }
+      if (i < n) i++;
+      return source.slice(start, i);
+    }
+    if (source[i] === "r" && (source[i + 1] === '"' || source[i + 1] === "#")) {
+      let hashes = 0;
+      i++;
+      while (source[i] === "#") {
+        hashes++;
+        i++;
+      }
+      if (source[i] === '"') {
+        i++;
+        const close = `"${"#".repeat(hashes)}`;
+        const end = source.indexOf(close, i);
+        i = end === -1 ? n : end + close.length;
+        return source.slice(start, i);
+      }
+      i = start;
+    }
+    return undefined;
+  };
+  const skipBalancedBlock = (open: string, close: string) => {
+    let depth = 0;
+    while (i < n) {
+      if (source[i] === "/" && source[i + 1] === "/") {
+        const nl = source.indexOf("\n", i);
+        i = nl === -1 ? n : nl + 1;
+        continue;
+      }
+      if (source[i] === "/" && source[i + 1] === "*") {
+        let bDepth = 1;
+        i += 2;
+        while (i < n && bDepth > 0) {
+          if (source[i] === "/" && source[i + 1] === "*") {
+            bDepth++;
+            i += 2;
+          } else if (source[i] === "*" && source[i + 1] === "/") {
+            bDepth--;
+            i += 2;
+          } else i++;
+        }
+        continue;
+      }
+      const str = skipStringOrChar();
+      if (str !== undefined) continue;
+      if (source[i] === open) depth++;
+      else if (source[i] === close) {
+        depth--;
+        i++;
+        if (depth === 0) return;
+        continue;
+      }
+      i++;
+    }
+  };
+  while (i < n) {
+    if (source[i] === "/" && source[i + 1] === "/") {
+      const nl = source.indexOf("\n", i);
+      i = nl === -1 ? n : nl + 1;
+      continue;
+    }
+    if (source[i] === "/" && source[i + 1] === "*") {
+      let bDepth = 1;
+      i += 2;
+      while (i < n && bDepth > 0) {
+        if (source[i] === "/" && source[i + 1] === "*") {
+          bDepth++;
+          i += 2;
+        } else if (source[i] === "*" && source[i + 1] === "/") {
+          bDepth--;
+          i += 2;
+        } else i++;
+      }
+      continue;
+    }
+    const str = skipStringOrChar();
+    if (str !== undefined) {
+      out.push(str);
+      continue;
+    }
+    if (source[i] === "#") {
+      const rest = source.slice(i);
+      const match = rest.match(/^#\[\s*cfg\s*\(\s*test\s*\)\s*\]/);
+      if (match) {
+        i += match[0].length;
+        // Skip whitespace and any following attributes/visibility before item.
+        while (i < n && /\s/.test(source[i])) i++;
+        while (source[i] === "#") {
+          skipBalancedBlock("[", "]");
+          while (i < n && /\s/.test(source[i])) i++;
+        }
+        // Scan until '{' (mod/fn block) or ';' (declaration like `mod tests;`).
+        while (i < n && source[i] !== "{" && source[i] !== ";") {
+          if (source[i] === "/" && source[i + 1] === "/") {
+            const nl = source.indexOf("\n", i);
+            i = nl === -1 ? n : nl + 1;
+          } else i++;
+        }
+        if (source[i] === "{") skipBalancedBlock("{", "}");
+        else if (source[i] === ";") i++;
+        continue;
+      }
+    }
+    out.push(source[i]);
+    i++;
+  }
+  return out.join("").replaceAll(/\s+/g, " ").trim();
+}
+
+export function hasRuntimeRsChange(
+  before: string | undefined,
+  after: string | undefined,
+): boolean {
+  if (before === undefined || after === undefined) return true;
+  return stripRustTestsAndComments(before) !== stripRustTestsAndComments(after);
+}
 
 function hasRuntimePackageJsonChange(before: string, after: string): boolean {
   try {
@@ -161,6 +368,13 @@ export function impact(base: Snapshot, head: Snapshot) {
   const runtimeChanged: string[] = [];
   for (const file of changed) {
     if (nonPublicMatches(file)) {
+      known.add(file);
+      continue;
+    }
+    if (
+      /\.rs$/.test(file) &&
+      !hasRuntimeRsChange(base.get(file), head.get(file))
+    ) {
       known.add(file);
       continue;
     }
@@ -348,7 +562,7 @@ export function checkChanges(
       errors.push(`Invalid correction reference: ${r.id}`);
     }
     const seen = new Set<string>();
-    for (const e of r.endpoints) {
+    for (const e of resolveRecordEndpoints(r)) {
       const key = endpointKey(e);
       const registered = endpoints.get(key);
       if (seen.has(key)) errors.push(`Duplicate endpoint in ${r.id}: ${key}`);
@@ -448,7 +662,7 @@ export function checkChanges(
             entry.records.includes(r.id) &&
             !base.has(`changes/records/${r.id}.json`),
         )
-        .flatMap((r) => r.endpoints)
+        .flatMap((r) => resolveRecordEndpoints(r))
         .filter((e) => endpointKey(e) === key);
       if (
         result.removed.has(key) &&
@@ -555,17 +769,60 @@ export function generatedOutputs(files: Snapshot): Map<string, string> {
       .replaceAll(">", "&gt;")
       .replaceAll("{", "&#123;")
       .replaceAll("}", "&#125;");
-  const render = (r: ChangeRecord) =>
-    `## ${r.recordedDate} — ${escape(r.title)}\n\nRecord: [${r.id}](https://github.com/egdata-app/egdata-api/blob/main/changes/records/${r.id}.json)${r.corrects ? `; corrects ${r.corrects}` : ""}.\n\n` +
-    r.endpoints
-      .map(
-        (e) =>
-          `- **${e.apiVersion} ${e.method} ${escape(e.path)}** (${e.operationId}; ${e.type}; ${e.compatibility})\n  - Before: ${escape(e.before)}\n  - After: ${escape(e.after)}\n  - Client action: ${escape(e.clientAction)}\n${e.schemaFields ? `  - Schema fields: ${e.schemaFields.join(", ")}\n` : ""}${e.replacement ? `  - Replacement: ${e.replacement}\n` : ""}`,
-      )
-      .join("") +
-    `\nVerification: ${r.verification.map(escape).join("; ")}.\n\n`;
+  const renderEndpoint = (e: ResolvedChangeEndpoint) =>
+    `- **${e.apiVersion} ${e.method} ${escape(e.path)}** (${e.operationId}; ${e.type}; ${e.compatibility})\n  - Before: ${escape(e.before)}\n  - After: ${escape(e.after)}\n  - Client action: ${escape(e.clientAction)}\n${e.schemaFields ? `  - Schema fields: ${e.schemaFields.join(", ")}\n` : ""}${e.replacement ? `  - Replacement: ${e.replacement}\n` : ""}`;
+  const render = (r: ChangeRecord, compact = false) => {
+    const resolved = resolveRecordEndpoints(r);
+    const intro = `## ${r.recordedDate} — ${escape(r.title)}\n\nRecord: [${r.id}](https://github.com/egdata-app/egdata-api/blob/main/changes/records/${r.id}.json)${r.corrects ? `; corrects ${r.corrects}` : ""}.\n\n`;
+    const footer = `\nVerification: ${r.verification.map(escape).join("; ")}.\n\n`;
+    if (!compact || resolved.length <= 3) {
+      return intro + resolved.map(renderEndpoint).join("") + footer;
+    }
+    const groups = new Map<string, ResolvedChangeEndpoint[]>();
+    for (const e of resolved) {
+      const k = canonical({
+        type: e.type,
+        compatibility: e.compatibility,
+        before: e.before,
+        after: e.after,
+        clientAction: e.clientAction,
+        schemaFields: e.schemaFields ?? null,
+        replacement: e.replacement ?? null,
+      });
+      const list = groups.get(k) ?? [];
+      list.push(e);
+      groups.set(k, list);
+    }
+    const body = [...groups.values()]
+      .map((items) => {
+        if (items.length <= 2) return items.map(renderEndpoint).join("");
+        const sample = items[0];
+        const versions = [...new Set(items.map((e) => e.apiVersion))].join(", ");
+        const links = items
+          .slice(0, 12)
+          .map(
+            (e) =>
+              `[\`${e.operationId}\`](/docs/histories/${e.apiVersion}-${e.operationId})`,
+          )
+          .join(", ");
+        const remainder =
+          items.length > 12 ? `, and ${items.length - 12} more` : "";
+        return (
+          `- **${items.length} endpoints** (${versions}; ${sample.type}; ${sample.compatibility})\n` +
+          `  - Before: ${escape(sample.before)}\n` +
+          `  - After: ${escape(sample.after)}\n` +
+          `  - Client action: ${escape(sample.clientAction)}\n` +
+          `${sample.schemaFields ? `  - Schema fields: ${sample.schemaFields.join(", ")}\n` : ""}` +
+          `${sample.replacement ? `  - Replacement: ${sample.replacement}\n` : ""}` +
+          `  - Affected: ${links}${remainder}\n`
+        );
+      })
+      .join("");
+    return intro + body + footer;
+  };
   const history =
-    records.map(render).join("") || "No dated change records yet.\n\n";
+    records.map((r) => render(r, true)).join("") ||
+    "No dated change records yet.\n\n";
   out.set(
     "CHANGELOG.md",
     header +

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import type { Context, Next } from "hono";
 import { describe, expect, it, vi } from "vitest";
 import { sqliteD1 } from "./fixtures/sqlite";
@@ -42,14 +42,11 @@ const record: ChangeRecord = {
 
 function setup() {
   const { db, sqlite } = sqliteD1();
-  sqlite.exec(readFileSync("migrations/0001_initial.sql", "utf8"));
-  sqlite.exec(readFileSync("migrations/0002_endpoint_alerts.sql", "utf8"));
-  sqlite.exec(readFileSync("migrations/0003_console_sessions.sql", "utf8"));
-  sqlite.exec(
-    readFileSync("migrations/0006_project_creation_policy.sql", "utf8"),
-  );
-  sqlite.exec(readFileSync("migrations/0007_project_recovery.sql", "utf8"));
-  sqlite.exec(readFileSync("migrations/0008_developer_accounts.sql", "utf8"));
+  for (const file of readdirSync("migrations")
+    .filter((f) => f.endsWith(".sql"))
+    .sort()) {
+    sqlite.exec(readFileSync(`migrations/${file}`, "utf8"));
+  }
   sqlite.exec(
     "INSERT INTO users(epic_account_id,display_name) VALUES('user_a','A'),('user_b','B'); INSERT INTO projects(id,owner_epic_id,name,slug) VALUES('project_a','user_a','A','a'),('project_b','user_b','B','b');",
   );

@@ -3,11 +3,14 @@ import { describe, expect, it } from "vitest";
 import {
   checkChanges,
   generatedOutputs,
+  hasRuntimeRsChange,
   impact,
   publicationOrder,
+  resolveRecordEndpoints,
   type ChangeRecord,
 } from "../scripts/changelog/core.js";
 import {
+  graphqlContract,
   routeInventory,
   type Snapshot,
 } from "../scripts/changelog/inventory.js";
@@ -421,5 +424,89 @@ it("requires a fresh explicit assessment for Rust source and build configuration
   head.set(paths[4], "changed Rust route implementation");
   expect(checkChanges(base, head, baseCommit).errors.join("\n")).toContain(
     "Stale assessment",
+  );
+});
+
+it("matches GraphQL AST identically when moving SDL from typedefs.ts to schema.graphql", () => {
+  const sdl = "type Query { offer(id: ID!): String }\n";
+  const base: Snapshot = new Map([
+    ["src/graphql/typedefs.ts", `export const typeDefs = \`#graphql\n${sdl}\`;`],
+  ]);
+  const head: Snapshot = new Map([
+    ["rust/crates/egdata-graphql/src/schema.graphql", sdl],
+  ]);
+  expect(graphqlContract(base)).toBeDefined();
+  expect(graphqlContract(head)).toEqual(graphqlContract(base));
+});
+
+it("ignores Rust #[cfg(test)] modules and comment-only edits in impact checks", () => {
+  const before = `pub fn add(a: i32, b: i32) -> i32 { a + b }
+#[cfg(test)]
+mod tests {
+  #[test]
+  fn works() { assert_eq!(super::add(1, 2), 3); }
+}`;
+  const after = `// doc comment
+pub fn add(a: i32, b: i32) -> i32 { a + b }
+#[cfg(test)]
+mod tests {
+  #[test]
+  fn works_more() { assert_eq!(super::add(2, 3), 5); }
+}`;
+  expect(hasRuntimeRsChange(before, after)).toBe(false);
+  expect(
+    hasRuntimeRsChange(
+      before,
+      "pub fn add(a: i32, b: i32) -> i32 { a + b + 1 }",
+    ),
+  ).toBe(true);
+});
+
+it("validates defaults shorthand and groups identical entries in compact histories", () => {
+  const base = fixture();
+  const registry = JSON.parse(base.get("changes/endpoints.json")!) as ReturnType<
+    typeof routeInventory
+  >;
+  const extra = [0, 1, 2, 3].map((i) => ({
+    apiVersion: "v1" as const,
+    operationId: `listItems${i}`,
+    method: "GET" as const,
+    path: `/v1/items-${i}`,
+    sources: [`rust/crates/egdata-routes-v1/src/items_${i}.rs`],
+    status: "active" as const,
+  }));
+  const fullRegistry = [...registry, ...extra];
+  const head = new Map(base);
+  head.set("changes/endpoints.json", JSON.stringify(fullRegistry));
+  const recordWithDefaults: ChangeRecord = {
+    id: "bulk-defaults",
+    recordedDate: "2026-12-27",
+    title: "Shared behavior update",
+    verification: ["tests/endpoint-changes.test.ts"],
+    defaults: {
+      type: "changed",
+      compatibility: "compatible",
+      before: "Endpoints omitted the shared header.",
+      after: "Endpoints return the shared header.",
+      clientAction: "None",
+    },
+    endpoints: extra.map(({ apiVersion, operationId, method, path }) => ({
+      apiVersion,
+      operationId,
+      method,
+      path,
+    })),
+  };
+  head.set(
+    "changes/records/bulk-defaults.json",
+    JSON.stringify(recordWithDefaults, null, 2),
+  );
+  expect(resolveRecordEndpoints(recordWithDefaults)).toHaveLength(4);
+  expect(resolveRecordEndpoints(recordWithDefaults)[0].type).toBe("changed");
+  const outputs = generatedOutputs(head);
+  const history = outputs.get("apps/docs/content/docs/endpoint-history.mdx")!;
+  expect(history).toContain("4 endpoints");
+  expect(history.match(/Endpoints return the shared header\./g)).toHaveLength(
+    1,
   );
 });

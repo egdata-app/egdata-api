@@ -5,6 +5,7 @@ Allow: /docs$
 Allow: /docs/
 Allow: /problems$
 Allow: /problems/
+Allow: /changelog$
 Allow: /assets/
 Allow: /og-image.png$
 Allow: /_dashboard/api/auth/session$

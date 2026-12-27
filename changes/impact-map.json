@@ -37,6 +37,7 @@
   "dashboard/worker/admin-audit.ts": [],
   "dashboard/worker/admin-routes.ts": [],
   "dashboard/worker/admin-types.ts": [],
+  "dashboard/worker/alert-notifications.ts": [],
   "dashboard/worker/alert-routes.ts": [],
   "dashboard/worker/analytics-reporting.ts": [],
   "dashboard/worker/analytics-routes.ts": [],

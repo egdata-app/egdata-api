@@ -163,8 +163,8 @@ export async function loadDocSource(
     return {
       markdown: [
         "Recorded dates describe when a change was merged into the repository. They are not deployment dates, and a change may be ahead of the deployed contract.",
-        "Open any operation in the [API reference](/docs) and use the **Change History** tab to see its dated entries. Each entry lists the before and after behavior, compatibility, and any client action.",
-        "A merged record is published independently of deployment. Project alerts mark relevant changes as **Merged; deployment not verified** until the deployment is confirmed.",
+        "Browse every merged change in the [API Changelog](/changelog), or open any operation in the [API reference](/docs) and use the **Change History** tab to see its dated entries. Each entry lists the before and after behavior, compatibility, and any client action.",
+        "A merged record is published independently of deployment. Entries display **Live since `<date>`** once deployment is verified, or **Merged — pending deployment** until confirmed.",
       ].join("\n\n"),
     };
   }

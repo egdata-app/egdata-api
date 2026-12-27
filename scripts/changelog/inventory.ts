@@ -660,31 +660,33 @@ export function contractOperations(files: Snapshot): Map<string, string> {
 }
 
 export function graphqlContract(files: Snapshot): string | undefined {
-  const content = files.get("src/graphql/typedefs.ts");
-  if (!content) return;
-  const tree = ts.createSourceFile(
-    "typedefs.ts",
-    content,
-    ts.ScriptTarget.Latest,
-    true,
-  );
-  let sdl: string | undefined;
-  function visit(node: ts.Node) {
-    if (
-      ts.isVariableDeclaration(node) &&
-      node.name.getText(tree) === "typeDefs" &&
-      node.initializer &&
-      ts.isNoSubstitutionTemplateLiteral(node.initializer)
-    ) {
-      sdl = node.initializer.text;
-    }
-    ts.forEachChild(node, visit);
-  }
-  visit(tree);
+  let sdl = files.get("rust/crates/egdata-graphql/src/schema.graphql");
   if (!sdl) {
-    throw new Error(
-      "GraphQL schema extraction is unknown; update the inventory parser explicitly",
+    const content = files.get("src/graphql/typedefs.ts");
+    if (!content) return;
+    const tree = ts.createSourceFile(
+      "typedefs.ts",
+      content,
+      ts.ScriptTarget.Latest,
+      true,
     );
+    function visit(node: ts.Node) {
+      if (
+        ts.isVariableDeclaration(node) &&
+        node.name.getText(tree) === "typeDefs" &&
+        node.initializer &&
+        ts.isNoSubstitutionTemplateLiteral(node.initializer)
+      ) {
+        sdl = node.initializer.text;
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(tree);
+    if (!sdl) {
+      throw new Error(
+        "GraphQL schema extraction is unknown; update the inventory parser explicitly",
+      );
+    }
   }
   return JSON.stringify(parse(sdl, { noLocation: true }), (key, value) =>
     key === "description" ? undefined : value,

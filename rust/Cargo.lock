@@ -1524,22 +1524,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "egdata-diff"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "clap",
- "futures",
- "http",
- "reqwest",
- "serde",
- "serde_json",
- "sha1 0.10.7",
- "tokio",
- "url",
-]
-
-[[package]]
 name = "egdata-graphql"
 version = "0.1.0"
 dependencies = [

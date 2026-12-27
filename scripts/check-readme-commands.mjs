@@ -4,16 +4,21 @@ const readme = await readFile("README.md", "utf8");
 
 const required = [
   "pnpm install",
-  "pnpm dev",
-  "http://localhost:4000",
-  "pnpm build",
-  "pnpm start",
-  "pnpm test:unit",
+  "rust/scripts/dev.mjs",
+  "cargo test --workspace",
   "pnpm openapi:check",
   "pnpm docs:build",
 ];
 
-const forbidden = ["bun install", "bun run dev", "localhost:3000"];
+const forbidden = [
+  "bun install",
+  "bun run dev",
+  "localhost:3000",
+  "pnpm dev",
+  "pnpm start",
+  "pnpm build",
+  "pnpm test:unit",
+];
 
 const missing = required.filter((needle) => !readme.includes(needle));
 const stale = forbidden.filter((needle) => readme.includes(needle));

@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
   getDashboardSocialMetaTags,
+  isCrawlableDashboardPath,
   resolveDashboardSeo,
 } from "../src/lib/seo";
 import worker from "../worker/index";
@@ -500,5 +501,25 @@ describe("dashboard homepage OG image and per-route SEO", () => {
     const docsTags = getDashboardSocialMetaTags(docsSeo);
     expect(docsTags.every((t) => t.content === null)).toBe(true);
     expect(docsTags.map((t) => t.key)).toEqual(homeTags.map((t) => t.key));
+  });
+
+  it("treats /changelog as a crawlable public route without homepage OG tags", () => {
+    expect(isCrawlableDashboardPath("/changelog")).toBe(true);
+    expect(isCrawlableDashboardPath("/changelog/")).toBe(true);
+
+    const seo = resolveDashboardSeo("/changelog", "https://devs.egdata.app");
+    expect(seo).toEqual({
+      title: "API Changelog — egdata Developer Portal",
+      description:
+        "Browse dated merged changes, breaking change notices, and deployment verification status across the egdata API.",
+      canonicalUrl: "https://devs.egdata.app/changelog",
+      robots: "index, follow",
+      includeOg: false,
+      ogImageUrl: null,
+      ogUrl: null,
+    });
+    expect(getDashboardSocialMetaTags(seo).every((t) => t.content === null)).toBe(
+      true,
+    );
   });
 });

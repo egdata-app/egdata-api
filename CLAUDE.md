@@ -1,94 +1,53 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to AI coding agents when working with code in this repository.
 
 ## Project Overview
 
-egdata-api is a TypeScript REST API and GraphQL server for Epic Games Store data. It provides endpoints for game offers, items, prices, user profiles, free games, and related data. The API serves https://egdata.app.
+egdata-api is a **Rust** REST API and GraphQL server for Epic Games Store data, serving https://egdata.app. The legacy TypeScript/Node API has been removed; the root `package.json` exists strictly as the pnpm workspace root for `apps/docs`, `dashboard`, and release/OpenAPI tooling scripts.
 
 ## Development Commands
 
+### Rust (from `rust/`)
 ```bash
-# Install dependencies (uses pnpm)
+cargo test --workspace
+cargo fmt --all -- --check
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo run -p egdata-api --bin generate-openapi -- --check --require-handlers
+```
+
+Run locally from the repository root:
+```powershell
+node rust/scripts/dev.mjs --env-file ".env" --port 4001
+```
+
+### Workspace Tooling (from repo root)
+```bash
 pnpm install
-
-# Start development server with hot reload (runs on port 4000)
-pnpm dev
-
-# Build for production
-pnpm build
-
-# Start production server
-pnpm start
-
-# Start Redis (required, WSL)
-sudo service redis-server start
-
-# Lint and format (uses Biome)
-pnpm biome check .
-pnpm biome check --write .
+pnpm test
+pnpm openapi:generate
+pnpm openapi:check
+pnpm docs:build
+pnpm docs:check
+pnpm dashboard:test
+pnpm dashboard:build
+pnpm changelog:generate
+pnpm changelog:assess --base origin/main
+pnpm release:check --base origin/main
 ```
 
 ## Architecture
 
-### Framework & Runtime
-- **Runtime**: Node.js 22
-- **Web Framework**: Hono (lightweight, Express-like)
-- **Build Tool**: rslib (Rust-based bundler, outputs ESM to `/dist`)
-- **GraphQL**: Apollo Server with custom Hono middleware
-
-### Data Layer
-- **Primary Database**: MongoDB via Mongoose (TLS/X.509 auth)
-- **Caching**: Redis/IORedis for response caching and rate limiting
-- **Search**: MeiliSearch (primary) and OpenSearch (analytics)
-- **Schemas**: External packages `@egdata/core.schemas.*` define Mongoose models (Offer, Item, PriceEngine, Tags, etc.)
-
-### Key Directories
-- `src/routes/` - Feature-based REST endpoint handlers (offers.ts is the largest at ~110KB)
-- `src/db/` - MongoDB connection and local Mongoose schemas (events, reviews, users, auth)
-- `src/clients/` - External service clients (Redis, Epic Games GraphQL, Discord, MeiliSearch, Telegram)
-- `src/utils/` - Shared utilities (auth, JWT, image processing, data transformations)
-- `src/graphql/` - Apollo Server setup, typedefs, and resolvers
-- `src/middlewares/` - Hono middleware (JWT auth, Apollo integration)
-- `src/trigger/` - Scheduled background jobs via Trigger.dev
-
-### Entry Point
-`src/index.ts` initializes the Hono app, registers all routes via `app.route()`, and starts the server on port 4000.
-
-### Route Registration Pattern
-Routes are organized by feature and registered in `src/index.ts`:
-```typescript
-app.route("/offers", OffersRoute);
-app.route("/search", SearchRoute);
-// etc.
-```
-
-### Caching Pattern
-Redis cache-aside pattern is used throughout:
-```typescript
-const cached = await client.get(cacheKey);
-if (cached) return c.json(JSON.parse(cached));
-// ... fetch from DB ...
-await client.set(cacheKey, JSON.stringify(result), "EX", ttlSeconds);
-```
-
-### Image Generation
-Some routes (collections, profiles) use JSX with Satori + Resvg to generate OG images on-demand. These files have `.tsx` extension.
-
-## External Schemas
-
-The project uses shared Mongoose schemas from `@egdata/core.schemas.*` packages:
-- `Offer` - Game offers/products
-- `Item` - Game items and content
-- `PriceEngine` - Regional pricing data
-- `Tags`, `TagModel` - Game categorization
-- `Asset`, `Seller`, `Changelog`, etc.
-
-## Environment Variables
-
-Key variables (see `.env.example`):
-- `MONGO_URL`, `MONGO_CA`, `MONGO_CERT` - MongoDB connection
-- `REDISHOST`, `REDISPORT`, `REDISPASSWORD` - Redis connection
-- `MEILISEARCH_API_KEY`, `MEILISEARCH_INSTANCE` - Search engine
-- `EPIC_CLIENT_ID`, `EPIC_CLIENT_SECRET` - Epic Games OAuth
-- `JWT_SECRET`, `JWT_PUBLIC_KEY` - Authentication
+- `rust/crates/egdata-core` — Domain logic (catalog, builds, pricing, abuse, `/v1` query/pagination/serialization)
+- `rust/crates/egdata-infra` — Service adapters (MongoDB, Redis, OpenSearch/MeiliSearch, Postgres Better Auth sessions, Epic client, notifications, Job API, Takumi OG rendering with embedded fonts under `assets/fonts/`)
+- `rust/crates/egdata-graphql` — `async-graphql` schema (`src/schema.graphql`), resolvers, persisted queries, validation
+- `rust/crates/egdata-api-state` — `AppState`, `ApiConfig`, SSR telemetry buffering
+- `rust/crates/egdata-http-core` — Shared middleware stack, `/v1` request context, CORS, ETag, compression
+- `rust/crates/egdata-openapi` — OpenAPI document builders and contract diffing
+- `rust/crates/egdata-routes-v1` — `/v1` handlers and route inventory
+- `rust/crates/egdata-routes-legacy` — Active unversioned handlers (`/health`, `/robots.txt`, sitemaps, OG images, `/auth/*`, `/push/*`)
+- `rust/crates/egdata-api` — Binary, runtime wiring, GraphQL HTTP bridge, tooling CLI
+- `dashboard/` — Cloudflare Worker API gateway, D1 database, React developer portal (`devs.egdata.app`)
+- `apps/docs/` — Fumadocs public documentation site
+- `changes/` — Release-policy records, endpoint registry, assessments, generated histories
+- `openapi/` — Published OpenAPI contracts and declarative sources

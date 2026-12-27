@@ -33,11 +33,18 @@ export async function purgeDeletedProjects(
           `DELETE FROM usage_dead_letters WHERE key_id IN (SELECT id FROM api_keys WHERE project_id IN (${expired}))`,
         )
         .bind(id, now),
-      ...["usage_daily", "alert_reads", "alert_matches", "project_alerts"].map(
-        (table) =>
-          db
-            .prepare(`DELETE FROM ${table} WHERE project_id IN (${expired})`)
-            .bind(id, now),
+      ...[
+        "usage_daily",
+        "alert_notification_deliveries",
+        "project_watched_endpoints",
+        "project_alert_preferences",
+        "alert_reads",
+        "alert_matches",
+        "project_alerts",
+      ].map((table) =>
+        db
+          .prepare(`DELETE FROM ${table} WHERE project_id IN (${expired})`)
+          .bind(id, now),
       ),
       db.prepare(`DELETE FROM projects WHERE ${condition}`).bind(id, now),
     ]);

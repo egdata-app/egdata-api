@@ -1,34 +1,248 @@
 import { useEffect, useState } from "react";
-import { apiFetch } from "./api";
 import type { MergedRecord } from "../components/EndpointHistory";
+import { apiFetch } from "./api";
+
+export type AlertMatch = {
+  operation_id: string;
+  key_id: string;
+  first_used_at: number;
+};
+
+export type MatchedVia = "usage" | "watchlist" | "both";
+
+export type AlertItem = MergedRecord & {
+  sequence: number;
+  read: boolean;
+  matches: AlertMatch[];
+  label: string;
+  matchedVia?: MatchedVia;
+};
 
 export type Inbox = {
-  alerts: Array<
-    MergedRecord & {
-      sequence: number;
-      read: boolean;
-      matches: Array<{
-        operation_id: string;
-        key_id: string;
-        first_used_at: number;
-      }>;
-      label: string;
-    }
-  >;
+  alerts: AlertItem[];
   unread: number;
   cutoffToken: string;
   trackingStartedAt: string | null;
   trackingEnabled: boolean;
   trackingDegraded: boolean;
   nextBefore: number | null;
+  label?: string;
 };
 
-export function getInbox(
-  projectId: string,
-  filters: Record<string, string> = {},
-) {
+export type InboxFilters = {
+  unread?: string;
+  endpoint?: string;
+  type?: string;
+  compatibility?: string;
+  before?: string;
+  keyId?: string;
+};
+
+export type AlertSummary = {
+  unread: number;
+  unreadBreaking: number;
+  trackingDegraded: boolean;
+};
+
+export type ProjectOperationsResponse = {
+  operations: string[];
+  watched: string[];
+};
+
+export type AlertPreferences = {
+  emailBreakingEnabled: boolean;
+  emailDigestEnabled: boolean;
+  webhookUrl: string | null;
+  webhookSecretConfigured: boolean;
+  webhookBreakingOnly: boolean;
+  updatedAt: number | null;
+};
+
+export type UpdateAlertPreferencesInput = {
+  emailBreakingEnabled: boolean;
+  emailDigestEnabled: boolean;
+  webhookUrl?: string | null;
+  webhookSecret?: string | null;
+  webhookBreakingOnly: boolean;
+};
+
+export type TestWebhookResponse = {
+  ok: boolean;
+  status?: number;
+  error?: string;
+};
+
+export type WatchlistResponse = {
+  operationIds: string[];
+};
+
+export type UpdateWatchlistResponse = {
+  ok: true;
+  operationIds: string[];
+};
+
+export type EndpointRegistryRow = {
+  apiVersion: string;
+  operationId: string;
+  method: string;
+  path: string;
+  status: string;
+};
+
+export type ReferenceHistorySummary = {
+  endpoints: EndpointRegistryRow[];
+  counts: Record<string, number>;
+  totalRecords: number;
+  latestMergedAt: number | null;
+  label: string;
+};
+
+export type ReferenceHistoryOperation = {
+  endpoints: EndpointRegistryRow[];
+  records: MergedRecord[];
+  total: number;
+  label: string;
+};
+
+export type ChangelogPageResponse = {
+  records: MergedRecord[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  label: string;
+};
+
+export type ChangelogFilters = {
+  page?: number;
+  limit?: number;
+  breaking?: "true" | "false";
+  type?: string;
+  apiVersion?: "v1" | "legacy";
+  q?: string;
+  projectId?: string;
+};
+
+function toSearchParams(
+  filters: Record<string, string | number | undefined>,
+): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) {
+    if (value !== undefined && value !== "") {
+      params.set(key, String(value));
+    }
+  }
+  const qs = params.toString();
+  return qs ? `?${qs}` : "";
+}
+
+export function getInbox(projectId: string, filters: InboxFilters = {}) {
   return apiFetch<Inbox>(
-    `/alerts/${encodeURIComponent(projectId)}/inbox?${new URLSearchParams(filters)}`,
+    `/alerts/${encodeURIComponent(projectId)}/inbox${toSearchParams(filters)}`,
+  );
+}
+
+export function getAlertSummary(projectId: string) {
+  return apiFetch<AlertSummary>(
+    `/alerts/${encodeURIComponent(projectId)}/summary`,
+  );
+}
+
+export function getProjectOperations(projectId: string) {
+  return apiFetch<ProjectOperationsResponse>(
+    `/alerts/${encodeURIComponent(projectId)}/operations`,
+  );
+}
+
+export function getAlertPreferences(projectId: string) {
+  return apiFetch<AlertPreferences>(
+    `/alerts/${encodeURIComponent(projectId)}/preferences`,
+  );
+}
+
+export function updateAlertPreferences(
+  projectId: string,
+  payload: UpdateAlertPreferencesInput,
+) {
+  return apiFetch<AlertPreferences>(
+    `/alerts/${encodeURIComponent(projectId)}/preferences`,
+    {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function testAlertWebhook(projectId: string) {
+  return apiFetch<TestWebhookResponse>(
+    `/alerts/${encodeURIComponent(projectId)}/preferences/test-webhook`,
+    { method: "POST" },
+  );
+}
+
+export function getWatchlist(projectId: string) {
+  return apiFetch<WatchlistResponse>(
+    `/alerts/${encodeURIComponent(projectId)}/watchlist`,
+  );
+}
+
+export function watchEndpoint(projectId: string, operationId: string) {
+  return apiFetch<UpdateWatchlistResponse>(
+    `/alerts/${encodeURIComponent(projectId)}/watchlist/${encodeURIComponent(operationId)}`,
+    { method: "PUT" },
+  );
+}
+
+export function unwatchEndpoint(projectId: string, operationId: string) {
+  return apiFetch<UpdateWatchlistResponse>(
+    `/alerts/${encodeURIComponent(projectId)}/watchlist/${encodeURIComponent(operationId)}`,
+    { method: "DELETE" },
+  );
+}
+
+async function referenceFetch<T>(
+  url: string,
+  signal?: AbortSignal,
+): Promise<T> {
+  const response = await fetch(url, { signal, cache: "no-store" });
+  if (!response.ok) {
+    throw new Error("Merged history is unavailable.");
+  }
+  return (await response.json()) as T;
+}
+
+export function getReferenceHistorySummary(signal?: AbortSignal) {
+  return referenceFetch<ReferenceHistorySummary>(
+    "/_dashboard/reference/history?summary=true",
+    signal,
+  );
+}
+
+export function getReferenceHistoryForOperation(
+  operationId: string,
+  signal?: AbortSignal,
+) {
+  return referenceFetch<ReferenceHistoryOperation>(
+    `/_dashboard/reference/history${toSearchParams({ operationId })}`,
+    signal,
+  );
+}
+
+export function getChangelogPage(
+  filters: ChangelogFilters = {},
+  signal?: AbortSignal,
+) {
+  return referenceFetch<ChangelogPageResponse>(
+    `/_dashboard/reference/history${toSearchParams({
+      page: filters.page,
+      limit: filters.limit,
+      breaking: filters.breaking,
+      type: filters.type,
+      apiVersion: filters.apiVersion,
+      q: filters.q,
+      projectId: filters.projectId,
+    })}`,
+    signal,
   );
 }
 
@@ -36,23 +250,63 @@ export function notifyAlertsChanged() {
   window.dispatchEvent(new Event("egdata:alerts-changed"));
 }
 
-export function useUnreadAlerts(projectId?: string) {
+export function useAlertSummary(projectId?: string): {
+  unread: number | null;
+  unreadBreaking: number;
+  trackingDegraded: boolean;
+  loading: boolean;
+} {
   const [state, setState] = useState<{
     projectId?: string;
-    count: number | null;
-  }>({ count: null });
+    unread: number | null;
+    unreadBreaking: number;
+    trackingDegraded: boolean;
+    loading: boolean;
+  }>({
+    unread: null,
+    unreadBreaking: 0,
+    trackingDegraded: false,
+    loading: Boolean(projectId),
+  });
+
   useEffect(() => {
     let alive = true;
     const refresh = () => {
-      if (projectId) {
-        void getInbox(projectId, { unread: "true" })
-          .then((data) => {
-            if (alive) setState({ projectId, count: data.unread });
-          })
-          .catch(() => {
-            if (alive) setState({ projectId, count: null });
+      if (!projectId) {
+        if (alive) {
+          setState({
+            projectId: undefined,
+            unread: null,
+            unreadBreaking: 0,
+            trackingDegraded: false,
+            loading: false,
           });
+        }
+        return;
       }
+      void getAlertSummary(projectId)
+        .then((data) => {
+          if (alive) {
+            setState({
+              projectId,
+              unread: data.unread,
+              unreadBreaking: data.unreadBreaking,
+              trackingDegraded: data.trackingDegraded,
+              loading: false,
+            });
+          }
+        })
+        .catch(() => {
+          if (alive) {
+            setState({
+              projectId,
+              unread: null,
+              unreadBreaking: 0,
+              trackingDegraded: false,
+              loading: false,
+            });
+          }
+        });
     };
     refresh();
     window.addEventListener("egdata:alerts-changed", refresh);
@@ -63,5 +317,23 @@ export function useUnreadAlerts(projectId?: string) {
       window.removeEventListener("focus", refresh);
     };
   }, [projectId]);
-  return state.projectId === projectId ? state.count : null;
+
+  if (state.projectId !== projectId) {
+    return {
+      unread: null,
+      unreadBreaking: 0,
+      trackingDegraded: false,
+      loading: Boolean(projectId),
+    };
+  }
+  return {
+    unread: state.unread,
+    unreadBreaking: state.unreadBreaking,
+    trackingDegraded: state.trackingDegraded,
+    loading: state.loading,
+  };
+}
+
+export function useUnreadAlerts(projectId?: string) {
+  return useAlertSummary(projectId).unread;
 }
