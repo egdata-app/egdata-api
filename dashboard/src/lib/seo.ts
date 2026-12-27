@@ -111,7 +111,9 @@ export function isCrawlableDashboardPath(pathname: string): boolean {
     pathname === "/docs" ||
     pathname.startsWith("/docs/") ||
     pathname === "/problems" ||
-    pathname.startsWith("/problems/")
+    pathname.startsWith("/problems/") ||
+    pathname === "/changelog" ||
+    pathname === "/changelog/"
   );
 }
 
@@ -202,6 +204,19 @@ export function resolveDashboardSeo(
         entry?.description ??
         "Stable v1 problem codes, HTTP statuses, and client recovery steps for the egdata API.",
       canonicalUrl: new URL(normalizedPath, cleanOrigin).toString(),
+      robots: "index, follow",
+      includeOg: false,
+      ogImageUrl: null,
+      ogUrl: null,
+    };
+  }
+
+  if (pathname === "/changelog" || pathname === "/changelog/") {
+    return {
+      title: "API Changelog — egdata Developer Portal",
+      description:
+        "Browse dated merged changes, breaking change notices, and deployment verification status across the egdata API.",
+      canonicalUrl: new URL("/changelog", cleanOrigin).toString(),
       robots: "index, follow",
       includeOg: false,
       ogImageUrl: null,

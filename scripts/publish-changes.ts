@@ -148,11 +148,32 @@ const registryMetadata = await metadata(head);
 
 const endpoints = JSON.parse(files.get("changes/endpoints.json") ?? "[]");
 
-const batches = published.length
-  ? Array.from({ length: Math.ceil(published.length / 25) }, (_, i) =>
-      published.slice(i * 25, i * 25 + 25),
-    )
-  : [[]];
+const MAX_BATCH_BYTES = 1_200_000;
+const MAX_BATCH_RECORDS = 25;
+
+const batches: Array<typeof published> = [];
+if (!published.length) {
+  batches.push([]);
+} else {
+  let current: typeof published = [];
+  for (const item of published) {
+    const candidate = [...current, item];
+    const size = Buffer.byteLength(
+      JSON.stringify({ ...registryMetadata, endpoints, records: candidate }),
+      "utf8",
+    );
+    if (
+      current.length > 0 &&
+      (candidate.length > MAX_BATCH_RECORDS || size > MAX_BATCH_BYTES)
+    ) {
+      batches.push(current);
+      current = [item];
+    } else {
+      current = candidate;
+    }
+  }
+  if (current.length) batches.push(current);
+}
 
 for (const batch of batches) {
   await post({ ...registryMetadata, endpoints, records: batch });

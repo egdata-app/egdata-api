@@ -49,18 +49,37 @@ Revoking a key after qualifying use does not erase relevance. Delayed usage can
 produce a delayed alert against the original merge window. First calling an
 operation after its change merged does not produce a retrospective alert.
 
-Every alert says **Merged; deployment not verified.** Publication occurs after
-merge independently of the VM deployment. Filter by unread, operation, change
-type, or compatibility; follow operation/key links and mark individual alerts
-read. Mark-all-read uses a server-issued cutoff so newer alerts remain unread.
-Read state belongs to the signed-in user and project.
+Every alert shows either **Live since `<date>`** once deployment verification
+records that merge commit, or **Merged — pending deployment** until deployment
+is reported. Publication occurs after merge independently of VM deployment.
+Filter by unread, operation (searchable from your project's used and watched
+endpoints), API key, change type, or compatibility (including a **Breaking only**
+toggle); follow operation/key links and mark individual alerts read. On
+cross-cutting records, alert cards show only your matched endpoints by default
+with a toggle to expand all affected endpoints. Mark-all-read uses a
+server-issued cutoff so newer alerts remain unread. Read state belongs to the
+signed-in user and project.
+
+Browse all merged changes across every endpoint at
+`https://devs.egdata.app/changelog`, or subscribe via the JSON Feed
+(`/_dashboard/reference/changelog.json`) and Atom feed
+(`/_dashboard/reference/changelog.xml`).
+
+Projects can configure **notifications and watchlists** inside the Alerts page:
+
+- Instant email alerts to your verified developer contact email when a breaking
+  change affects an endpoint your project uses or watches.
+- Optional weekly email digest summarizing matched alerts from the past 7 days.
+- Optional HTTPS webhooks (signed with HMAC-SHA256 via `X-EGData-Signature` and
+  `X-EGData-Timestamp`) for Discord, Slack, or custom automation.
+- Manual endpoint watchlists to receive alerts for operations even outside the
+  30-day usage window.
 
 Usage buckets retain only internal key ID, project ID, operation ID, UTC date,
 and first-use timestamp for 35 days. Persistent alerts and read state outlive
 usage retention. The inbox shows when tracking began, whether it is enabled,
 and known delivery failures. No earlier usage is inferred. Undated historical
-notes never produce alerts. Email, webhooks, and manual subscriptions are outside
-this feature.
+notes never produce alerts.
 
 Repository and public documentation histories cover legacy and v1 operations.
-The dashboard explorer and personalized alerts initially cover v1 only.
+The dashboard explorer and personalized alerts cover v1 operations.

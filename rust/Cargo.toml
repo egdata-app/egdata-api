@@ -12,7 +12,6 @@ members = [
     "crates/egdata-api",
     "crates/egdata-api-test-support",
     "crates/egdata-api-oracle",
-    "crates/egdata-diff",
 ]
 
 [workspace.package]
@@ -78,7 +77,6 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 unic-langid = "0.9"
 url = "2"
 urlencoding = "2"
-utoipa = { version = "5", features = ["axum_extras", "chrono"] }
 uuid = { version = "1", features = ["v4"] }
 
 [patch.crates-io]
@@ -88,3 +86,15 @@ gif = { git = "https://github.com/image-rs/image-gif", rev = "a5f89ddc2b29424334
 opt-level = 2
 codegen-units = 32
 strip = "symbols"
+
+[profile.dev.package.flate2]
+opt-level = 2
+
+[profile.dev.package.sha2]
+opt-level = 2
+
+[profile.dev.package.takumi]
+opt-level = 2
+
+[profile.dev.package.tiny-skia]
+opt-level = 2

@@ -84,6 +84,25 @@ gateway tests retain permission/quota/origin regression coverage. Live deploymen
 results are recorded separately after verification; automated tests do not claim
 that the VM origin or a merged record has been deployed.
 
+### Deployment verification hook (`POST /_internal/deployments`)
+
+After a production origin deployment succeeds, call `POST /_internal/deployments`
+with `Authorization: Bearer $CHANGELOG_INGEST_TOKEN` and JSON body:
+
+```json
+{
+  "commitSha": "<40-char git SHA>",
+  "deployedAt": 1766851200000,
+  "environment": "production",
+  "source": "github-actions",
+  "markPriorMerged": true
+}
+```
+
+This records the deployment in D1 `deployments` and sets `deployed_at` /
+`deployed_commit` on matching `change_records`, flipping alert and changelog
+badges from **Merged — pending deployment** to **Live since `<date>`**.
+
 ### Merge review, 2026-11-11
 
 - Reviewed against main `6ebec023e5e5b071cba3b0369f189a172998da90`, including

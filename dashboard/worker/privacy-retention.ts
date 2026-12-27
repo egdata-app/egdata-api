@@ -42,6 +42,11 @@ export async function purgePrivacyRecords(db: D1Database, now = Date.now()) {
     ),
     db
       .prepare(
+        "DELETE FROM alert_notification_deliveries WHERE rowid IN (SELECT rowid FROM alert_notification_deliveries WHERE created_at<? LIMIT 500)",
+      )
+      .bind(alertCutoff),
+    db
+      .prepare(
         "DELETE FROM privacy_requests WHERE id IN (SELECT id FROM privacy_requests WHERE resolved_at IS NOT NULL AND resolved_at<? LIMIT 500)",
       )
       .bind(calendarMonths(now, -12)),

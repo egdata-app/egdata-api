@@ -164,7 +164,7 @@ procedure, not completed erasure.
   decision, and neither hashing nor the word "anonymous" proves it.
 - MeiliSearch is unused, according to the operator. Its presence in source code
   does not establish a current recipient; it is omitted from the notice.
-- Code review confirms `src/index.ts` mounts the v1 router before the custom
+- Code review confirms `rust/crates/egdata-api/src/runtime.rs` mounts the v1 router before the custom
   anti-abuse middleware. The outer response observer records only requests carrying
   an `antiAbuseObservation`, which that legacy middleware supplies; it does not
   independently fingerprint v1 requests. Verify the deployed origin matches this order.

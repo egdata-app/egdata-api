@@ -1,4 +1,4 @@
-//! Dynamic GraphQL schema assembled from the canonical TypeScript SDL.
+//! Dynamic GraphQL schema assembled from the canonical GraphQL SDL.
 
 mod introspection;
 mod output;
@@ -6,7 +6,7 @@ mod output;
 pub(crate) use introspection::{named_type, public_schema};
 pub(crate) use output::{inspect, js_number};
 
-use anyhow::{Context as _, anyhow};
+use anyhow::Context as _;
 use async_graphql::{
     Positioned, Response, ServerResult, Value, Variables,
     dynamic::{
@@ -24,9 +24,9 @@ use async_graphql::{
 };
 use async_trait::async_trait;
 use serde_json::{Value as JsonValue, json};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
-const TYPEDEFS_SOURCE: &str = include_str!("../../../../src/graphql/typedefs.ts");
+const TYPEDEFS_SOURCE: &str = include_str!("schema.graphql");
 
 /// Request-local minimum cache lifetime accumulated from selected fields.
 #[derive(Clone, Default)]
@@ -45,7 +45,18 @@ impl CacheHints {
 
 /// Build the GraphQL schema from the canonical SDL and attach executable field resolvers.
 pub fn build_schema(introspection: bool) -> anyhow::Result<Schema> {
-    extract_sdl(TYPEDEFS_SOURCE).and_then(|sdl| build_schema_from_sdl(sdl, introspection))
+    static INTROSPECTION_ON: OnceLock<Schema> = OnceLock::new();
+    static INTROSPECTION_OFF: OnceLock<Schema> = OnceLock::new();
+    let cache = if introspection {
+        &INTROSPECTION_ON
+    } else {
+        &INTROSPECTION_OFF
+    };
+    if let Some(schema) = cache.get() {
+        return Ok(schema.clone());
+    }
+    let schema = build_schema_from_sdl(TYPEDEFS_SOURCE, introspection)?;
+    Ok(cache.get_or_init(|| schema).clone())
 }
 
 pub(crate) fn build_schema_from_sdl(sdl: &str, introspection: bool) -> anyhow::Result<Schema> {
@@ -240,16 +251,6 @@ pub(crate) fn build_schema_from_sdl(sdl: &str, introspection: bool) -> anyhow::R
         .extension(super::abuse_telemetry::AbuseTelemetryExtensionFactory)
         .finish()
         .context("finish canonical GraphQL schema")
-}
-
-fn extract_sdl(source: &str) -> anyhow::Result<&str> {
-    let (_, body) = source
-        .split_once("= `#graphql")
-        .ok_or_else(|| anyhow!("canonical typeDefs template was not found"))?;
-    let (sdl, _) = body
-        .rsplit_once("`;")
-        .ok_or_else(|| anyhow!("canonical typeDefs template is not terminated"))?;
-    Ok(sdl)
 }
 
 fn public_name(name: &str) -> &str {
@@ -458,9 +459,6 @@ mod tests {
           type Query { widget: Widget }
         "#;
         assert!(build_schema_from_sdl(impl_sdl, true).is_err());
-
-        assert!(extract_sdl("no prefix").is_err());
-        assert!(extract_sdl("= `#graphql\ntype Query { ok: Boolean }").is_err());
 
         // Numeric literal passed to an ID argument is formatted to string in schema.rs.
         let schema = build_schema(true).expect("canonical schema builds");

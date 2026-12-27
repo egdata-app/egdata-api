@@ -31,7 +31,7 @@ export async function sendDeveloperMail(
 export async function deliverDeveloperMail(env: DashboardEnv) {
   const now = Date.now();
   const { results } = await env.DB.prepare(
-    "SELECT id,recipient,subject,body,receipt_id,attempts FROM developer_mail WHERE sent_at IS NULL AND leased_until<? AND next_attempt_at<=? AND attempts<8 ORDER BY created_at LIMIT 10",
+    "SELECT id,recipient,subject,body,html_body,receipt_id,attempts FROM developer_mail WHERE sent_at IS NULL AND leased_until<? AND next_attempt_at<=? AND attempts<8 ORDER BY created_at LIMIT 10",
   )
     .bind(now, now)
     .all<{
@@ -39,6 +39,7 @@ export async function deliverDeveloperMail(env: DashboardEnv) {
       recipient: string;
       subject: string;
       body: string;
+      html_body: string | null;
       receipt_id: string | null;
       attempts: number;
     }>();
@@ -56,7 +57,7 @@ export async function deliverDeveloperMail(env: DashboardEnv) {
             await receiptForMail(env.DB, mail.receipt_id),
             env.DASHBOARD_ORIGIN || "https://devs.egdata.app",
           )
-        : { text: mail.body, html: undefined };
+        : { text: mail.body, html: mail.html_body ?? undefined };
       const result = await sendDeveloperMail(
         env,
         mail.recipient,

@@ -15,6 +15,7 @@ import { Route as ProblemsRouteImport } from './routes/problems'
 import { Route as LimitsRouteImport } from './routes/limits'
 import { Route as KeysRouteImport } from './routes/keys'
 import { Route as DocsRouteImport } from './routes/docs'
+import { Route as ChangelogRouteImport } from './routes/changelog'
 import { Route as AnalyticsRouteImport } from './routes/analytics'
 import { Route as AlertsRouteImport } from './routes/alerts'
 import { Route as AgreementsRouteImport } from './routes/agreements'
@@ -60,6 +61,11 @@ const KeysRoute = KeysRouteImport.update({
 const DocsRoute = DocsRouteImport.update({
   id: '/docs',
   path: '/docs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChangelogRoute = ChangelogRouteImport.update({
+  id: '/changelog',
+  path: '/changelog',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AnalyticsRoute = AnalyticsRouteImport.update({
@@ -148,6 +154,7 @@ export interface FileRoutesByFullPath {
   '/agreements': typeof AgreementsRoute
   '/alerts': typeof AlertsRoute
   '/analytics': typeof AnalyticsRoute
+  '/changelog': typeof ChangelogRoute
   '/docs': typeof DocsRouteWithChildren
   '/keys': typeof KeysRoute
   '/limits': typeof LimitsRoute
@@ -172,6 +179,7 @@ export interface FileRoutesByTo {
   '/agreements': typeof AgreementsRoute
   '/alerts': typeof AlertsRoute
   '/analytics': typeof AnalyticsRoute
+  '/changelog': typeof ChangelogRoute
   '/keys': typeof KeysRoute
   '/limits': typeof LimitsRoute
   '/receipts': typeof ReceiptsRoute
@@ -193,6 +201,7 @@ export interface FileRoutesById {
   '/agreements': typeof AgreementsRoute
   '/alerts': typeof AlertsRoute
   '/analytics': typeof AnalyticsRoute
+  '/changelog': typeof ChangelogRoute
   '/docs': typeof DocsRouteWithChildren
   '/keys': typeof KeysRoute
   '/limits': typeof LimitsRoute
@@ -219,6 +228,7 @@ export interface FileRouteTypes {
     | '/agreements'
     | '/alerts'
     | '/analytics'
+    | '/changelog'
     | '/docs'
     | '/keys'
     | '/limits'
@@ -243,6 +253,7 @@ export interface FileRouteTypes {
     | '/agreements'
     | '/alerts'
     | '/analytics'
+    | '/changelog'
     | '/keys'
     | '/limits'
     | '/receipts'
@@ -263,6 +274,7 @@ export interface FileRouteTypes {
     | '/agreements'
     | '/alerts'
     | '/analytics'
+    | '/changelog'
     | '/docs'
     | '/keys'
     | '/limits'
@@ -288,6 +300,7 @@ export interface RootRouteChildren {
   AgreementsRoute: typeof AgreementsRoute
   AlertsRoute: typeof AlertsRoute
   AnalyticsRoute: typeof AnalyticsRoute
+  ChangelogRoute: typeof ChangelogRoute
   DocsRoute: typeof DocsRouteWithChildren
   KeysRoute: typeof KeysRoute
   LimitsRoute: typeof LimitsRoute
@@ -340,6 +353,13 @@ declare module '@tanstack/react-router' {
       path: '/docs'
       fullPath: '/docs'
       preLoaderRoute: typeof DocsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/changelog': {
+      id: '/changelog'
+      path: '/changelog'
+      fullPath: '/changelog'
+      preLoaderRoute: typeof ChangelogRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/analytics': {
@@ -519,6 +539,7 @@ const rootRouteChildren: RootRouteChildren = {
   AgreementsRoute: AgreementsRoute,
   AlertsRoute: AlertsRoute,
   AnalyticsRoute: AnalyticsRoute,
+  ChangelogRoute: ChangelogRoute,
   DocsRoute: DocsRouteWithChildren,
   KeysRoute: KeysRoute,
   LimitsRoute: LimitsRoute,

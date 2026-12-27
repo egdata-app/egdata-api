@@ -21,6 +21,10 @@ fn tooling_manifest() -> Value {
             "rust/crates/egdata-api/src/graphql/mod.rs".into(),
         );
     }
+    legacy.insert(
+        ("OPTIONS".to_string(), "/ping".into()),
+        "rust/crates/egdata-routes-legacy/src/system.rs".into(),
+    );
     json!({"v1Operations":v1_operations(),"v1Coverage":crate::v1::operation_coverage(),
         "v1Routes":render(crate::v1::routes().operations),"legacyRoutes":render(legacy),
         "v1Document":build_v1_document(),"legacyDocument":build_legacy_document()})

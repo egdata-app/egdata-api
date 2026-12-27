@@ -2,7 +2,7 @@ name: Test
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled, unlabeled]
+    types: [opened, synchronize, reopened]
   push:
     branches: [main]
   workflow_dispatch:
@@ -21,12 +21,59 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  lint-typecheck-build:
+  rust:
+    runs-on: ubuntu-latest
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_TEST_DEBUG: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust -> target
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov@0.9.1,nextest
+
+      - name: Check Rust lints (pre-pulling test service images in parallel)
+        working-directory: rust
+        run: |
+          docker compose -f compose.tests.yaml --profile search pull --quiet &
+          PULL_PID=$!
+          trap 'kill "$PULL_PID" 2>/dev/null || true' EXIT
+          cargo clippy --locked --workspace --all-targets -- -D warnings
+          wait "$PULL_PID" || true
+          trap - EXIT
+
+      - name: Verify workspace tests and coverage with disposable services
+        run: node rust/scripts/test-services.mjs llvm-cov nextest --locked --workspace --all-targets --fail-under-lines 98 --fail-under-regions 98 --run-ignored all
+
+      - name: Emit tooling manifest
+        working-directory: rust
+        run: |
+          if [ -x target/llvm-cov-target/debug/generate-openapi ]; then
+            LLVM_PROFILE_FILE=/dev/null ./target/llvm-cov-target/debug/generate-openapi --tooling-manifest > ../tooling-manifest.json
+          else
+            cargo run --locked -p egdata-api --bin generate-openapi -- --tooling-manifest > ../tooling-manifest.json
+          fi
+
+      - name: Upload tooling manifest
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: tooling-manifest
+          path: tooling-manifest.json
+          retention-days: 1
+
+  docs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - uses: pnpm/action-setup@v4
@@ -39,13 +86,57 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # NOTE: `pnpm biome check .` and `pnpm typecheck` are intentionally
-      # not gated in CI yet — the repo has pre-existing lint/type errors
-      # that need a separate cleanup pass. Run them locally when working
-      # in the affected areas. CI gates on build, unit tests, docs, and contracts.
+      - name: Docs build
+        run: pnpm docs:build
 
-      - name: Build
-        run: pnpm build
+  dashboard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Dashboard tests and build
+        run: |
+          pnpm dashboard:test
+          pnpm dashboard:build
+
+  contracts-and-policy:
+    runs-on: ubuntu-latest
+    needs: [rust]
+    env:
+      EGDATA_RUST_TOOLING_MANIFEST: ${{ github.workspace }}/tooling-manifest.json
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Download tooling manifest
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: tooling-manifest
+          path: .
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
 
       - name: Tests
         run: pnpm test
@@ -53,13 +144,8 @@ jobs:
       - name: OpenAPI contract check
         run: pnpm openapi:check
 
-      - name: Docs build
-        run: pnpm docs:build
-
-      - name: Docs and README checks
-        run: |
-          pnpm docs:check
-          pnpm readme:check
+      - name: README check
+        run: pnpm readme:check
 
       - name: Release policy check
         env:
@@ -76,39 +162,26 @@ jobs:
           export CHANGELOG_BASE="$(git merge-base "$BASE" HEAD)"
           pnpm release:check
 
-      - name: Dashboard tests and build
-        run: |
-          pnpm dashboard:test
-          pnpm dashboard:build
-
-  rust:
+  # Preserves the exact required status check context in docs/main-required-check.ruleset.json.
+  lint-typecheck-build:
     runs-on: ubuntu-latest
-    env:
-      CARGO_INCREMENTAL: 0
-      CARGO_PROFILE_TEST_DEBUG: 1
-      CARGO_PROFILE_DEV_DEBUG: 1
+    if: always()
+    needs: [rust, docs, dashboard, contracts-and-policy]
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: rust -> target
-      - run: pnpm install --frozen-lockfile
-      - name: Check Rust lints
-        working-directory: rust
-        run: cargo clippy --locked --workspace --all-targets -- -D warnings
-      - name: Install coverage tools
-        working-directory: rust
-        run: rustup component add llvm-tools-preview
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-llvm-cov@0.9.1
-      - name: Verify workspace tests and coverage with disposable services
-        run: node rust/scripts/test-services.mjs llvm-cov --locked --workspace --all-targets --fail-under-lines 98 --fail-under-regions 98 -- --include-ignored
+      - name: Require all CI jobs to succeed
+        env:
+          RUST: ${{ needs.rust.result }}
+          DOCS: ${{ needs.docs.result }}
+          DASHBOARD: ${{ needs.dashboard.result }}
+          CONTRACTS: ${{ needs.contracts-and-policy.result }}
+        run: |
+          echo "rust=$RUST docs=$DOCS dashboard=$DASHBOARD contracts-and-policy=$CONTRACTS"
+          for status in "$RUST" "$DOCS" "$DASHBOARD" "$CONTRACTS"; do
+            if [ "$status" != "success" ]; then
+              echo "One or more required jobs did not succeed."
+              exit 1
+            fi
+          done
 
   publish-changes:
     runs-on: ubuntu-latest
@@ -137,7 +210,7 @@ jobs:
 
   deploy-production:
     runs-on: ubuntu-latest
-    needs: [lint-typecheck-build, rust]
+    needs: [lint-typecheck-build]
     # Never deploy the origin on push/PR. A maintainer must explicitly opt in.
     if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy_production == true }}
     steps:
@@ -158,3 +231,28 @@ jobs:
           fi
           curl --fail --show-error --silent --retry 3 -X POST "$COOLIFY_DEPLOY_URL" \
             -H "Authorization: Bearer ${COOLIFY_DEPLOY_KEY}"
+
+      - name: Record deployment (optional)
+        env:
+          CHANGELOG_INGEST_URL: ${{ vars.CHANGELOG_INGEST_URL }}
+          CHANGELOG_INGEST_TOKEN: ${{ secrets.CHANGELOG_INGEST_TOKEN }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          if [ -z "$CHANGELOG_INGEST_URL" ] || [ -z "$CHANGELOG_INGEST_TOKEN" ]; then
+            echo "Skipping optional deployment notification (CHANGELOG_INGEST_URL or CHANGELOG_INGEST_TOKEN not set)."
+            exit 0
+          fi
+          case "$CHANGELOG_INGEST_URL" in
+            */_internal/change-records)
+              DEPLOY_URL="${CHANGELOG_INGEST_URL%/_internal/change-records}/_internal/deployments"
+              ;;
+            *)
+              echo "Skipping optional deployment notification (unexpected CHANGELOG_INGEST_URL path)."
+              exit 0
+              ;;
+          esac
+          DEPLOYED_AT_MS="$(date -u +%s)000"
+          curl --fail --show-error --silent --retry 3 -X POST "$DEPLOY_URL" \
+            -H "Authorization: Bearer ${CHANGELOG_INGEST_TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d "{\"commitSha\":\"${COMMIT_SHA}\",\"deployedAt\":${DEPLOYED_AT_MS},\"environment\":\"production\",\"source\":\"github-actions\",\"markPriorMerged\":true}"

@@ -1,7 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   Activity,
+  AlertTriangle,
   ArrowRight,
+  Bell,
   Check,
   Copy,
   Gauge,
@@ -23,6 +25,7 @@ import {
   UsageError,
   UsageLoading,
 } from "../components/usage/UsageShared";
+import { useAlertSummary } from "../lib/alerts";
 import { type DashboardApiKey, dashboardClient } from "../lib/api";
 import { useDashboardAuth } from "../lib/auth-context";
 import { useUsage } from "../lib/usage";
@@ -43,6 +46,7 @@ function ProjectOverview() {
     selectedProject ? { hours: 24, projectId: selectedProject.id } : null,
   );
   const analytics = result.data;
+  const alertSummary = useAlertSummary(selectedProject?.id);
   const [copiedCurl, setCopiedCurl] = useState(false);
 
   useEffect(() => {
@@ -112,6 +116,60 @@ function ProjectOverview() {
           </Link>
         </div>
       </div>
+
+      {selectedProject && alertSummary.unreadBreaking > 0 ? (
+        <Link
+          to="/alerts"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-epic-danger/45 bg-epic-danger/15 px-4 py-3.5 text-sm text-epic-danger hover:bg-epic-danger/20 transition-colors"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <AlertTriangle className="w-5 h-5 shrink-0" />
+            <div className="min-w-0">
+              <div className="font-semibold text-white">
+                {alertSummary.unreadBreaking} unread breaking change
+                {alertSummary.unreadBreaking === 1 ? "" : "s"} affect this
+                project
+              </div>
+              <div className="text-xs text-epic-danger/90">
+                Review affected endpoints and required client actions in your
+                alerts inbox.
+                {alertSummary.unread !== null &&
+                  alertSummary.unread > alertSummary.unreadBreaking &&
+                  ` (${alertSummary.unread} total unread.)`}
+              </div>
+            </div>
+          </div>
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-white shrink-0">
+            Review alerts
+            <ArrowRight className="w-4 h-4" />
+          </span>
+        </Link>
+      ) : (
+        selectedProject &&
+        alertSummary.unread !== null &&
+        alertSummary.unread > 0 && (
+          <Link
+            to="/alerts"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-epic-warning/35 bg-epic-warning/10 px-4 py-3 text-sm text-epic-warning hover:bg-epic-warning/15 transition-colors"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Bell className="w-4 h-4 shrink-0" />
+              <span className="text-xs sm:text-sm text-epic-text">
+                You have{" "}
+                <strong className="font-semibold text-white">
+                  {alertSummary.unread} unread API change alert
+                  {alertSummary.unread === 1 ? "" : "s"}
+                </strong>{" "}
+                for this project.
+              </span>
+            </div>
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-epic-accent shrink-0">
+              Open alerts
+              <ArrowRight className="w-3.5 h-3.5" />
+            </span>
+          </Link>
+        )
+      )}
 
       <MonthlyQuotaPanel refreshKey={result.refreshKey} />
 

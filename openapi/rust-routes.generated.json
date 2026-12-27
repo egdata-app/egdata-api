@@ -911,6 +911,11 @@
       "file": "rust/crates/egdata-routes-legacy/src/account_admin.rs"
     },
     {
+      "method": "OPTIONS",
+      "path": "/ping",
+      "file": "rust/crates/egdata-routes-legacy/src/system.rs"
+    },
+    {
       "method": "PATCH",
       "path": "/admin/offers",
       "file": "rust/crates/egdata-routes-legacy/src/account_admin.rs"

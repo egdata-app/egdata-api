@@ -34,6 +34,14 @@ export function accountDataExport(db: D1Database, owner: string) {
       "SELECT project_id,record_id,read_at FROM alert_reads WHERE user_id=?",
     ],
     [
+      "alert_preferences",
+      "SELECT project_id,email_breaking_enabled,email_digest_enabled,webhook_url,webhook_breaking_only,CASE WHEN webhook_secret IS NOT NULL AND webhook_secret<>'' THEN 1 ELSE 0 END AS webhook_secret_configured,updated_at FROM project_alert_preferences WHERE project_id IN (SELECT id FROM projects WHERE owner_epic_id=?)",
+    ],
+    [
+      "watched_endpoints",
+      "SELECT project_id,operation_id,created_at FROM project_watched_endpoints WHERE project_id IN (SELECT id FROM projects WHERE owner_epic_id=?)",
+    ],
+    [
       "billing_subscriptions",
       "SELECT id,project_id,plan_version_id,status,environment,current_period_start,current_period_end,cancel_at_period_end,refund_status,refunded_eur_cents,dispute_status,created_at FROM billing_subscriptions WHERE owner_epic_id=?",
     ],

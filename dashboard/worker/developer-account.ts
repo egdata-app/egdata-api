@@ -356,6 +356,9 @@ developerAccount.delete("/", async (c) => {
       "INSERT INTO developer_mail(id,recipient,subject,body,created_at) SELECT ?,contact_email,'Your egdata account was closed','Your account and active credentials have been deleted. Some legal evidence, security records, analytics, and backups may remain under the Privacy Notice. Contact contact@egdata.app for a data-protection request.',? FROM developer_profiles WHERE owner_id=? AND contact_email IS NOT NULL",
     ).bind(crypto.randomUUID(), now, owner),
     ...[
+      "alert_notification_deliveries",
+      "project_watched_endpoints",
+      "project_alert_preferences",
       "alert_matches",
       "project_alerts",
       "alert_reads",

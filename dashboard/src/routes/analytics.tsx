@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Bell, BookOpen, RotateCcw, X } from "lucide-react";
+import { AlertTriangle, Bell, BookOpen, RotateCcw, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { z } from "zod";
 import { Button, buttonStyles } from "../components/ui/Button";
@@ -26,6 +26,7 @@ import {
   UsageMetricsStrip,
 } from "../components/usage/UsageShared";
 import { UsageTable } from "../components/usage/UsageTable";
+import { getInbox } from "../lib/alerts";
 import {
   type AccountMonthlyQuotaStatus,
   type DashboardApiKey,
@@ -99,6 +100,9 @@ function UsagePage() {
   const [keys, setKeys] = useState<DashboardApiKey[]>([]);
   const [monthlyQuota, setMonthlyQuota] =
     useState<AccountMonthlyQuotaStatus | null>(null);
+  const [endpointChangeStatus, setEndpointChangeStatus] = useState<
+    Map<string, "breaking" | "changed">
+  >(() => new Map());
 
   const rangeKey = search.range ?? "24";
   const monthWindow = useMemo(
@@ -141,6 +145,40 @@ function UsagePage() {
       })
       .catch(() => {
         if (current) setKeys([]);
+      });
+    return () => {
+      current = false;
+    };
+  }, [selectedProject, analyticsScope]);
+
+  useEffect(() => {
+    if (analyticsScope === "all" || !selectedProject) {
+      setEndpointChangeStatus(new Map());
+      return;
+    }
+    let current = true;
+    void getInbox(selectedProject.id)
+      .then((inbox) => {
+        if (!current) return;
+        const map = new Map<string, "breaking" | "changed">();
+        for (const alert of inbox.alerts) {
+          const matchedOps = new Set(alert.matches.map((m) => m.operation_id));
+          for (const ep of alert.record.endpoints) {
+            if (ep.apiVersion !== "v1" || !matchedOps.has(ep.operationId)) {
+              continue;
+            }
+            const compat = ep.compatibility ?? alert.record.defaults?.compatibility;
+            if (compat === "breaking") {
+              map.set(ep.operationId, "breaking");
+            } else if (!map.has(ep.operationId)) {
+              map.set(ep.operationId, "changed");
+            }
+          }
+        }
+        setEndpointChangeStatus(map);
+      })
+      .catch(() => {
+        if (current) setEndpointChangeStatus(new Map());
       });
     return () => {
       current = false;
@@ -623,6 +661,42 @@ function UsagePage() {
               />
             </div>
           )}
+          {analyticsScope !== "all" && endpointChangeStatus.size > 0 && (
+            <div className="bg-epic-surface border border-epic-border rounded-xl p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-semibold text-white">
+                  <AlertTriangle className="w-4 h-4 text-epic-warning shrink-0" />
+                  Endpoints with recorded API changes
+                </div>
+                <Link
+                  to="/alerts"
+                  className="text-xs font-medium text-epic-accent hover:underline"
+                >
+                  Open Alerts
+                </Link>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {[...endpointChangeStatus.entries()]
+                  .sort(([, a], [, b]) =>
+                    a === b ? 0 : a === "breaking" ? -1 : 1,
+                  )
+                  .slice(0, 12)
+                  .map(([opId, status]) => (
+                    <Link
+                      key={opId}
+                      to="/alerts"
+                      search={{ endpoint: opId }}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-epic-border bg-epic-bg px-2.5 py-1 text-xs font-mono text-epic-text hover:border-epic-border-hover transition-colors"
+                    >
+                      <span>{opId}</span>
+                      <Tag tone={status === "breaking" ? "danger" : "warning"}>
+                        {status === "breaking" ? "Breaking" : "Changed"}
+                      </Tag>
+                    </Link>
+                  ))}
+              </div>
+            </div>
+          )}
           <UsageTable
             filters={{ ...filters, end: data.end }}
             total={data.totals.requests}
@@ -650,6 +724,7 @@ function UsagePage() {
                 (!search.method || r.method === search.method),
             )
           }
+          changeStatusMap={endpointChangeStatus}
           onClose={() =>
             updateSearch({ ...search, route: undefined, method: undefined })
           }
@@ -663,16 +738,21 @@ function UsagePage() {
 function EndpointDetail({
   filters,
   endpointMeta,
+  changeStatusMap,
   onClose,
   onDrilldown,
 }: {
   filters: UsageFilters;
   endpointMeta?: UsageRow;
+  changeStatusMap: Map<string, "breaking" | "changed">;
   onClose: () => void;
   onDrilldown: (dimension: UsageDimension, row: UsageRow) => void;
 }) {
   const result = useUsage(filters);
   const data = result.data;
+  const changeStatus = endpointMeta?.operationId
+    ? changeStatusMap.get(endpointMeta.operationId)
+    : undefined;
   return (
     <Modal
       isOpen
@@ -694,6 +774,11 @@ function EndpointDetail({
               </Heading>
               {endpointMeta?.operationId && (
                 <Tag tone="accent">{endpointMeta.operationId}</Tag>
+              )}
+              {changeStatus && (
+                <Tag tone={changeStatus === "breaking" ? "danger" : "warning"}>
+                  {changeStatus === "breaking" ? "Breaking" : "Changed"}
+                </Tag>
               )}
               {endpointMeta?.scope && (
                 <Tag tone="neutral">{endpointMeta.scope}</Tag>
@@ -722,6 +807,11 @@ function EndpointDetail({
             </Link>
             <Link
               to="/alerts"
+              search={
+                endpointMeta?.operationId
+                  ? { endpoint: endpointMeta.operationId }
+                  : {}
+              }
               className={buttonStyles({ variant: "secondary", size: "sm" })}
             >
               <Bell className="w-3.5 h-3.5" />

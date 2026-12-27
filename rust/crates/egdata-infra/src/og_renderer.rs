@@ -11,8 +11,8 @@ use takumi::prelude::*;
 use takumi::{from_html, render, write_image};
 use thiserror::Error;
 
-const ROBOTO_REGULAR: &[u8] = include_bytes!("../../../../src/static/Roboto.ttf");
-const ROBOTO_BOLD: &[u8] = include_bytes!("../../../../src/static/Roboto-Bold.woff");
+const ROBOTO_REGULAR: &[u8] = include_bytes!("../assets/fonts/Roboto.ttf");
+const ROBOTO_BOLD: &[u8] = include_bytes!("../assets/fonts/Roboto-Bold.woff");
 
 /// Supported OG output image formats.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -488,7 +488,7 @@ pub async fn render_editorial_html(
     let awards = template == EditorialOgTemplate::GameAwards;
     let fonts = if awards { &AWARDS } else { &LIGHT }.get_or_init(|| {
         let mut fonts = Fonts::default();
-        let font = FontResource::new(include_bytes!("../../../../src/static/Roboto-Light.ttf"))
+        let font = FontResource::new(include_bytes!("../assets/fonts/Roboto-Light.ttf"))
             .override_info(FontOverride {
                 family_name: Some(Arc::from("Roboto")),
                 weight: Some(if awards { 300. } else { 400. }),
