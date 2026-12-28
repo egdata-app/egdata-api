@@ -1,0 +1,32 @@
+{
+  "id": "2026-12-28-active-sales-event-group",
+  "recordedDate": "2026-12-28",
+  "title": "Require active Epic event tag group for active sales classification",
+  "defaults": {
+    "type": "changed",
+    "compatibility": "compatible",
+    "before": "Marked any matching promotional tag with `referenceCount > 0` as `active: true` whenever all priced offers carrying that tag were currently discounted or free (or for tag `29899`), causing expired sales with leftover tagged offers to reappear as active during overlapping promotions; also filtered `id: { $nin: [33639] }` as an integer instead of matching string tag ID `\"33639\"`.",
+    "after": "Requires `groupName: \"event\"` with active tag status (`status` absent or `\"ACTIVE\"`) plus at least one discounted regional offer (or all free offers, or tag `29899`) for `active: true`, returning expired non-event sale tags with `active: false`; excludes both string `\"33639\"` and integer `33639` from the tag query.",
+    "clientAction": "None"
+  },
+  "endpoints": [
+    {
+      "apiVersion": "v1",
+      "operationId": "listActiveSales",
+      "method": "GET",
+      "path": "/v1/active-sales"
+    },
+    {
+      "apiVersion": "legacy",
+      "operationId": "listActiveSales",
+      "method": "GET",
+      "path": "/active-sales"
+    }
+  ],
+  "verification": [
+    "cargo test -p egdata-routes-v1 catalog_discovery",
+    "cargo test -p egdata-routes-legacy top_reads",
+    "pnpm openapi:check",
+    "pnpm release:check --base origin/main"
+  ]
+}
