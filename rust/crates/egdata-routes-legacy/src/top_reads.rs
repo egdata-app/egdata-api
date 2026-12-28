@@ -471,6 +471,15 @@ async fn sales(State(state): State<AppState>, uri: Uri, headers: HeaderMap) -> R
     ))
 }
 
+fn is_active_event_tag(tag: &Value) -> bool {
+    tag.get("groupName").and_then(Value::as_str) == Some("event")
+        && match tag.get("status") {
+            None => true,
+            Some(Value::String(status)) => status == "ACTIVE",
+            Some(_) => false,
+        }
+}
+
 async fn active_sales(
     State(state): State<AppState>,
     uri: Uri,
@@ -498,7 +507,7 @@ async fn active_sales(
             doc! {
                 "name": {"$regex": "(Sale|Savings|Promotion|Deals)", "$options": "i"},
                 "referenceCount": {"$gt": 0},
-                "id": {"$nin": [33639]}
+                "id": {"$nin": ["33639", 33639]}
             },
             MongoFindOptions {
                 sort: Some(doc! {"updated": -1}),
@@ -533,25 +542,28 @@ async fn active_sales(
                 .await?;
 
             let t = bson_doc_to_js_json(&t);
-            let mut every_on_sale = t["id"].as_str() == Some("29899");
-            if !every_on_sale && !prices.is_empty() {
-                every_on_sale = true;
+            let is_event = is_active_event_tag(&t);
+            let mut every_on_sale = is_event && t["id"].as_str() == Some("29899");
+            if is_event && !every_on_sale && !prices.is_empty() {
+                let mut any_discounted = false;
+                let mut all_free = true;
                 for p in &prices {
                     let price = p
                         .get("price")
                         .filter(|v| !matches!(v, Bson::Null | Bson::Undefined))
                         .ok_or(Error::Internal)?;
                     let field = |key| price.as_document().and_then(|d| d.get(key));
-                    let on_sale = field("discount").is_some_and(|v| stored_number(v) > 0.)
-                        || matches!(
-                            field("originalPrice"),
-                            Some(Bson::Int32(0) | Bson::Int64(0) | Bson::Double(0.))
-                        );
-                    if !on_sale {
-                        every_on_sale = false;
-                        break;
+                    if field("discount").is_some_and(|v| stored_number(v) > 0.) {
+                        any_discounted = true;
+                    }
+                    if !matches!(
+                        field("originalPrice"),
+                        Some(Bson::Int32(0) | Bson::Int64(0) | Bson::Double(0.))
+                    ) {
+                        all_free = false;
                     }
                 }
+                every_on_sale = any_discounted || all_free;
             }
 
             let top_offers = &offers[..offers.len().min(3)];
@@ -1193,5 +1205,155 @@ mod tests {
         assert_eq!(empty_resp["status"], 200);
         assert_eq!(empty_resp["body"], json!({ "elements": [], "total": 0 }));
         assert_eq!(mock.cache_sets.lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn legacy_active_sales_event_tag_predicate() {
+        assert!(is_active_event_tag(
+            &json!({"groupName": "event", "status": "ACTIVE"})
+        ));
+        assert!(is_active_event_tag(&json!({"groupName": "event"})));
+        assert!(!is_active_event_tag(
+            &json!({"groupName": "event", "status": "INACTIVE"})
+        ));
+        assert!(!is_active_event_tag(
+            &json!({"groupName": "event", "status": null})
+        ));
+        assert!(!is_active_event_tag(
+            &json!({"groupName": "event", "status": 1})
+        ));
+        assert!(!is_active_event_tag(
+            &json!({"groupName": null, "status": "ACTIVE"})
+        ));
+        assert!(!is_active_event_tag(&json!({"status": "ACTIVE"})));
+    }
+
+    #[tokio::test]
+    async fn legacy_active_sales_requires_active_event_group_and_handles_mixed_prices() {
+        use crate::state::ApiConfig;
+        use crate::test_support::{capture_response, test_app_state};
+        use axum::{body::Body, http::Request};
+        use egdata_api_oracle::RecordedReads;
+        use std::sync::Arc;
+        use tower::ServiceExt;
+
+        let offer = |id: &str| {
+            json!({
+                "id": id,
+                "title": id,
+                "keyImages": []
+            })
+        };
+        let case = json!({
+            "name": "legacy-active-sales-event-group-and-mixed-prices",
+            "trace": [
+                {
+                    "call": {
+                        "collection": "tags",
+                        "method": "many",
+                        "query": {
+                            "name": { "$regex": "(Sale|Savings|Promotion|Deals)", "$options": "i" },
+                            "referenceCount": { "$gt": 0 },
+                            "id": { "$nin": ["33639", 33639] }
+                        },
+                        "options": { "sort": { "updated": -1 } }
+                    },
+                    "result": [
+                        { "id": "39913", "name": "Square Enix Holiday Sale", "groupName": "event", "status": "ACTIVE" },
+                        { "id": "38815", "name": "End of Summer Sale", "groupName": null, "status": "ACTIVE" },
+                        { "id": "39999", "name": "No Discounts Sale", "groupName": "event", "status": "ACTIVE" }
+                    ]
+                },
+                {
+                    "call": {
+                        "collection": "offers",
+                        "method": "many",
+                        "query": { "tags": { "$elemMatch": { "id": "39913" } } },
+                        "options": { "sort": { "lastModifiedDate": -1 } }
+                    },
+                    "result": [offer("o1"), offer("o2")]
+                },
+                {
+                    "call": {
+                        "collection": "pricev2",
+                        "method": "many",
+                        "query": { "region": "US", "offerId": { "$in": ["o1", "o2"] } },
+                        "options": {}
+                    },
+                    "result": [
+                        { "offerId": "o1", "price": { "discount": 500, "originalPrice": 1999 } },
+                        { "offerId": "o2", "price": { "discount": 0, "originalPrice": 1999 } }
+                    ]
+                },
+                {
+                    "call": {
+                        "collection": "offers",
+                        "method": "many",
+                        "query": { "tags": { "$elemMatch": { "id": "38815" } } },
+                        "options": { "sort": { "lastModifiedDate": -1 } }
+                    },
+                    "result": [offer("o3")]
+                },
+                {
+                    "call": {
+                        "collection": "pricev2",
+                        "method": "many",
+                        "query": { "region": "US", "offerId": { "$in": ["o3"] } },
+                        "options": {}
+                    },
+                    "result": [
+                        { "offerId": "o3", "price": { "discount": 500, "originalPrice": 1999 } }
+                    ]
+                },
+                {
+                    "call": {
+                        "collection": "offers",
+                        "method": "many",
+                        "query": { "tags": { "$elemMatch": { "id": "39999" } } },
+                        "options": { "sort": { "lastModifiedDate": -1 } }
+                    },
+                    "result": [offer("o4"), offer("o5")]
+                },
+                {
+                    "call": {
+                        "collection": "pricev2",
+                        "method": "many",
+                        "query": { "region": "US", "offerId": { "$in": ["o4", "o5"] } },
+                        "options": {}
+                    },
+                    "result": [
+                        { "offerId": "o4", "price": { "discount": 0, "originalPrice": 0 } },
+                        { "offerId": "o5", "price": { "discount": 0, "originalPrice": 1999 } }
+                    ]
+                }
+            ]
+        });
+        let store = Arc::new(RecordedReads::from_case(&case));
+        let mut state = test_app_state(ApiConfig::default());
+        state.mongo = store.clone();
+        state.now = || "2026-12-28T12:00:00Z".parse().unwrap();
+        let app = egdata_api::runtime::application(state);
+        let resp = capture_response(
+            app.oneshot(Request::get("/active-sales").body(Body::empty()).unwrap())
+                .await
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(resp["status"], 200);
+        let rows = resp["body"].as_array().unwrap();
+        assert_eq!(rows.len(), 3);
+        let by_id: HashMap<&str, bool> = rows
+            .iter()
+            .map(|row| {
+                (
+                    row["id"].as_str().unwrap(),
+                    row["active"].as_bool().unwrap(),
+                )
+            })
+            .collect();
+        assert!(by_id["39913"]);
+        assert!(!by_id["38815"]);
+        assert!(!by_id["39999"]);
+        store.assert_finished();
     }
 }

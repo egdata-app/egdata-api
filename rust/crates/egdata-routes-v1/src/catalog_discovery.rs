@@ -847,7 +847,7 @@ async fn active_sales(State(state): State<AppState>, request: Request) -> Respon
         sort("updated", SortDirection::Desc),
         sort("id", SortDirection::Asc),
     ];
-    let mut filter = doc! {"name":{"$regex":"(Sale|Savings|Promotion|Deals)","$options":"i"},"referenceCount":{"$gt":0},"id":{"$nin":[33639]}};
+    let mut filter = doc! {"name":{"$regex":"(Sale|Savings|Promotion|Deals)","$options":"i"},"referenceCount":{"$gt":0},"id":{"$nin":["33639",33639]}};
     let base = filter.clone();
     if let Some(tuple) = cursor {
         let vals: Vec<_> = tuple
@@ -921,6 +921,36 @@ async fn active_sales(State(state): State<AppState>, request: Request) -> Respon
     )
 }
 
+fn is_active_event_tag(tag: &Value) -> bool {
+    tag.get("groupName").and_then(Value::as_str) == Some("event")
+        && match tag.get("status") {
+            None => true,
+            Some(Value::String(status)) => status == "ACTIVE",
+            Some(_) => false,
+        }
+}
+
+fn has_active_sale_prices(prices: &[Document]) -> bool {
+    if prices.is_empty() {
+        return false;
+    }
+    let mut all_free = true;
+    for price in prices {
+        let price = egdata_infra::bson_json::bson_doc_to_js_json(price);
+        if js_number_or_zero(price.pointer("/price/discount")) > 0. {
+            return true;
+        }
+        if price
+            .pointer("/price/originalPrice")
+            .and_then(Value::as_f64)
+            != Some(0.)
+        {
+            all_free = false;
+        }
+    }
+    all_free
+}
+
 async fn active_tag(
     state: &AppState,
     tag: &Document,
@@ -944,16 +974,7 @@ async fn active_tag(
     let prices = regional_offer_prices(state, &offers, region).await?;
     let tag = egdata_infra::bson_json::bson_doc_to_js_json(tag);
     let id = identifier_text(tag.get("id"));
-    let active = id == "29899"
-        || (!prices.is_empty()
-            && prices.iter().all(|price| {
-                let price = egdata_infra::bson_json::bson_doc_to_js_json(price);
-                js_number_or_zero(price.pointer("/price/discount")) > 0.
-                    || price
-                        .pointer("/price/originalPrice")
-                        .and_then(Value::as_f64)
-                        == Some(0.)
-            }));
+    let active = is_active_event_tag(&tag) && (id == "29899" || has_active_sale_prices(&prices));
     let top = &offers[..offers.len().min(3)];
     let (elements, _) = serialize_priced_offers(state, top, &prices, locale).await?;
     Ok(json!({"id":id,"name":tag["name"],"active":active,"offers":elements}))
@@ -1441,5 +1462,193 @@ mod oracle_tests {
         assert_eq!(err_actual["status"], 503);
         assert_eq!(err_actual["headers"]["retry-after"], "1");
         assert_eq!(err_actual["body"]["code"], "SEARCH_UNAVAILABLE");
+    }
+
+    #[test]
+    fn active_sales_event_tag_and_price_classification() {
+        assert!(is_active_event_tag(
+            &json!({"groupName": "event", "status": "ACTIVE"})
+        ));
+        assert!(is_active_event_tag(&json!({"groupName": "event"})));
+        assert!(!is_active_event_tag(
+            &json!({"groupName": "event", "status": "INACTIVE"})
+        ));
+        assert!(!is_active_event_tag(
+            &json!({"groupName": "event", "status": null})
+        ));
+        assert!(!is_active_event_tag(
+            &json!({"groupName": "event", "status": 1})
+        ));
+        assert!(!is_active_event_tag(
+            &json!({"groupName": null, "status": "ACTIVE"})
+        ));
+        assert!(!is_active_event_tag(&json!({"status": "ACTIVE"})));
+
+        assert!(!has_active_sale_prices(&[]));
+        assert!(has_active_sale_prices(&[
+            doc! {"price": {"discount": 0, "originalPrice": 1999}},
+            doc! {"price": {"discount": 500, "originalPrice": 1999}},
+        ]));
+        assert!(has_active_sale_prices(&[
+            doc! {"price": {"discount": 0, "originalPrice": 0}},
+        ]));
+        assert!(!has_active_sale_prices(&[
+            doc! {"price": {"discount": 0, "originalPrice": 0}},
+            doc! {"price": {"discount": 0, "originalPrice": 1999}},
+        ]));
+        assert!(!has_active_sale_prices(&[
+            doc! {"price": {"discount": 0, "originalPrice": 1999}},
+        ]));
+    }
+
+    #[tokio::test]
+    async fn v1_active_sales_requires_active_event_group_and_allows_partial_discounts() {
+        let offer = |id: &str, title: &str| {
+            json!({
+                "_id": format!("mongo-{id}"),
+                "id": id,
+                "namespace": "ns-a",
+                "title": title,
+                "description": "desc",
+                "offerType": "BASE_GAME",
+                "creationDate": { "$date": "2026-10-01T00:00:00.000Z" },
+                "lastModifiedDate": { "$date": "2026-10-02T00:00:00.000Z" },
+                "keyImages": []
+            })
+        };
+        let tags_query = json!({
+            "name": { "$regex": "(Sale|Savings|Promotion|Deals)", "$options": "i" },
+            "referenceCount": { "$gt": 0 },
+            "id": { "$nin": ["33639", 33639] }
+        });
+        let case = json!({
+            "name": "v1-active-sales-event-group-and-partial-discounts",
+            "trace": [
+                {
+                    "call": {
+                        "collection": "tags",
+                        "method": "many",
+                        "query": tags_query,
+                        "options": { "limit": 21, "sort": { "updated": -1, "id": 1 } }
+                    },
+                    "result": [
+                        {
+                            "id": "39913",
+                            "name": "Square Enix Holiday Sale",
+                            "groupName": "event",
+                            "status": "ACTIVE",
+                            "referenceCount": 2,
+                            "updated": { "$date": "2026-12-18T16:08:07.426Z" }
+                        },
+                        {
+                            "id": "38815",
+                            "name": "End of Summer Sale",
+                            "groupName": null,
+                            "status": "ACTIVE",
+                            "referenceCount": 1,
+                            "updated": { "$date": "2026-09-17T15:00:55.467Z" }
+                        },
+                        {
+                            "id": "20748",
+                            "name": "Square Enix Golden Week Sale",
+                            "groupName": "event",
+                            "status": "INACTIVE",
+                            "referenceCount": 1,
+                            "updated": { "$date": "2026-05-18T08:13:26.389Z" }
+                        }
+                    ]
+                },
+                {
+                    "call": { "collection": "tags", "method": "count", "query": tags_query, "options": {} },
+                    "result": 3
+                },
+                {
+                    "call": {
+                        "collection": "offers",
+                        "method": "many",
+                        "query": { "tags": { "$elemMatch": { "id": "39913" } } },
+                        "options": { "limit": 200, "sort": { "lastModifiedDate": -1 } }
+                    },
+                    "result": [offer("o1", "Discounted"), offer("o2", "Full Price")]
+                },
+                {
+                    "call": {
+                        "collection": "pricev2",
+                        "method": "many",
+                        "query": { "offerId": { "$in": ["o1", "o2"] }, "region": "US" },
+                        "options": {}
+                    },
+                    "result": [
+                        { "offerId": "o1", "region": "US", "price": { "discount": 500, "originalPrice": 1999 } },
+                        { "offerId": "o2", "region": "US", "price": { "discount": 0, "originalPrice": 1999 } }
+                    ]
+                },
+                {
+                    "call": {
+                        "collection": "offers",
+                        "method": "many",
+                        "query": { "tags": { "$elemMatch": { "id": "38815" } } },
+                        "options": { "limit": 200, "sort": { "lastModifiedDate": -1 } }
+                    },
+                    "result": [offer("o3", "Expired Tag Still Discounted")]
+                },
+                {
+                    "call": {
+                        "collection": "pricev2",
+                        "method": "many",
+                        "query": { "offerId": { "$in": ["o3"] }, "region": "US" },
+                        "options": {}
+                    },
+                    "result": [
+                        { "offerId": "o3", "region": "US", "price": { "discount": 500, "originalPrice": 1999 } }
+                    ]
+                },
+                {
+                    "call": {
+                        "collection": "offers",
+                        "method": "many",
+                        "query": { "tags": { "$elemMatch": { "id": "20748" } } },
+                        "options": { "limit": 200, "sort": { "lastModifiedDate": -1 } }
+                    },
+                    "result": [offer("o4", "Inactive Status Event")]
+                },
+                {
+                    "call": {
+                        "collection": "pricev2",
+                        "method": "many",
+                        "query": { "offerId": { "$in": ["o4"] }, "region": "US" },
+                        "options": {}
+                    },
+                    "result": [
+                        { "offerId": "o4", "region": "US", "price": { "discount": 500, "originalPrice": 1999 } }
+                    ]
+                }
+            ]
+        });
+        let store = Arc::new(RecordedReads::from_case(&case));
+        let mut state = test_app_state(ApiConfig::default());
+        state.mongo = store.clone();
+        state.now = fixture_now;
+        let app = crate::router(&state).with_state(state);
+        let request = axum::http::Request::builder()
+            .method("GET")
+            .uri("/v1/active-sales")
+            .header("x-egdata-key-id", "key_test")
+            .header("x-egdata-key-tier", "free")
+            .header("x-request-id", "req_test")
+            .body(axum::body::Body::empty())
+            .unwrap();
+        let actual =
+            egdata_api_test_support::capture_response(app.oneshot(request).await.unwrap()).await;
+        assert_eq!(actual["status"], 200);
+        let data = actual["body"]["data"].as_array().unwrap();
+        assert_eq!(data.len(), 3);
+        assert_eq!(data[0]["id"], "39913");
+        assert_eq!(data[0]["active"], true);
+        assert_eq!(data[1]["id"], "38815");
+        assert_eq!(data[1]["active"], false);
+        assert_eq!(data[2]["id"], "20748");
+        assert_eq!(data[2]["active"], false);
+        store.assert_finished();
     }
 }

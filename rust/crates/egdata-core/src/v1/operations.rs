@@ -339,7 +339,7 @@ fn catalog_operations() -> Vec<V1OperationMetadata> {
             .params(vec![country_parameter(), locale_parameter(), limit_parameter(30), cursor_parameter()])
             .leg(&["/sales"]),
         op("listActiveSales", V1HttpMethod::Get, "/v1/active-sales", "Active promotional events", &["Catalog"], V1Scope::CatalogRead, V1AuthMode::Key)
-            .desc("Returns promotional tag groups whose regional prices are currently discounted, with up to three representative offers each.")
+            .desc("Returns promotional tag groups, marking active Epic event tags (`groupName: \"event\"` with active status) that have discounted or free regional offers as active, with up to three representative offers each.")
             .page()
             .params(vec![country_parameter(), locale_parameter(), limit_parameter(50), cursor_parameter()])
             .leg(&["/active-sales"]),

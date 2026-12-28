@@ -2,6 +2,21 @@
 
 Generated from validated change records. Recorded dates are not deployment dates.
 
+## 2026-12-28 — Require active Epic event tag group for active sales classification
+
+Record: [2026-12-28-active-sales-event-group](https://github.com/egdata-app/egdata-api/blob/main/changes/records/2026-12-28-active-sales-event-group.json).
+
+- **v1 GET /v1/active-sales** (listActiveSales; changed; compatible)
+  - Before: Marked any matching promotional tag with `referenceCount &gt; 0` as `active: true` whenever all priced offers carrying that tag were currently discounted or free (or for tag `29899`), causing expired sales with leftover tagged offers to reappear as active during overlapping promotions; also filtered `id: &#123; $nin: [33639] &#125;` as an integer instead of matching string tag ID `"33639"`.
+  - After: Requires `groupName: "event"` with active tag status (`status` absent or `"ACTIVE"`) plus at least one discounted regional offer (or all free offers, or tag `29899`) for `active: true`, returning expired non-event sale tags with `active: false`; excludes both string `"33639"` and integer `33639` from the tag query.
+  - Client action: None
+- **legacy GET /active-sales** (listActiveSales; changed; compatible)
+  - Before: Marked any matching promotional tag with `referenceCount &gt; 0` as `active: true` whenever all priced offers carrying that tag were currently discounted or free (or for tag `29899`), causing expired sales with leftover tagged offers to reappear as active during overlapping promotions; also filtered `id: &#123; $nin: [33639] &#125;` as an integer instead of matching string tag ID `"33639"`.
+  - After: Requires `groupName: "event"` with active tag status (`status` absent or `"ACTIVE"`) plus at least one discounted regional offer (or all free offers, or tag `29899`) for `active: true`, returning expired non-event sale tags with `active: false`; excludes both string `"33639"` and integer `33639` from the tag query.
+  - Client action: None
+
+Verification: cargo test -p egdata-routes-v1 catalog_discovery; cargo test -p egdata-routes-legacy top_reads; pnpm openapi:check; pnpm release:check --base origin/main.
+
 ## 2026-12-26 — Serve server-cropped zoomed artwork via signed /v1/play/image tokens
 
 Record: [play-artwork-zoom](https://github.com/egdata-app/egdata-api/blob/main/changes/records/play-artwork-zoom.json).

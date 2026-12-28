@@ -4543,6 +4543,7 @@
             },
             "id": {
               "$nin": [
+                "33639",
                 33639
               ]
             }
@@ -4556,7 +4557,9 @@
         "result": [
           {
             "id": "29899",
-            "name": "Always Active Sale"
+            "name": "Always Active Sale",
+            "groupName": "event",
+            "status": "ACTIVE"
           }
         ]
       },
@@ -4799,6 +4802,7 @@
             },
             "id": {
               "$nin": [
+                "33639",
                 33639
               ]
             }
@@ -4812,7 +4816,9 @@
         "result": [
           {
             "id": "sale",
-            "name": "Deals"
+            "name": "Deals",
+            "groupName": "event",
+            "status": "ACTIVE"
           }
         ]
       },
@@ -5089,6 +5095,7 @@
             },
             "id": {
               "$nin": [
+                "33639",
                 33639
               ]
             }
@@ -5102,7 +5109,9 @@
         "result": [
           {
             "id": "sale",
-            "name": "Deals"
+            "name": "Deals",
+            "groupName": "event",
+            "status": "ACTIVE"
           }
         ]
       },
@@ -5379,6 +5388,7 @@
             },
             "id": {
               "$nin": [
+                "33639",
                 33639
               ]
             }
@@ -5392,7 +5402,9 @@
         "result": [
           {
             "id": "sale",
-            "name": "Deals"
+            "name": "Deals",
+            "groupName": "event",
+            "status": "ACTIVE"
           }
         ]
       },
@@ -5669,6 +5681,7 @@
             },
             "id": {
               "$nin": [
+                "33639",
                 33639
               ]
             }
@@ -5681,7 +5694,9 @@
         },
         "result": [
           {
-            "id": "sale-no-name"
+            "id": "sale-no-name",
+            "groupName": "event",
+            "status": "ACTIVE"
           }
         ]
       },
@@ -5909,6 +5924,7 @@
             },
             "id": {
               "$nin": [
+                "33639",
                 33639
               ]
             }
@@ -5922,7 +5938,9 @@
         "result": [
           {
             "id": "100",
-            "name": "Spring Sale"
+            "name": "Spring Sale",
+            "groupName": "event",
+            "status": "ACTIVE"
           }
         ]
       },
@@ -6441,6 +6459,7 @@
             },
             "id": {
               "$nin": [
+                "33639",
                 33639
               ]
             }
@@ -6454,7 +6473,9 @@
         "result": [
           {
             "id": "101",
-            "name": "Winter Deals"
+            "name": "Winter Deals",
+            "groupName": "event",
+            "status": "ACTIVE"
           }
         ]
       },
@@ -6673,6 +6694,7 @@
             },
             "id": {
               "$nin": [
+                "33639",
                 33639
               ]
             }
@@ -6727,6 +6749,7 @@
             },
             "id": {
               "$nin": [
+                "33639",
                 33639
               ]
             }
@@ -6740,7 +6763,9 @@
         "result": [
           {
             "id": "101",
-            "name": "Winter Deals"
+            "name": "Winter Deals",
+            "groupName": "event",
+            "status": "ACTIVE"
           }
         ]
       },
@@ -6805,6 +6830,7 @@
             },
             "id": {
               "$nin": [
+                "33639",
                 33639
               ]
             }
@@ -6818,7 +6844,9 @@
         "result": [
           {
             "id": "101",
-            "name": "Winter Deals"
+            "name": "Winter Deals",
+            "groupName": "event",
+            "status": "ACTIVE"
           }
         ]
       },
@@ -6911,6 +6939,7 @@
             },
             "id": {
               "$nin": [
+                "33639",
                 33639
               ]
             }
@@ -6924,7 +6953,9 @@
         "result": [
           {
             "id": "101",
-            "name": "Winter Deals"
+            "name": "Winter Deals",
+            "groupName": "event",
+            "status": "ACTIVE"
           }
         ]
       },
@@ -7045,6 +7076,7 @@
             },
             "id": {
               "$nin": [
+                "33639",
                 33639
               ]
             }
@@ -7058,7 +7090,9 @@
         "result": [
           {
             "id": "101",
-            "name": "Winter Deals"
+            "name": "Winter Deals",
+            "groupName": "event",
+            "status": "ACTIVE"
           }
         ]
       },
@@ -18576,6 +18610,7 @@
             },
             "id": {
               "$nin": [
+                "33639",
                 33639
               ]
             }
@@ -18591,7 +18626,9 @@
             "id": {
               "$oid": "507f1f77bcf86cd799439088"
             },
-            "name": "Typed sale"
+            "name": "Typed sale",
+            "groupName": "event",
+            "status": "ACTIVE"
           }
         ]
       },
@@ -20089,6 +20126,7 @@
             },
             "id": {
               "$nin": [
+                "33639",
                 33639
               ]
             }
@@ -20104,7 +20142,9 @@
             "id": {
               "$oid": "507f1f77bcf86cd799439088"
             },
-            "name": "Typed sale"
+            "name": "Typed sale",
+            "groupName": "event",
+            "status": "ACTIVE"
           }
         ]
       },
@@ -23045,6 +23085,7 @@
             },
             "id": {
               "$nin": [
+                "33639",
                 33639
               ]
             }
@@ -23057,7 +23098,9 @@
         },
         "result": [
           {
-            "name": "missing-id"
+            "name": "missing-id",
+            "groupName": "event",
+            "status": "ACTIVE"
           }
         ]
       },
@@ -31351,6 +31394,7 @@
             },
             "id": {
               "$nin": [
+                "33639",
                 33639
               ]
             }
@@ -31363,10 +31407,14 @@
         },
         "result": [
           {
-            "id": "slow"
+            "id": "slow",
+            "groupName": "event",
+            "status": "ACTIVE"
           },
           {
-            "id": "fast"
+            "id": "fast",
+            "groupName": "event",
+            "status": "ACTIVE"
           }
         ]
       },
@@ -31585,6 +31633,7 @@
             },
             "id": {
               "$nin": [
+                "33639",
                 33639
               ]
             }
@@ -31598,7 +31647,9 @@
         "result": [
           {
             "id": "test-sale",
-            "name": "Sale"
+            "name": "Sale",
+            "groupName": "event",
+            "status": "ACTIVE"
           }
         ]
       },
@@ -31881,6 +31932,7 @@
             },
             "id": {
               "$nin": [
+                "33639",
                 33639
               ]
             }
@@ -31894,7 +31946,9 @@
         "result": [
           {
             "id": "test-sale",
-            "name": "Sale"
+            "name": "Sale",
+            "groupName": "event",
+            "status": "ACTIVE"
           }
         ]
       },
@@ -32177,6 +32231,7 @@
             },
             "id": {
               "$nin": [
+                "33639",
                 33639
               ]
             }
@@ -32190,7 +32245,9 @@
         "result": [
           {
             "id": "test-sale",
-            "name": "Sale"
+            "name": "Sale",
+            "groupName": "event",
+            "status": "ACTIVE"
           }
         ]
       },
@@ -32477,6 +32534,7 @@
             },
             "id": {
               "$nin": [
+                "33639",
                 33639
               ]
             }
@@ -32490,7 +32548,9 @@
         "result": [
           {
             "id": "test-sale",
-            "name": "Sale"
+            "name": "Sale",
+            "groupName": "event",
+            "status": "ACTIVE"
           }
         ]
       },
@@ -32779,6 +32839,7 @@
             },
             "id": {
               "$nin": [
+                "33639",
                 33639
               ]
             }
@@ -32792,7 +32853,9 @@
         "result": [
           {
             "id": "test-sale",
-            "name": "Sale"
+            "name": "Sale",
+            "groupName": "event",
+            "status": "ACTIVE"
           }
         ]
       },
@@ -33071,6 +33134,7 @@
             },
             "id": {
               "$nin": [
+                "33639",
                 33639
               ]
             }
@@ -33084,7 +33148,9 @@
         "result": [
           {
             "id": "test-sale",
-            "name": "Sale"
+            "name": "Sale",
+            "groupName": "event",
+            "status": "ACTIVE"
           }
         ]
       },
@@ -33363,6 +33429,7 @@
             },
             "id": {
               "$nin": [
+                "33639",
                 33639
               ]
             }
@@ -33376,7 +33443,9 @@
         "result": [
           {
             "id": "test-sale",
-            "name": "Sale"
+            "name": "Sale",
+            "groupName": "event",
+            "status": "ACTIVE"
           }
         ]
       },
@@ -33659,6 +33728,7 @@
             },
             "id": {
               "$nin": [
+                "33639",
                 33639
               ]
             }
@@ -33672,7 +33742,9 @@
         "result": [
           {
             "id": "test-sale",
-            "name": "Sale"
+            "name": "Sale",
+            "groupName": "event",
+            "status": "ACTIVE"
           }
         ]
       },
@@ -38267,6 +38339,7 @@
             },
             "id": {
               "$nin": [
+                "33639",
                 33639
               ]
             }
@@ -38279,10 +38352,14 @@
         },
         "result": [
           {
-            "id": "bad"
+            "id": "bad",
+            "groupName": "event",
+            "status": "ACTIVE"
           },
           {
-            "id": "good"
+            "id": "good",
+            "groupName": "event",
+            "status": "ACTIVE"
           }
         ]
       },
@@ -39118,6 +39195,7 @@
             },
             "id": {
               "$nin": [
+                "33639",
                 33639
               ]
             }
@@ -39130,10 +39208,14 @@
         },
         "result": [
           {
-            "id": "bad"
+            "id": "bad",
+            "groupName": "event",
+            "status": "ACTIVE"
           },
           {
-            "id": "slow"
+            "id": "slow",
+            "groupName": "event",
+            "status": "ACTIVE"
           }
         ]
       },
@@ -39257,6 +39339,7 @@
             },
             "id": {
               "$nin": [
+                "33639",
                 33639
               ]
             }
@@ -39269,7 +39352,9 @@
         },
         "result": [
           {
-            "id": "bad"
+            "id": "bad",
+            "groupName": "event",
+            "status": "ACTIVE"
           }
         ]
       },
@@ -41372,6 +41457,7 @@
             },
             "id": {
               "$nin": [
+                "33639",
                 33639
               ]
             }
@@ -41384,7 +41470,9 @@
         },
         "result": [
           {
-            "id": "sale"
+            "id": "sale",
+            "groupName": "event",
+            "status": "ACTIVE"
           }
         ]
       },
@@ -41661,6 +41749,7 @@
             },
             "id": {
               "$nin": [
+                "33639",
                 33639
               ]
             }
@@ -41673,7 +41762,9 @@
         },
         "result": [
           {
-            "id": "sale"
+            "id": "sale",
+            "groupName": "event",
+            "status": "ACTIVE"
           }
         ]
       },
