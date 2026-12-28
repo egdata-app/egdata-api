@@ -473,10 +473,11 @@ async fn sales(State(state): State<AppState>, uri: Uri, headers: HeaderMap) -> R
 
 fn is_active_event_tag(tag: &Value) -> bool {
     tag.get("groupName").and_then(Value::as_str) == Some("event")
-        && tag
-            .get("status")
-            .and_then(Value::as_str)
-            .is_none_or(|status| status == "ACTIVE")
+        && match tag.get("status") {
+            None => true,
+            Some(Value::String(status)) => status == "ACTIVE",
+            Some(_) => false,
+        }
 }
 
 async fn active_sales(
@@ -1214,6 +1215,12 @@ mod tests {
         assert!(is_active_event_tag(&json!({"groupName": "event"})));
         assert!(!is_active_event_tag(
             &json!({"groupName": "event", "status": "INACTIVE"})
+        ));
+        assert!(!is_active_event_tag(
+            &json!({"groupName": "event", "status": null})
+        ));
+        assert!(!is_active_event_tag(
+            &json!({"groupName": "event", "status": 1})
         ));
         assert!(!is_active_event_tag(
             &json!({"groupName": null, "status": "ACTIVE"})

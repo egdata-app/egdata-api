@@ -923,10 +923,11 @@ async fn active_sales(State(state): State<AppState>, request: Request) -> Respon
 
 fn is_active_event_tag(tag: &Value) -> bool {
     tag.get("groupName").and_then(Value::as_str) == Some("event")
-        && tag
-            .get("status")
-            .and_then(Value::as_str)
-            .is_none_or(|status| status == "ACTIVE")
+        && match tag.get("status") {
+            None => true,
+            Some(Value::String(status)) => status == "ACTIVE",
+            Some(_) => false,
+        }
 }
 
 fn has_active_sale_prices(prices: &[Document]) -> bool {
@@ -1471,6 +1472,12 @@ mod oracle_tests {
         assert!(is_active_event_tag(&json!({"groupName": "event"})));
         assert!(!is_active_event_tag(
             &json!({"groupName": "event", "status": "INACTIVE"})
+        ));
+        assert!(!is_active_event_tag(
+            &json!({"groupName": "event", "status": null})
+        ));
+        assert!(!is_active_event_tag(
+            &json!({"groupName": "event", "status": 1})
         ));
         assert!(!is_active_event_tag(
             &json!({"groupName": null, "status": "ACTIVE"})
