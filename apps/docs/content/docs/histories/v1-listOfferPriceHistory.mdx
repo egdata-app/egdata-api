@@ -5,6 +5,17 @@ description: History for GET /v1/offers/{id}/price-history
 
 `GET /v1/offers/{id}/price-history` — active. Recorded dates are not deployment dates.
 
+## 2026-12-30 — Extend Worker edge-cache TTLs for analytical offer price endpoints and normalize multi-day price-history since lookbacks
+
+Record: [2026-12-30-offer-price-edge-cache](https://github.com/egdata-app/egdata-api/blob/main/changes/records/2026-12-30-offer-price-edge-cache.json).
+
+- **v1 GET /v1/offers/&#123;id&#125;/price-history** (listOfferPriceHistory; changed; compatible)
+  - Before: Fell through Worker V1_TTL_RULES to a 60-second edge TTL and forwarded millisecond-precision ISO `since` lookbacks verbatim, causing per-visitor Cache API misses on multi-day browser lookbacks.
+  - After: Caches successful 200 GET responses in the Worker edge Cache API for 7,200 seconds (2 hours) and snaps single valid ISO-8601 UTC/offset `since` timestamps at least 7 days in the past to UTC midnight (`YYYY-MM-DDT00:00:00.000Z`) for both edge cache lookup and upstream forwarding (keeping `meta.since` and HMAC-bound pagination cursors aligned while passing `&lt; 7d` and invalid `since` values through unchanged).
+  - Client action: None
+
+Verification: pnpm --filter @egdata/dashboard test; pnpm --filter @egdata/dashboard typecheck; pnpm release:check --base origin/main.
+
 ## 2026-12-01 — Add standalone EG and NG USD price regions and IARC v10 age ratings for SA and TW
 
 Record: [egypt-nigeria-regions-and-iarc-v10-ratings](https://github.com/egdata-app/egdata-api/blob/main/changes/records/egypt-nigeria-regions-and-iarc-v10-ratings.json).

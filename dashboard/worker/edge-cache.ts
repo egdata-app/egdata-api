@@ -17,6 +17,11 @@ const MINUTE = 60;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
+const V1_OFFER_PRICE_HISTORY_PATH_RE = /^\/v1\/offers\/[^/]+\/price-history$/;
+const STRICT_ISO_OFFSET_DATETIME_RE =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+const PRICE_HISTORY_SINCE_SNAP_MIN_AGE_MS = 7 * DAY * 1000;
+
 type V1TtlRule = {
   test: RegExp;
   ttlSeconds: number;
@@ -41,6 +46,14 @@ const V1_TTL_RULES: V1TtlRule[] = [
   },
   {
     test: /^\/v1\/(?:offers\/[^/]+\/og(?:\.webp)?|sandboxes\/[^/]+\/og(?:\.webp)?)$/,
+    ttlSeconds: HOUR,
+  },
+  {
+    test: V1_OFFER_PRICE_HISTORY_PATH_RE,
+    ttlSeconds: 2 * HOUR,
+  },
+  {
+    test: /^\/v1\/offers\/[^/]+\/(?:price-stats|price\/fairness|regional-price)$/,
     ttlSeconds: HOUR,
   },
   {
@@ -164,6 +177,52 @@ export function filterAllowedLegacyQueryParams(
     disallowedParams: [...disallowed].sort(),
     successorPath: rule.successorPath,
   };
+}
+
+/**
+ * Normalizes millisecond-precision multi-day `since` lookbacks on
+ * `/v1/offers/{id}/price-history` to UTC midnight (`YYYY-MM-DDT00:00:00.000Z`)
+ * so browser visitors share Worker Cache API entries and upstream cursor bindings.
+ */
+export function normalizeV1SearchForEdgeCache(
+  pathname: string,
+  search: string,
+  nowMs = Date.now(),
+): string {
+  if (
+    !search ||
+    search === "?" ||
+    !V1_OFFER_PRICE_HISTORY_PATH_RE.test(pathname)
+  ) {
+    return search;
+  }
+
+  const params = new URLSearchParams(search);
+  const sinceValues = params.getAll("since");
+  if (sinceValues.length !== 1) return search;
+
+  const rawSince = sinceValues[0];
+  if (!rawSince || !STRICT_ISO_OFFSET_DATETIME_RE.test(rawSince)) {
+    return search;
+  }
+
+  const tsMs = Date.parse(rawSince);
+  if (
+    !Number.isFinite(tsMs) ||
+    nowMs - tsMs < PRICE_HISTORY_SINCE_SNAP_MIN_AGE_MS
+  ) {
+    return search;
+  }
+
+  const d = new Date(tsMs);
+  const snapped = new Date(
+    Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()),
+  ).toISOString();
+  if (snapped === rawSince) return search;
+
+  params.set("since", snapped);
+  const serialized = params.toString();
+  return serialized ? `?${serialized}` : "";
 }
 
 export function canonicalSearchParams(search: string): string {

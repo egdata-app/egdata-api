@@ -2,6 +2,22 @@
 
 Generated from validated change records. Recorded dates are not deployment dates.
 
+## 2026-12-30 — Extend Worker edge-cache TTLs for analytical offer price endpoints and normalize multi-day price-history since lookbacks
+
+Record: [2026-12-30-offer-price-edge-cache](https://github.com/egdata-app/egdata-api/blob/main/changes/records/2026-12-30-offer-price-edge-cache.json).
+
+- **v1 GET /v1/offers/&#123;id&#125;/price-history** (listOfferPriceHistory; changed; compatible)
+  - Before: Fell through Worker V1_TTL_RULES to a 60-second edge TTL and forwarded millisecond-precision ISO `since` lookbacks verbatim, causing per-visitor Cache API misses on multi-day browser lookbacks.
+  - After: Caches successful 200 GET responses in the Worker edge Cache API for 7,200 seconds (2 hours) and snaps single valid ISO-8601 UTC/offset `since` timestamps at least 7 days in the past to UTC midnight (`YYYY-MM-DDT00:00:00.000Z`) for both edge cache lookup and upstream forwarding (keeping `meta.since` and HMAC-bound pagination cursors aligned while passing `&lt; 7d` and invalid `since` values through unchanged).
+  - Client action: None
+- **3 endpoints** (v1; changed; compatible)
+  - Before: Fell through Worker V1_TTL_RULES to the 60-second default Cache API TTL despite serving historical or regional analytical pricing snapshots.
+  - After: Caches successful 200 GET responses in the Worker edge Cache API for 3,600 seconds (1 hour) while keeping live /v1/offers/&#123;id&#125;/price at 60 seconds.
+  - Client action: None
+  - Affected: [`getOfferPriceStats`](/docs/histories/v1-getOfferPriceStats), [`getOfferPriceFairness`](/docs/histories/v1-getOfferPriceFairness), [`getOfferRegionalPrice`](/docs/histories/v1-getOfferRegionalPrice)
+
+Verification: pnpm --filter @egdata/dashboard test; pnpm --filter @egdata/dashboard typecheck; pnpm release:check --base origin/main.
+
 ## 2026-12-28 — Require active Epic event tag group for active sales classification
 
 Record: [2026-12-28-active-sales-event-group](https://github.com/egdata-app/egdata-api/blob/main/changes/records/2026-12-28-active-sales-event-group.json).
