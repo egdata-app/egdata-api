@@ -5,6 +5,17 @@ description: History for GET /v1/offers/{id}/price/fairness
 
 `GET /v1/offers/{id}/price/fairness` — active. Recorded dates are not deployment dates.
 
+## 2026-12-30 — Extend Worker edge-cache TTLs for analytical offer price endpoints and normalize multi-day price-history since lookbacks
+
+Record: [2026-12-30-offer-price-edge-cache](https://github.com/egdata-app/egdata-api/blob/main/changes/records/2026-12-30-offer-price-edge-cache.json).
+
+- **v1 GET /v1/offers/&#123;id&#125;/price/fairness** (getOfferPriceFairness; changed; compatible)
+  - Before: Fell through Worker V1_TTL_RULES to the 60-second default Cache API TTL despite serving historical or regional analytical pricing snapshots.
+  - After: Caches successful 200 GET responses in the Worker edge Cache API for 3,600 seconds (1 hour) while keeping live /v1/offers/&#123;id&#125;/price at 60 seconds.
+  - Client action: None
+
+Verification: pnpm --filter @egdata/dashboard test; pnpm --filter @egdata/dashboard typecheck; pnpm release:check --base origin/main.
+
 ## 2026-12-01 — Add standalone EG and NG USD price regions and IARC v10 age ratings for SA and TW
 
 Record: [egypt-nigeria-regions-and-iarc-v10-ratings](https://github.com/egdata-app/egdata-api/blob/main/changes/records/egypt-nigeria-regions-and-iarc-v10-ratings.json).

@@ -7,6 +7,7 @@ import {
   filterAllowedLegacyQueryParams,
   isV1RequestCacheable,
   legacyResponseEdgeTtlSeconds,
+  normalizeV1SearchForEdgeCache,
   v1EdgeCacheTtlSeconds,
 } from "../worker/edge-cache";
 import { handleEdgeApiProxy } from "../worker/proxy";
@@ -463,6 +464,11 @@ describe("Worker-level post-auth edge caching", () => {
     expect(v1EdgeCacheTtlSeconds("/v1/sandboxes/sitemap.xml")).toBe(86_400);
     expect(v1EdgeCacheTtlSeconds("/v1/blog/sitemap.xml")).toBe(86_400);
     expect(v1EdgeCacheTtlSeconds("/v1/robots.txt")).toBe(3_600);
+    expect(v1EdgeCacheTtlSeconds("/v1/offers/o1/price-history")).toBe(7_200);
+    expect(v1EdgeCacheTtlSeconds("/v1/offers/o1/price-stats")).toBe(3_600);
+    expect(v1EdgeCacheTtlSeconds("/v1/offers/o1/price/fairness")).toBe(3_600);
+    expect(v1EdgeCacheTtlSeconds("/v1/offers/o1/regional-price")).toBe(3_600);
+    expect(v1EdgeCacheTtlSeconds("/v1/offers/o1/price")).toBe(60);
     expect(v1EdgeCacheTtlSeconds("/v1/offers/abc/og.webp")).toBe(3_600);
     expect(v1EdgeCacheTtlSeconds("/v1/offers/abc/hltb")).toBe(3_600);
     expect(v1EdgeCacheTtlSeconds("/v1/offers/abc/igdb")).toBe(3_600);
@@ -1046,6 +1052,233 @@ describe("Worker-level post-auth edge caching", () => {
     expect(legacyEvents.map((e) => e.cacheStatus)).toEqual([
       "MISS",
       "HIT",
+      "DYNAMIC",
+    ]);
+  });
+
+  it("normalizes >=7d ISO since lookbacks on /v1/offers/{id}/price-history for both cache keys and upstream forwarding", async () => {
+    const fixedNowMs = Date.parse("2026-12-30T15:00:00.000Z");
+
+    // Direct helper unit assertions
+    expect(
+      new URLSearchParams(
+        normalizeV1SearchForEdgeCache(
+          "/v1/offers/o1/price-history",
+          "?region=US&since=2025-12-30T10:24:13.610Z&limit=100&cursor=cur_1",
+          fixedNowMs,
+        ),
+      ).toString(),
+    ).toBe(
+      new URLSearchParams({
+        region: "US",
+        since: "2025-12-30T00:00:00.000Z",
+        limit: "100",
+        cursor: "cur_1",
+      }).toString(),
+    );
+
+    // Exact 7d boundary snaps; 7d - 1ms does not
+    expect(
+      new URLSearchParams(
+        normalizeV1SearchForEdgeCache(
+          "/v1/offers/o1/price-history",
+          "?region=US&since=2026-12-23T15:00:00.000Z",
+          fixedNowMs,
+        ),
+      ).get("since"),
+    ).toBe("2026-12-23T00:00:00.000Z");
+    expect(
+      normalizeV1SearchForEdgeCache(
+        "/v1/offers/o1/price-history",
+        "?region=US&since=2026-12-23T15:00:00.001Z",
+        fixedNowMs,
+      ),
+    ).toBe("?region=US&since=2026-12-23T15:00:00.001Z");
+
+    // Offset timestamps (%2B / -) convert to UTC instant before snapping to UTC midnight
+    expect(
+      new URLSearchParams(
+        normalizeV1SearchForEdgeCache(
+          "/v1/offers/o1/price-history",
+          "?country=DE&locale=de&since=2025-12-30T01:15:00%2B02:00",
+          fixedNowMs,
+        ),
+      ).get("since"),
+    ).toBe("2025-12-29T00:00:00.000Z");
+
+    // Invalid, zoneless, bare-date, unencoded '+', repeated since, and non-price-history routes pass through untouched
+    for (const untouched of [
+      "?region=US&since=not-a-timestamp",
+      "?region=US&since=2025-13-01T10:00:00Z",
+      "?region=US&since=2025-02-32T10:00:00Z",
+      "?region=US&since=2025-12-30T25:00:00Z",
+      "?region=US&since=2025-12-30T01:15:00+02:00",
+      "?region=US&since=2025-12-30T10:24:13",
+      "?region=US&since=2025-12-30",
+      "?region=US&since=2025-12-30T10:00:00Z&since=2025-12-31T10:00:00Z",
+    ]) {
+      expect(
+        normalizeV1SearchForEdgeCache(
+          "/v1/offers/o1/price-history",
+          untouched,
+          fixedNowMs,
+        ),
+      ).toBe(untouched);
+    }
+    expect(
+      normalizeV1SearchForEdgeCache(
+        "/v1/offers/o1/price",
+        "?region=US&since=2025-12-30T10:24:13.610Z",
+        fixedNowMs,
+      ),
+    ).toBe("?region=US&since=2025-12-30T10:24:13.610Z");
+
+    // End-to-end Worker proxy integration: two visitors with different ~1y millisecond lookbacks -> MISS then HIT
+    const { caches, defaultCache } = createMockCacheStorage();
+    vi.stubGlobal("caches", caches);
+
+    const upstreamUrls: string[] = [];
+    const upstream = vi.fn(async (url: string) => {
+      upstreamUrls.push(url);
+      const parsed = new URL(url);
+      const since = parsed.searchParams.get("since");
+      if (since === "invalid-ts") {
+        return new Response(
+          JSON.stringify({ code: "INVALID_TIMESTAMP", status: 400 }),
+          {
+            status: 400,
+            headers: { "Content-Type": "application/problem+json" },
+          },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          data: [{ price: 1999 }],
+          meta: {
+            region: parsed.searchParams.get("region"),
+            since,
+            pagination: {
+              limit: 100,
+              hasMore: true,
+              nextCursor: `cursor_bound_to_${since}`,
+            },
+          },
+        }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        },
+      );
+    });
+    vi.stubGlobal("fetch", upstream);
+
+    const { env, keyA, keyB } = await createTestHarness();
+    const ctx = createExecutionContext();
+
+    // 1. Visitor A (~1y lookback with .610Z) -> MISS, upstream gets snapped UTC midnight, stored with 7200s TTL
+    const first = await handleV1ApiProxy(
+      new Request(
+        "https://api.egdata.app/v1/offers/o1/price-history?region=US&since=2025-12-30T10:24:13.610Z&limit=100",
+        { headers: { "X-API-Key": keyA.rawKey } },
+      ),
+      env,
+      ctx,
+      "/v1/offers/o1/price-history",
+    );
+    await ctx.flush();
+    expect(first.status).toBe(200);
+    expect(upstream).toHaveBeenCalledTimes(1);
+    const firstUpstreamUrl = new URL(upstreamUrls[0] ?? "");
+    expect(firstUpstreamUrl.pathname).toBe("/v1/offers/o1/price-history");
+    expect(firstUpstreamUrl.searchParams.get("since")).toBe(
+      "2025-12-30T00:00:00.000Z",
+    );
+    expect(firstUpstreamUrl.searchParams.get("region")).toBe("US");
+    expect(firstUpstreamUrl.searchParams.get("limit")).toBe("100");
+    const cachedPriceHistory = defaultCache.put.mock.calls[0]?.[1] as Response;
+    expect(cachedPriceHistory.headers.get("cache-control")).toBe(
+      "public, max-age=7200",
+    );
+
+    // 2. Visitor B (different millisecond timestamp on same UTC day) -> HIT, zero extra origin calls
+    const second = await handleV1ApiProxy(
+      new Request(
+        "https://api.egdata.app/v1/offers/o1/price-history?region=US&since=2025-12-30T14:05:59.999Z&limit=100",
+        { headers: { "X-API-Key": keyB.rawKey } },
+      ),
+      env,
+      ctx,
+      "/v1/offers/o1/price-history",
+    );
+    expect(second.status).toBe(200);
+    expect(upstream).toHaveBeenCalledTimes(1);
+    const secondBody = (await second.json()) as {
+      meta: { since: string; pagination: { nextCursor: string } };
+    };
+    expect(secondBody.meta.since).toBe("2025-12-30T00:00:00.000Z");
+
+    // 3. Cursor page 2 with original millisecond `since` normalizes consistently with page 1's nextCursor binding
+    const page2 = await handleV1ApiProxy(
+      new Request(
+        `https://api.egdata.app/v1/offers/o1/price-history?region=US&since=2025-12-30T10:24:13.610Z&limit=100&cursor=${encodeURIComponent(secondBody.meta.pagination.nextCursor)}`,
+        { headers: { "X-API-Key": keyA.rawKey } },
+      ),
+      env,
+      ctx,
+      "/v1/offers/o1/price-history",
+    );
+    await ctx.flush();
+    expect(page2.status).toBe(200);
+    expect(upstream).toHaveBeenCalledTimes(2);
+    const page2UpstreamUrl = new URL(upstreamUrls[1] ?? "");
+    expect(page2UpstreamUrl.searchParams.get("since")).toBe(
+      "2025-12-30T00:00:00.000Z",
+    );
+    expect(page2UpstreamUrl.searchParams.get("cursor")).toBe(
+      "cursor_bound_to_2025-12-30T00:00:00.000Z",
+    );
+
+    // 4. Recent < 7d `since` passes through unchanged to upstream
+    const recentSince = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+    const recentRes = await handleV1ApiProxy(
+      new Request(
+        `https://api.egdata.app/v1/offers/o1/price-history?region=US&since=${encodeURIComponent(recentSince)}&limit=100`,
+        { headers: { "X-API-Key": keyA.rawKey } },
+      ),
+      env,
+      ctx,
+      "/v1/offers/o1/price-history",
+    );
+    await ctx.flush();
+    expect(recentRes.status).toBe(200);
+    expect(upstream).toHaveBeenCalledTimes(3);
+    expect(new URL(upstreamUrls[2] ?? "").searchParams.get("since")).toBe(
+      recentSince,
+    );
+
+    // 5. Invalid `since` passes through unchanged so upstream returns 400 INVALID_TIMESTAMP (DYNAMIC, uncached)
+    const invalidRes = await handleV1ApiProxy(
+      new Request(
+        "https://api.egdata.app/v1/offers/o1/price-history?region=US&since=invalid-ts&limit=100",
+        { headers: { "X-API-Key": keyA.rawKey } },
+      ),
+      env,
+      ctx,
+      "/v1/offers/o1/price-history",
+    );
+    await ctx.flush();
+    expect(invalidRes.status).toBe(400);
+    expect(upstream).toHaveBeenCalledTimes(4);
+    expect(new URL(upstreamUrls[3] ?? "").searchParams.get("since")).toBe(
+      "invalid-ts",
+    );
+
+    const events = getLocalTelemetry().slice(-5);
+    expect(events.map((e) => e.cacheStatus)).toEqual([
+      "MISS",
+      "HIT",
+      "MISS",
+      "MISS",
       "DYNAMIC",
     ]);
   });

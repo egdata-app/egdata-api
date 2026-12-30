@@ -6,7 +6,10 @@ import {
   timingSafeStringEqual,
 } from "./crypto.js";
 import { touchApiKeyLastUsed } from "./db.js";
-import { fetchV1WithEdgeCache } from "./edge-cache.js";
+import {
+  fetchV1WithEdgeCache,
+  normalizeV1SearchForEdgeCache,
+} from "./edge-cache.js";
 import { ingestUsage } from "./endpoint-alerts.js";
 import { resolveCommercialLimitsEnabled } from "./flags.js";
 import { resolveApiKeyMetadata } from "./key-cache.js";
@@ -1500,6 +1503,10 @@ export async function handleV1ApiProxy(
     }
   }
 
+  const normalizedSearch = normalizeV1SearchForEdgeCache(
+    pathname,
+    reqUrl.search,
+  );
   let upstreamResponse: Response;
   let cacheStatus: string;
   const upstreamStartedAt = performance.now();
@@ -1508,13 +1515,13 @@ export async function handleV1ApiProxy(
       request,
       ctx,
       pathname,
-      search: reqUrl.search,
+      search: normalizedSearch,
       fetchUpstream: (upstreamRequest) =>
         forwardToUpstream(
           upstreamRequest,
           env,
           pathname,
-          reqUrl.search,
+          normalizedSearch,
           cfProps,
           {
             stripCookies: true,

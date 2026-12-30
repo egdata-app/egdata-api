@@ -3465,6 +3465,55 @@
   "records": [
     {
       "record": {
+        "id": "2026-12-30-offer-price-edge-cache",
+        "recordedDate": "2026-12-30",
+        "title": "Extend Worker edge-cache TTLs for analytical offer price endpoints and normalize multi-day price-history since lookbacks",
+        "defaults": {
+          "type": "changed",
+          "compatibility": "compatible",
+          "before": "Fell through Worker V1_TTL_RULES to the 60-second default Cache API TTL despite serving historical or regional analytical pricing snapshots.",
+          "after": "Caches successful 200 GET responses in the Worker edge Cache API for 3,600 seconds (1 hour) while keeping live /v1/offers/{id}/price at 60 seconds.",
+          "clientAction": "None"
+        },
+        "endpoints": [
+          {
+            "apiVersion": "v1",
+            "operationId": "listOfferPriceHistory",
+            "method": "GET",
+            "path": "/v1/offers/{id}/price-history",
+            "before": "Fell through Worker V1_TTL_RULES to a 60-second edge TTL and forwarded millisecond-precision ISO `since` lookbacks verbatim, causing per-visitor Cache API misses on multi-day browser lookbacks.",
+            "after": "Caches successful 200 GET responses in the Worker edge Cache API for 7,200 seconds (2 hours) and snaps single valid ISO-8601 UTC/offset `since` timestamps at least 7 days in the past to UTC midnight (`YYYY-MM-DDT00:00:00.000Z`) for both edge cache lookup and upstream forwarding (keeping `meta.since` and HMAC-bound pagination cursors aligned while passing `< 7d` and invalid `since` values through unchanged)."
+          },
+          {
+            "apiVersion": "v1",
+            "operationId": "getOfferPriceStats",
+            "method": "GET",
+            "path": "/v1/offers/{id}/price-stats"
+          },
+          {
+            "apiVersion": "v1",
+            "operationId": "getOfferPriceFairness",
+            "method": "GET",
+            "path": "/v1/offers/{id}/price/fairness"
+          },
+          {
+            "apiVersion": "v1",
+            "operationId": "getOfferRegionalPrice",
+            "method": "GET",
+            "path": "/v1/offers/{id}/regional-price"
+          }
+        ],
+        "verification": [
+          "pnpm --filter @egdata/dashboard test",
+          "pnpm --filter @egdata/dashboard typecheck",
+          "pnpm release:check --base origin/main"
+        ]
+      },
+      "contentHash": "ddf7175997a0c400f5efa94aeb380456b5242c1e83278cf18efbd6c2cc8a4d1e",
+      "source": "changes/records/2026-12-30-offer-price-edge-cache.json"
+    },
+    {
+      "record": {
         "id": "2026-12-28-active-sales-event-group",
         "recordedDate": "2026-12-28",
         "title": "Require active Epic event tag group for active sales classification",
