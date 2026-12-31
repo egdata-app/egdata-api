@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../worker/index";
 import { handleEdgeApiProxy } from "../worker/proxy";
 import type { DashboardEnv } from "../worker/types";
+import { type CfProperties, forwardToUpstream } from "../worker/upstream";
+import { handleV1ApiProxy } from "../worker/v1";
 
 function environment(overrides: Partial<DashboardEnv> = {}): DashboardEnv {
   return {
@@ -199,5 +201,84 @@ describe("dedicated API origin proxy", () => {
     );
     expect(res.status).toBe(502);
     expect(res.headers.get("cache-control")).toContain("no-store");
+  });
+
+  it("strips caller-supplied X-Egdata-Verified-Bot when cfProps.botManagement.verifiedBot is missing or false", async () => {
+    const seenHeaders: Headers[] = [];
+    const upstream = vi.fn(async (_url: string, init: RequestInit) => {
+      seenHeaders.push(new Headers(init.headers));
+      return new Response("ok", { status: 200 });
+    });
+    vi.stubGlobal("fetch", upstream);
+    const env = environment();
+
+    // 1. Missing request.cf on legacy proxy
+    await handleEdgeApiProxy(
+      new Request("https://api.egdata.app/health", {
+        headers: { "X-Egdata-Verified-Bot": "1" },
+      }),
+      env,
+      ctx,
+    );
+
+    // 2. verifiedBot: false on legacy proxy
+    const falseLegacyReq = new Request("https://api.egdata.app/health", {
+      headers: { "X-Egdata-Verified-Bot": "1" },
+    }) as Request & { cf?: CfProperties };
+    falseLegacyReq.cf = { botManagement: { verifiedBot: false } };
+    await handleEdgeApiProxy(falseLegacyReq, env, ctx);
+
+    // 3. verifiedBot: false on v1 proxy
+    const falseV1Req = new Request("https://api.egdata.app/v1/health", {
+      headers: { "X-Egdata-Verified-Bot": "1" },
+    }) as Request & { cf?: CfProperties };
+    falseV1Req.cf = { botManagement: { verifiedBot: false } };
+    await handleV1ApiProxy(falseV1Req, env, ctx, "/v1/health");
+
+    // 4. Direct forwardToUpstream with undefined botManagement
+    await forwardToUpstream(
+      new Request("https://api.egdata.app/health", {
+        headers: { "X-Egdata-Verified-Bot": "1" },
+      }),
+      env,
+      "/health",
+      "",
+      { country: "US" },
+    );
+
+    expect(seenHeaders).toHaveLength(4);
+    for (const headers of seenHeaders) {
+      expect(headers.has("x-egdata-verified-bot")).toBe(false);
+    }
+  });
+
+  it("forwards x-egdata-verified-bot: 1 when cfProps.botManagement.verifiedBot === true even without ANTI_ABUSE_EDGE_SECRET", async () => {
+    const seenHeaders: Headers[] = [];
+    const upstream = vi.fn(async (_url: string, init: RequestInit) => {
+      seenHeaders.push(new Headers(init.headers));
+      return new Response("ok", { status: 200 });
+    });
+    vi.stubGlobal("fetch", upstream);
+    const env = environment({ ANTI_ABUSE_EDGE_SECRET: undefined });
+
+    const verifiedLegacyReq = new Request("https://api.egdata.app/health", {
+      headers: { "X-Egdata-Verified-Bot": "spoofed-value" },
+    }) as Request & { cf?: CfProperties };
+    verifiedLegacyReq.cf = { botManagement: { verifiedBot: true } };
+    const legacyRes = await handleEdgeApiProxy(verifiedLegacyReq, env, ctx);
+    expect(legacyRes.status).toBe(200);
+
+    const verifiedV1Req = new Request("https://api.egdata.app/v1/health", {
+      headers: { "X-Egdata-Verified-Bot": "0" },
+    }) as Request & { cf?: CfProperties };
+    verifiedV1Req.cf = { botManagement: { verifiedBot: true } };
+    const v1Res = await handleV1ApiProxy(verifiedV1Req, env, ctx, "/v1/health");
+    expect(v1Res.status).toBe(200);
+
+    expect(seenHeaders).toHaveLength(2);
+    for (const headers of seenHeaders) {
+      expect(headers.get("x-egdata-verified-bot")).toBe("1");
+      expect(headers.has("x-egdata-edge-secret")).toBe(false);
+    }
   });
 });

@@ -464,7 +464,7 @@ describe("Worker-level post-auth edge caching", () => {
     expect(v1EdgeCacheTtlSeconds("/v1/sandboxes/sitemap.xml")).toBe(86_400);
     expect(v1EdgeCacheTtlSeconds("/v1/blog/sitemap.xml")).toBe(86_400);
     expect(v1EdgeCacheTtlSeconds("/v1/robots.txt")).toBe(3_600);
-    expect(v1EdgeCacheTtlSeconds("/v1/offers/o1/price-history")).toBe(7_200);
+    expect(v1EdgeCacheTtlSeconds("/v1/offers/o1/price-history")).toBe(28_800);
     expect(v1EdgeCacheTtlSeconds("/v1/offers/o1/price-stats")).toBe(3_600);
     expect(v1EdgeCacheTtlSeconds("/v1/offers/o1/price/fairness")).toBe(3_600);
     expect(v1EdgeCacheTtlSeconds("/v1/offers/o1/regional-price")).toBe(3_600);
@@ -1175,7 +1175,7 @@ describe("Worker-level post-auth edge caching", () => {
     const { env, keyA, keyB } = await createTestHarness();
     const ctx = createExecutionContext();
 
-    // 1. Visitor A (~1y lookback with .610Z) -> MISS, upstream gets snapped UTC midnight, stored with 7200s TTL
+    // 1. Visitor A (~1y lookback with .610Z) -> MISS, upstream gets snapped UTC midnight, stored with 28800s TTL
     const first = await handleV1ApiProxy(
       new Request(
         "https://api.egdata.app/v1/offers/o1/price-history?region=US&since=2025-12-30T10:24:13.610Z&limit=100",
@@ -1197,7 +1197,7 @@ describe("Worker-level post-auth edge caching", () => {
     expect(firstUpstreamUrl.searchParams.get("limit")).toBe("100");
     const cachedPriceHistory = defaultCache.put.mock.calls[0]?.[1] as Response;
     expect(cachedPriceHistory.headers.get("cache-control")).toBe(
-      "public, max-age=7200",
+      "public, max-age=28800",
     );
 
     // 2. Visitor B (different millisecond timestamp on same UTC day) -> HIT, zero extra origin calls

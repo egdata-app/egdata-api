@@ -18,6 +18,7 @@ const INTERNAL_HEADERS = [
   "x-egdata-http-protocol",
   "x-egdata-asn",
   "x-egdata-header-order",
+  "x-egdata-verified-bot",
 ];
 
 export type CfProperties = {
@@ -26,6 +27,7 @@ export type CfProperties = {
   tlsVersion?: string;
   httpProtocol?: string;
   asn?: number;
+  botManagement?: { verifiedBot?: boolean };
 };
 
 export type ForwardOptions = {
@@ -93,6 +95,10 @@ export async function forwardToUpstream(
   headers.set("x-egdata-origin-token", env.ORIGIN_AUTH_TOKEN);
   headers.set("x-forwarded-host", env.API_PROXY_HOST);
   headers.set("x-forwarded-proto", "https");
+
+  if (cfProps?.botManagement?.verifiedBot === true) {
+    headers.set("x-egdata-verified-bot", "1");
+  }
 
   // Forward authenticated transport signals natively to the API's anti-abuse
   // engine. v1 requests do not run browser challenges, but retaining the

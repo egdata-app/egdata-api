@@ -26,7 +26,7 @@ import {
 } from "./project-quota.js";
 import type { AdmissionResult } from "./rate-limiter-core.js";
 import type { CachedKeyMetadata, DashboardEnv } from "./types.js";
-import { forwardToUpstream } from "./upstream.js";
+import { type CfProperties, forwardToUpstream } from "./upstream.js";
 import { handleV1ApiProxy } from "./v1.js";
 import {
   expensivePolicyLimitForProject,
@@ -137,17 +137,7 @@ export async function handleEdgeApiProxy(
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
     null;
   const userAgent = request.headers.get("user-agent") || "";
-  const cfProps = (
-    request as Request & {
-      cf?: {
-        country?: string;
-        tlsCipher?: string;
-        tlsVersion?: string;
-        httpProtocol?: string;
-        asn?: number;
-      };
-    }
-  ).cf;
+  const cfProps = (request as Request & { cf?: CfProperties }).cf;
   const country = cfProps?.country || "XX";
 
   // Requests that bypass key validation have no trusted owner. Keep them in a
