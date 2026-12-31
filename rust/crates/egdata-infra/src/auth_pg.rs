@@ -8,11 +8,14 @@ use base64::{
     Engine as _,
     engine::general_purpose::{STANDARD as BASE64_STANDARD, URL_SAFE_NO_PAD as BASE64_URL_NO_PAD},
 };
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDateTime, Utc};
 use hmac::{Hmac, Mac};
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
-use sqlx::{PgPool, Row, postgres::PgPoolOptions};
+use sqlx::{
+    Decode, PgPool, Postgres, Row, Type, ValueRef as _,
+    postgres::{PgPoolOptions, PgRow, PgTypeInfo, PgValueRef},
+};
 use thiserror::Error;
 
 type HmacSha256 = Hmac<Sha256>;
@@ -106,14 +109,28 @@ fn active_cookie_secret(list: &str) -> Result<String, AuthPgError> {
         .ok_or(AuthPgError::InvalidSecretList)
 }
 
+const AUTH_POOL_MAX_CONNECTIONS: u32 = 5;
+const AUTH_POOL_ACQUIRE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+const AUTH_POOL_IDLE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
+const AUTH_POOL_MAX_LIFETIME: std::time::Duration = std::time::Duration::from_secs(600);
+
+/// Builds Neon-resilient Postgres pool options so suspended/idle connections
+/// are recycled quickly and validated before reuse.
+fn auth_pool_options(acquire_timeout: std::time::Duration) -> PgPoolOptions {
+    PgPoolOptions::new()
+        .max_connections(AUTH_POOL_MAX_CONNECTIONS)
+        .acquire_timeout(acquire_timeout)
+        .idle_timeout(AUTH_POOL_IDLE_TIMEOUT)
+        .max_lifetime(AUTH_POOL_MAX_LIFETIME)
+        .test_before_acquire(true)
+}
+
 /// Connects a `sqlx::PgPool` to Neon Postgres with a bounded acquire timeout.
 async fn connect_auth_pool_with_timeout(
     config: &AuthPgConfig,
     timeout: std::time::Duration,
 ) -> Result<PgPool, AuthPgError> {
-    PgPoolOptions::new()
-        .max_connections(5)
-        .acquire_timeout(timeout)
+    auth_pool_options(timeout)
         .connect(&config.connection_uri)
         .await
         .map_err(Into::into)
@@ -121,14 +138,12 @@ async fn connect_auth_pool_with_timeout(
 
 /// Connects a `sqlx::PgPool` to Neon Postgres.
 pub async fn connect_auth_pool(config: &AuthPgConfig) -> Result<PgPool, AuthPgError> {
-    connect_auth_pool_with_timeout(config, std::time::Duration::from_secs(5)).await
+    connect_auth_pool_with_timeout(config, AUTH_POOL_ACQUIRE_TIMEOUT).await
 }
 
 /// As in Node's pg.Pool, session requests open connections on demand.
 pub fn lazy_auth_pool(config: &AuthPgConfig) -> Result<PgPool, AuthPgError> {
-    Ok(PgPoolOptions::new()
-        .max_connections(5)
-        .connect_lazy(&config.connection_uri)?)
+    Ok(auth_pool_options(AUTH_POOL_ACQUIRE_TIMEOUT).connect_lazy(&config.connection_uri)?)
 }
 
 /// Verified Better-Auth session record (`session` table).
@@ -217,7 +232,7 @@ fn hex_val(b: u8) -> Option<u8> {
     }
 }
 
-/// Extracts the raw `better-auth.session_token` cookie value (preferring `__Secure-` or non-secure).
+/// Extracts the raw `better-auth.session_token` cookie value (preferring non-empty values).
 pub fn extract_session_token_cookie(cookies: &HashMap<String, String>) -> Option<&str> {
     [
         SESSION_TOKEN_COOKIE,
@@ -226,13 +241,18 @@ pub fn extract_session_token_cookie(cookies: &HashMap<String, String>) -> Option
         SECURE_ALT_SESSION_TOKEN_COOKIE,
     ]
     .into_iter()
-    .find_map(|name| cookies.get(name).map(String::as_str))
+    .find_map(|name| {
+        cookies
+            .get(name)
+            .map(String::as_str)
+            .filter(|val| !val.is_empty())
+    })
 }
 
 /// Extracts `better-auth.session_data` (including chunked `.0`, `.1`, ... cookies).
 pub fn extract_session_data_cookie(cookies: &HashMap<String, String>) -> Option<String> {
     for base in [SECURE_SESSION_DATA_COOKIE, SESSION_DATA_COOKIE] {
-        if let Some(val) = cookies.get(base) {
+        if let Some(val) = cookies.get(base).filter(|val| !val.is_empty()) {
             return Some(val.clone());
         }
         let prefix = format!("{base}.");
@@ -246,7 +266,10 @@ pub fn extract_session_data_cookie(cookies: &HashMap<String, String>) -> Option<
             .collect();
         if !chunks.is_empty() {
             chunks.sort_by_key(|(idx, _)| *idx);
-            return Some(chunks.into_iter().map(|(_, v)| v).collect::<String>());
+            let joined: String = chunks.into_iter().map(|(_, v)| v).collect();
+            if !joined.is_empty() {
+                return Some(joined);
+            }
         }
     }
     None
@@ -355,6 +378,60 @@ impl PgSessionRepository {
     }
 }
 
+/// Decodes either PostgreSQL `TIMESTAMPTZ` (OID 1184) or `TIMESTAMP` (OID 1114) as UTC.
+///
+/// Better Auth's Neon Postgres schema stores `session` and `user` timestamp columns as
+/// `timestamp without time zone` (`TIMESTAMP`), while tests and alternative schemas may use
+/// `timestamp with time zone` (`TIMESTAMPTZ`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct PgUtcTimestamp(DateTime<Utc>);
+
+impl PgUtcTimestamp {
+    fn into_utc(self) -> DateTime<Utc> {
+        self.0
+    }
+}
+
+impl Type<Postgres> for PgUtcTimestamp {
+    fn type_info() -> PgTypeInfo {
+        <DateTime<Utc> as Type<Postgres>>::type_info()
+    }
+
+    fn compatible(ty: &PgTypeInfo) -> bool {
+        <DateTime<Utc> as Type<Postgres>>::compatible(ty)
+            || <NaiveDateTime as Type<Postgres>>::compatible(ty)
+    }
+}
+
+impl<'r> Decode<'r, Postgres> for PgUtcTimestamp {
+    fn decode(value: PgValueRef<'r>) -> Result<Self, sqlx::error::BoxDynError> {
+        let ty = value.type_info();
+        if <NaiveDateTime as Type<Postgres>>::compatible(&ty) {
+            let naive = <NaiveDateTime as Decode<'r, Postgres>>::decode(value)?;
+            Ok(Self(naive.and_utc()))
+        } else {
+            let dt = <DateTime<Utc> as Decode<'r, Postgres>>::decode(value)?;
+            Ok(Self(dt))
+        }
+    }
+}
+
+fn decode_pg_utc_timestamp(row: &PgRow, column: &str) -> Result<DateTime<Utc>, sqlx::Error> {
+    row.try_get::<PgUtcTimestamp, _>(column)
+        .map(PgUtcTimestamp::into_utc)
+}
+
+fn is_session_active(expires_at: DateTime<Utc>, now: DateTime<Utc>) -> bool {
+    expires_at > now
+}
+
+fn select_single_linked_epic_account(accounts: &[String]) -> Option<String> {
+    match accounts {
+        [id] => Some(id.clone()),
+        _ => None,
+    }
+}
+
 #[async_trait]
 impl SessionRepository for PgSessionRepository {
     async fn linked_epic_account(
@@ -363,12 +440,18 @@ impl SessionRepository for PgSessionRepository {
     ) -> Result<Option<String>, AuthPgError> {
         // The frontend registers its Better Auth OAuth provider under "epic".
         // An email address can change independently of the provider's account ID.
-        let rows: Vec<String> = sqlx::query_scalar(
+        // Expiry is evaluated in Rust after decoding TIMESTAMP/TIMESTAMPTZ as UTC
+        // so session timezone settings on the Postgres connection cannot skew checks.
+        let rows = sqlx::query(
             r#"
-            SELECT DISTINCT a."accountId" FROM "account" a
+            SELECT
+              a."accountId" AS account_id,
+              MAX(s."expiresAt") AS session_expires_at
+            FROM "account" a
             INNER JOIN "session" s ON s."userId" = a."userId"
-            WHERE s."token" = $1 AND s."userId" = $2 AND s."expiresAt" > NOW()
+            WHERE s."token" = $1 AND s."userId" = $2
               AND a."providerId" = 'epic' AND a."accountId" <> ''
+            GROUP BY a."accountId"
             LIMIT 2
         "#,
         )
@@ -376,10 +459,16 @@ impl SessionRepository for PgSessionRepository {
         .bind(&session.user.id)
         .fetch_all(self.pool()?)
         .await?;
-        Ok(match rows.as_slice() {
-            [id] => Some(id.clone()),
-            _ => None,
-        })
+
+        let now = Utc::now();
+        let mut active_accounts = Vec::with_capacity(rows.len());
+        for row in rows {
+            let expires_at = decode_pg_utc_timestamp(&row, "session_expires_at")?;
+            if is_session_active(expires_at, now) {
+                active_accounts.push(row.try_get::<String, _>("account_id")?);
+            }
+        }
+        Ok(select_single_linked_epic_account(&active_accounts))
     }
     async fn find_session_by_token(
         &self,
@@ -405,7 +494,8 @@ impl SessionRepository for PgSessionRepository {
               u."updatedAt" AS user_updated_at
             FROM "session" s
             INNER JOIN "user" u ON u."id" = s."userId"
-            WHERE s."token" = $1 AND s."expiresAt" > NOW()
+            WHERE s."token" = $1
+            ORDER BY s."expiresAt" DESC
             LIMIT 1
             "#,
         )
@@ -417,13 +507,18 @@ impl SessionRepository for PgSessionRepository {
             return Ok(None);
         };
 
+        let expires_at = decode_pg_utc_timestamp(&row, "session_expires_at")?;
+        if !is_session_active(expires_at, Utc::now()) {
+            return Ok(None);
+        }
+
         Ok(Some(BetterAuthSession {
             session: AuthSessionRecord {
                 id: row.try_get("session_id")?,
-                expires_at: row.try_get("session_expires_at")?,
+                expires_at,
                 token: row.try_get("session_token")?,
-                created_at: row.try_get("session_created_at")?,
-                updated_at: row.try_get("session_updated_at")?,
+                created_at: decode_pg_utc_timestamp(&row, "session_created_at")?,
+                updated_at: decode_pg_utc_timestamp(&row, "session_updated_at")?,
                 ip_address: row.try_get("session_ip_address")?,
                 user_agent: row.try_get("session_user_agent")?,
                 user_id: row.try_get("session_user_id")?,
@@ -434,8 +529,8 @@ impl SessionRepository for PgSessionRepository {
                 email: row.try_get("user_email")?,
                 email_verified: row.try_get("user_email_verified")?,
                 image: row.try_get("user_image")?,
-                created_at: row.try_get("user_created_at")?,
-                updated_at: row.try_get("user_updated_at")?,
+                created_at: decode_pg_utc_timestamp(&row, "user_created_at")?,
+                updated_at: decode_pg_utc_timestamp(&row, "user_updated_at")?,
             },
         }))
     }
@@ -851,6 +946,78 @@ mod tests {
             repo.linked_epic_account(&sample_session("tok"))
                 .await
                 .is_err()
+        );
+    }
+
+    #[test]
+    fn pg_utc_timestamp_accepts_both_timestamp_and_timestamptz() {
+        let timestamp_ty = <NaiveDateTime as Type<Postgres>>::type_info();
+        let timestamptz_ty = <DateTime<Utc> as Type<Postgres>>::type_info();
+        let text_ty = <String as Type<Postgres>>::type_info();
+        let int8_ty = <i64 as Type<Postgres>>::type_info();
+
+        assert!(PgUtcTimestamp::compatible(&timestamp_ty));
+        assert!(PgUtcTimestamp::compatible(&timestamptz_ty));
+        assert!(!<DateTime<Utc> as Type<Postgres>>::compatible(
+            &timestamp_ty
+        ));
+        assert!(!<NaiveDateTime as Type<Postgres>>::compatible(
+            &timestamptz_ty
+        ));
+        assert!(!PgUtcTimestamp::compatible(&text_ty));
+        assert!(!PgUtcTimestamp::compatible(&int8_ty));
+    }
+
+    #[test]
+    fn session_expiry_and_linked_epic_account_helpers() {
+        let now = Utc.with_ymd_and_hms(2026, 6, 1, 12, 0, 0).unwrap();
+        let future = Utc.with_ymd_and_hms(2026, 6, 1, 12, 0, 1).unwrap();
+        let past = Utc.with_ymd_and_hms(2026, 6, 1, 11, 59, 59).unwrap();
+
+        assert!(is_session_active(future, now));
+        assert!(!is_session_active(now, now));
+        assert!(!is_session_active(past, now));
+
+        assert_eq!(select_single_linked_epic_account(&[]), None);
+        assert_eq!(
+            select_single_linked_epic_account(&["epic-1".to_string()]),
+            Some("epic-1".to_string())
+        );
+        assert_eq!(
+            select_single_linked_epic_account(&["epic-1".to_string(), "epic-2".to_string()]),
+            None
+        );
+    }
+
+    #[tokio::test]
+    async fn lazy_auth_pool_configures_neon_resilience_options() {
+        let cfg = AuthPgConfig {
+            connection_uri: "postgres://user:pass@127.0.0.1:5432/egdata".into(),
+            secret: "secret".into(),
+            cookie_cache_max_age_secs: 300,
+        };
+        let pool = lazy_auth_pool(&cfg).unwrap();
+        let opts = pool.options();
+        assert_eq!(opts.get_max_connections(), AUTH_POOL_MAX_CONNECTIONS);
+        assert_eq!(opts.get_acquire_timeout(), AUTH_POOL_ACQUIRE_TIMEOUT);
+        assert_eq!(opts.get_idle_timeout(), Some(AUTH_POOL_IDLE_TIMEOUT));
+        assert_eq!(opts.get_max_lifetime(), Some(AUTH_POOL_MAX_LIFETIME));
+        assert!(opts.get_test_before_acquire());
+    }
+
+    #[test]
+    fn extract_cookie_helpers_skip_empty_cleared_cookies() {
+        let mut cookies = HashMap::new();
+        cookies.insert(SESSION_TOKEN_COOKIE.into(), String::new());
+        cookies.insert(SECURE_SESSION_TOKEN_COOKIE.into(), "tok.sig=".into());
+        assert_eq!(extract_session_token_cookie(&cookies), Some("tok.sig="));
+
+        cookies.insert(SECURE_SESSION_DATA_COOKIE.into(), String::new());
+        cookies.insert(format!("{SECURE_SESSION_DATA_COOKIE}.0"), "chunkA".into());
+        cookies.insert(format!("{SECURE_SESSION_DATA_COOKIE}.1"), "chunkB".into());
+        assert_eq!(
+            extract_session_data_cookie(&cookies).as_deref(),
+            Some("chunkAchunkB")
         );
     }
 }

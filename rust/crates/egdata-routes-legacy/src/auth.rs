@@ -373,11 +373,20 @@ pub(super) async fn epic(
         .get(header::COOKIE)
         .and_then(|v| v.to_str().ok())
         .unwrap_or("");
-    if let Ok(Some(session)) = state.session_verifier.verify_epic_session(cookie).await {
-        return Ok(EpicAuthContext {
-            epic: None,
-            session: Some(session),
-        });
+    match state.session_verifier.verify_epic_session(cookie).await {
+        Ok(Some(session)) => {
+            return Ok(EpicAuthContext {
+                epic: None,
+                session: Some(session),
+            });
+        }
+        Ok(None) => {}
+        Err(err) => {
+            tracing::warn!(
+                error = %err,
+                "Failed to verify Better Auth epic session"
+            );
+        }
     }
 
     let Some(token) = extract_epic_auth_token(headers) else {
