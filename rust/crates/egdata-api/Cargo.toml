@@ -33,6 +33,7 @@ indexmap.workspace = true
 jsonwebtoken.workspace = true
 redis.workspace = true
 regex.workspace = true
+rustls.workspace = true
 serde.workspace = true
 serde_json = { workspace = true, features = ["raw_value"] }
 sha2.workspace = true

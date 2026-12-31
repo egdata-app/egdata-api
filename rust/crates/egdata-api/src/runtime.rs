@@ -112,7 +112,14 @@ pub async fn serve(
     .context("The HTTP server stopped unexpectedly")
 }
 
+/// Installs `aws-lc-rs` as the process-wide `rustls` crypto provider so outbound
+/// TLS 1.3 connections negotiate hybrid post-quantum `X25519MLKEM768` (and P-384).
+pub fn install_tls_crypto_provider() {
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+}
+
 pub async fn run(args: ServerArgs) -> Result<()> {
+    install_tls_crypto_provider();
     let default_file = Path::new(".env");
     let file = args
         .env_file
@@ -227,6 +234,20 @@ mod tests {
         http::{Request, StatusCode},
     };
     use tower::ServiceExt;
+
+    #[test]
+    fn tls_crypto_provider_installs_pq_and_p384_groups() {
+        install_tls_crypto_provider();
+        let provider = rustls::crypto::CryptoProvider::get_default()
+            .expect("default rustls crypto provider should be installed");
+        let groups: Vec<rustls::NamedGroup> = provider
+            .kx_groups
+            .iter()
+            .map(|group| group.name())
+            .collect();
+        assert!(groups.contains(&rustls::NamedGroup::X25519MLKEM768));
+        assert!(groups.contains(&rustls::NamedGroup::secp384r1));
+    }
 
     #[test]
     fn environment_precedence_and_relative_certificate_paths() {

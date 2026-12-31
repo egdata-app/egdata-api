@@ -62,11 +62,12 @@ redis = { version = "1.8", features = ["tokio-comp", "connection-manager", "toki
 regex = "1"
 ryu-js = "1.0.3"
 reqwest = { version = "0.12", default-features = false, features = ["json", "multipart", "rustls-tls", "gzip", "brotli"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 sha1 = "0.10"
 sha2 = "0.10"
-sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "tls-rustls-ring", "postgres", "chrono", "json"] }
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "tls-rustls-aws-lc-rs", "postgres", "chrono", "json"] }
 takumi = { version = "2.20", features = ["from-html", "png", "webp", "jpeg", "svg-source", "woff", "woff2", "font-face"] }
 thiserror = "2"
 tokio = { version = "1", features = ["full"] }

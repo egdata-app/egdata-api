@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # check=skip=SecretsUsedInArgOrEnv
 FROM rust:1.95.0-alpine AS chef
-RUN apk add --no-cache build-base clang lld tzdata pkgconf
+RUN apk add --no-cache build-base clang cmake lld perl tzdata pkgconf
 COPY --from=lukemathwalker/cargo-chef:0.1.78-rust-alpine /usr/local/cargo/bin/cargo-chef /usr/local/cargo/bin/cargo-chef
 WORKDIR /app/rust
 ENV RUSTUP_TOOLCHAIN=1.95.0
