@@ -1708,6 +1708,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "axum",
+ "base64 0.22.1",
  "bson",
  "bytes",
  "chrono",
@@ -1721,6 +1722,7 @@ dependencies = [
  "egdata-openapi",
  "futures",
  "hex",
+ "hmac 0.12.1",
  "http",
  "http-body-util",
  "indexmap",

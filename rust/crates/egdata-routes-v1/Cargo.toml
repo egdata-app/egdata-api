@@ -36,9 +36,11 @@ url.workspace = true
 urlencoding.workspace = true
 
 [dev-dependencies]
+base64.workspace = true
 egdata-api = { path = "../egdata-api" }
 egdata-api-oracle = { path = "../egdata-api-oracle" }
 egdata-api-test-support = { path = "../egdata-api-test-support" }
+hmac.workspace = true
 http-body-util.workspace = true
 tokio.workspace = true
 tower.workspace = true

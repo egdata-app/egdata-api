@@ -262,7 +262,11 @@ fn normalize_play_session_cookie(raw: &str) -> Option<String> {
     if trimmed.is_empty() {
         return None;
     }
-    if trimmed.contains('=') {
+    let cookies = egdata_infra::auth_pg::parse_cookies(trimmed);
+    if egdata_infra::auth_pg::extract_session_token_cookie(&cookies).is_some()
+        || egdata_infra::auth_pg::extract_session_data_cookie(&cookies).is_some()
+        || trimmed.contains(';')
+    {
         Some(trimmed.to_string())
     } else {
         Some(format!("better-auth.session_token={trimmed}"))
@@ -274,18 +278,38 @@ async fn resolve_optional_user_id(state: &AppState, headers: &HeaderMap) -> Opti
         .get(PLAY_SESSION_HEADER)
         .and_then(|v| v.to_str().ok())
         && let Some(cookie) = normalize_play_session_cookie(raw)
-        && let Ok(Some(session)) = state.session_verifier.verify_token(&cookie).await
-        && !session.subject.trim().is_empty()
     {
-        return Some(session.subject);
+        match state.session_verifier.verify_token(&cookie).await {
+            Ok(Some(session)) if !session.subject.trim().is_empty() => {
+                return Some(session.subject);
+            }
+            Ok(_) => {}
+            Err(err) => {
+                tracing::warn!(
+                    source = PLAY_SESSION_HEADER,
+                    error = %err,
+                    "Play session verification failed"
+                );
+            }
+        }
     }
 
     if let Some(cookie) = headers.get(header::COOKIE).and_then(|v| v.to_str().ok())
         && !cookie.trim().is_empty()
-        && let Ok(Some(session)) = state.session_verifier.verify_token(cookie).await
-        && !session.subject.trim().is_empty()
     {
-        return Some(session.subject);
+        match state.session_verifier.verify_token(cookie).await {
+            Ok(Some(session)) if !session.subject.trim().is_empty() => {
+                return Some(session.subject);
+            }
+            Ok(_) => {}
+            Err(err) => {
+                tracing::warn!(
+                    source = "cookie",
+                    error = %err,
+                    "Play session verification failed"
+                );
+            }
+        }
     }
 
     None
@@ -2918,5 +2942,268 @@ mod tests {
             artwork_signing_secret(&ok_state).unwrap(),
             "prod-random-origin-secret-value-123"
         );
+    }
+
+    #[test]
+    fn normalize_play_session_cookie_handles_raw_base64_padded_tokens_and_chunked_cookies() {
+        assert_eq!(normalize_play_session_cookie("   "), None);
+        assert_eq!(
+            normalize_play_session_cookie("good-session").as_deref(),
+            Some("better-auth.session_token=good-session")
+        );
+
+        // Better Auth signed session_token values end with base64 `=` padding.
+        let raw_signed = "tok_abc.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+        assert_eq!(
+            normalize_play_session_cookie(raw_signed).as_deref(),
+            Some("better-auth.session_token=tok_abc.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
+        );
+
+        let secure_token_only = format!("__Secure-better-auth.session_token={raw_signed}");
+        assert_eq!(
+            normalize_play_session_cookie(&secure_token_only).as_deref(),
+            Some(secure_token_only.as_str())
+        );
+
+        let chunked = format!(
+            "__Secure-better-auth.session_token={raw_signed}; __Secure-better-auth.session_data.0=aaa; __Secure-better-auth.session_data.1=bbb"
+        );
+        assert_eq!(
+            normalize_play_session_cookie(&chunked).as_deref(),
+            Some(chunked.as_str())
+        );
+    }
+
+    #[tokio::test]
+    async fn play_session_handles_raw_signed_token_chunked_data_and_verifier_errors() {
+        use base64::{
+            Engine as _,
+            engine::general_purpose::{
+                STANDARD as BASE64_STANDARD, URL_SAFE_NO_PAD as BASE64_URL_NO_PAD,
+            },
+        };
+        use egdata_infra::auth_pg::{
+            AuthPgError, AuthSessionRecord, AuthUserRecord, BetterAuthSession, BetterAuthVerifier,
+            SessionRepository,
+        };
+        use hmac::{Hmac, Mac};
+        use sha2::Sha256;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        struct StubSessionRepo {
+            calls: Arc<AtomicUsize>,
+            session: Option<BetterAuthSession>,
+        }
+
+        #[async_trait]
+        impl SessionRepository for StubSessionRepo {
+            async fn find_session_by_token(
+                &self,
+                token: &str,
+            ) -> Result<Option<BetterAuthSession>, AuthPgError> {
+                self.calls.fetch_add(1, Ordering::SeqCst);
+                Ok(self.session.clone().filter(|s| s.session.token == token))
+            }
+        }
+
+        struct FailingSessionVerifier;
+
+        #[async_trait]
+        impl SessionVerifierPort for FailingSessionVerifier {
+            async fn verify_token(
+                &self,
+                _token: &str,
+            ) -> Result<Option<VerifiedSession>, CoreError> {
+                Err(CoreError::Internal("postgres column decode error".into()))
+            }
+        }
+
+        let secret = "play-session-test-secret-at-least-32-bytes";
+        let token = "tok_play_123";
+        let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).unwrap();
+        mac.update(token.as_bytes());
+        let signed = format!(
+            "{token}.{}",
+            BASE64_STANDARD.encode(mac.finalize().into_bytes())
+        );
+        assert!(signed.ends_with('='));
+
+        let now = Utc::now();
+        let future = now + chrono::Duration::hours(24);
+        let session = BetterAuthSession {
+            session: AuthSessionRecord {
+                id: "sess_play_1".into(),
+                expires_at: future,
+                token: token.into(),
+                created_at: now,
+                updated_at: now,
+                ip_address: None,
+                user_agent: None,
+                user_id: "user_play_42".into(),
+            },
+            user: AuthUserRecord {
+                id: "user_play_42".into(),
+                name: "Player".into(),
+                email: "player@example.com".into(),
+                email_verified: true,
+                image: None,
+                created_at: now,
+                updated_at: now,
+            },
+        };
+
+        let make_data_cookie = |cache_exp_ms: i64| {
+            let inner = serde_json::json!({
+                "session": session.session,
+                "user": session.user,
+                "updatedAt": now.timestamp_millis(),
+                "version": "1",
+            });
+            let inner_str = serde_json::to_string(&inner).unwrap();
+            let to_sign = format!(
+                "{},\"expiresAt\":{cache_exp_ms}}}",
+                &inner_str[..inner_str.len() - 1]
+            );
+            let mut data_mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).unwrap();
+            data_mac.update(to_sign.as_bytes());
+            let data_sig = BASE64_URL_NO_PAD.encode(data_mac.finalize().into_bytes());
+            BASE64_URL_NO_PAD.encode(format!(
+                "{{\"session\":{inner_str},\"expiresAt\":{cache_exp_ms},\"signature\":\"{data_sig}\"}}"
+            ))
+        };
+
+        let fresh_data_cookie =
+            make_data_cookie((now + chrono::Duration::minutes(5)).timestamp_millis());
+        let expired_data_cookie =
+            make_data_cookie((now - chrono::Duration::minutes(1)).timestamp_millis());
+
+        let repo_calls = Arc::new(AtomicUsize::new(0));
+        let mut state = test_app_state(ApiConfig::default());
+        state.session_verifier = Arc::new(BetterAuthVerifier::new(
+            secret,
+            StubSessionRepo {
+                calls: repo_calls.clone(),
+                session: Some(session),
+            },
+        ));
+
+        // 1. Raw signed session_token (ending with base64 `=`) authenticates via repo fallback.
+        let mut raw_headers = HeaderMap::new();
+        raw_headers.insert(PLAY_SESSION_HEADER, HeaderValue::from_str(&signed).unwrap());
+        assert_eq!(
+            resolve_optional_user_id(&state, &raw_headers)
+                .await
+                .as_deref(),
+            Some("user_play_42")
+        );
+        assert_eq!(repo_calls.load(Ordering::SeqCst), 1);
+
+        // 2. Named __Secure- session_token without session_data authenticates via repo fallback.
+        let mut token_only_headers = HeaderMap::new();
+        token_only_headers.insert(
+            PLAY_SESSION_HEADER,
+            HeaderValue::from_str(&format!("__Secure-better-auth.session_token={signed}")).unwrap(),
+        );
+        assert_eq!(
+            resolve_optional_user_id(&state, &token_only_headers)
+                .await
+                .as_deref(),
+            Some("user_play_42")
+        );
+        assert_eq!(repo_calls.load(Ordering::SeqCst), 2);
+
+        // 3. Fresh chunked __Secure- session_data.0/.1 authenticates via cookie cache (0 repo calls).
+        let mid = fresh_data_cookie.len() / 2;
+        let mut chunked_headers = HeaderMap::new();
+        chunked_headers.insert(
+            PLAY_SESSION_HEADER,
+            HeaderValue::from_str(&format!(
+                "__Secure-better-auth.session_token={signed}; __Secure-better-auth.session_data.1={}; __Secure-better-auth.session_data.0={}",
+                &fresh_data_cookie[mid..],
+                &fresh_data_cookie[..mid]
+            ))
+            .unwrap(),
+        );
+        assert_eq!(
+            resolve_optional_user_id(&state, &chunked_headers)
+                .await
+                .as_deref(),
+            Some("user_play_42")
+        );
+        assert_eq!(repo_calls.load(Ordering::SeqCst), 2);
+
+        // 4. Expired chunked session_data.0/.1 falls back to repo and still authenticates.
+        let exp_mid = expired_data_cookie.len() / 2;
+        let mut expired_chunked_headers = HeaderMap::new();
+        expired_chunked_headers.insert(
+            PLAY_SESSION_HEADER,
+            HeaderValue::from_str(&format!(
+                "__Secure-better-auth.session_token={signed}; __Secure-better-auth.session_data.0={}; __Secure-better-auth.session_data.1={}",
+                &expired_data_cookie[..exp_mid],
+                &expired_data_cookie[exp_mid..]
+            ))
+            .unwrap(),
+        );
+        assert_eq!(
+            resolve_optional_user_id(&state, &expired_chunked_headers)
+                .await
+                .as_deref(),
+            Some("user_play_42")
+        );
+        assert_eq!(repo_calls.load(Ordering::SeqCst), 3);
+
+        // 4. Verifier errors degrade cleanly to unauthenticated (logged via tracing::warn!).
+        let docs = vec![
+            pool_doc("g1", "Game 1", None),
+            pool_doc("g2", "Game 2", None),
+            pool_doc("g3", "Game 3", None),
+            pool_doc("g4", "Game 4", None),
+        ];
+        let mongo = Arc::new(MockPlayMongo::with_pool(docs));
+        let mut failing_state = test_app_state(ApiConfig::default());
+        failing_state.mongo = mongo;
+        failing_state.cache = Arc::new(MockCache::default());
+        failing_state.session_verifier = Arc::new(FailingSessionVerifier);
+        failing_state.now = || Utc.with_ymd_and_hms(2026, 12, 27, 12, 0, 0).unwrap();
+        let failing_app = crate::router(&failing_state).with_state(failing_state.clone());
+
+        assert_eq!(
+            resolve_optional_user_id(&failing_state, &raw_headers).await,
+            None
+        );
+
+        let (daily_status, _, daily_body) = read_response(
+            failing_app
+                .clone()
+                .oneshot(
+                    req("GET", "/v1/play/daily")
+                        .header(PLAY_SESSION_HEADER, &signed)
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(daily_status, StatusCode::OK);
+        assert_eq!(daily_body["data"]["authenticated"], false);
+
+        let (stats_status, _, stats_body) = read_response(
+            failing_app
+                .oneshot(
+                    req("GET", "/v1/play/stats")
+                        .header(
+                            header::COOKIE,
+                            format!("better-auth.session_token={signed}"),
+                        )
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(stats_status, StatusCode::UNAUTHORIZED);
+        assert_eq!(stats_body["code"], "SESSION_REQUIRED");
     }
 }

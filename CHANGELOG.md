@@ -2,6 +2,18 @@
 
 Generated from validated change records. Recorded dates are not deployment dates.
 
+## 2026-12-31 — Fix Better Auth Postgres session fallback and raw token parsing for Play endpoints
+
+Record: [2026-12-31-play-session-timestamp-decoding](https://github.com/egdata-app/egdata-api/blob/main/changes/records/2026-12-31-play-session-timestamp-decoding.json).
+
+- **4 endpoints** (v1; changed; compatible)
+  - Before: When Better Auth's 5-minute session_data cookie cache expired, Postgres session fallback failed to decode `timestamp without time zone` columns into `DateTime&lt;Utc&gt;` and silently treated authenticated Play requests as unauthenticated; raw base64-padded signed tokens in `X-Play-Session` were also misparsed as cookie headers.
+  - After: Postgres session lookups decode both `TIMESTAMP` (`timestamp without time zone`) and `TIMESTAMPTZ` as UTC with timezone-safe expiry checks and Neon-resilient pool settings, raw signed tokens in `X-Play-Session` are wrapped properly, empty cookies are ignored, and session verification failures are logged.
+  - Client action: None
+  - Affected: [`getPlayDaily`](/docs/histories/v1-getPlayDaily), [`submitPlayGuess`](/docs/histories/v1-submitPlayGuess), [`getPlayStats`](/docs/histories/v1-getPlayStats), [`syncPlayProgress`](/docs/histories/v1-syncPlayProgress)
+
+Verification: cargo test -p egdata-infra -p egdata-routes-v1 --lib; cargo test -p egdata-routes-legacy --lib -- auth::tests; cargo clippy --locked --workspace --all-targets -- -D warnings; pnpm release:check --base origin/main.
+
 ## 2026-12-31 — Extend Worker edge-cache TTL for GET /v1/offers/&#123;id&#125;/price-history from 2 hours to 8 hours
 
 Record: [2026-12-31-price-history-edge-ttl-8h](https://github.com/egdata-app/egdata-api/blob/main/changes/records/2026-12-31-price-history-edge-ttl-8h.json).

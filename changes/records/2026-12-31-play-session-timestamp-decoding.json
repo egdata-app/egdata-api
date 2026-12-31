@@ -1,0 +1,44 @@
+{
+  "id": "2026-12-31-play-session-timestamp-decoding",
+  "recordedDate": "2026-12-31",
+  "title": "Fix Better Auth Postgres session fallback and raw token parsing for Play endpoints",
+  "defaults": {
+    "type": "changed",
+    "compatibility": "compatible",
+    "before": "When Better Auth's 5-minute session_data cookie cache expired, Postgres session fallback failed to decode `timestamp without time zone` columns into `DateTime<Utc>` and silently treated authenticated Play requests as unauthenticated; raw base64-padded signed tokens in `X-Play-Session` were also misparsed as cookie headers.",
+    "after": "Postgres session lookups decode both `TIMESTAMP` (`timestamp without time zone`) and `TIMESTAMPTZ` as UTC with timezone-safe expiry checks and Neon-resilient pool settings, raw signed tokens in `X-Play-Session` are wrapped properly, empty cookies are ignored, and session verification failures are logged.",
+    "clientAction": "None"
+  },
+  "endpoints": [
+    {
+      "apiVersion": "v1",
+      "operationId": "getPlayDaily",
+      "method": "GET",
+      "path": "/v1/play/daily"
+    },
+    {
+      "apiVersion": "v1",
+      "operationId": "submitPlayGuess",
+      "method": "POST",
+      "path": "/v1/play/guess"
+    },
+    {
+      "apiVersion": "v1",
+      "operationId": "getPlayStats",
+      "method": "GET",
+      "path": "/v1/play/stats"
+    },
+    {
+      "apiVersion": "v1",
+      "operationId": "syncPlayProgress",
+      "method": "POST",
+      "path": "/v1/play/sync"
+    }
+  ],
+  "verification": [
+    "cargo test -p egdata-infra -p egdata-routes-v1 --lib",
+    "cargo test -p egdata-routes-legacy --lib -- auth::tests",
+    "cargo clippy --locked --workspace --all-targets -- -D warnings",
+    "pnpm release:check --base origin/main"
+  ]
+}

@@ -217,3 +217,65 @@ async fn postgres_signed_better_auth_cookie_observes_session_revocation() {
     );
     pool.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires disposable Postgres"]
+async fn postgres_signed_better_auth_cookie_supports_timestamp_without_time_zone() {
+    let url = std::env::var("EGDATA_TEST_PG").expect("disposable Postgres URI");
+    let pool = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .connect(&url)
+        .await
+        .unwrap();
+    // Matches production Better Auth Neon Postgres columns (`timestamp without time zone`)
+    // and intentionally runs under a non-UTC session TimeZone to ensure UTC expiry checks.
+    sqlx::raw_sql(r#"
+        SET TIME ZONE 'America/New_York';
+        CREATE TEMP TABLE "user" (id text, name text, email text, "emailVerified" boolean, image text, "createdAt" timestamp without time zone, "updatedAt" timestamp without time zone);
+        CREATE TEMP TABLE "session" (id text, token text, "userId" text, "expiresAt" timestamp without time zone, "createdAt" timestamp without time zone, "updatedAt" timestamp without time zone, "ipAddress" text, "userAgent" text);
+        CREATE TEMP TABLE "account" ("userId" text, "accountId" text, "providerId" text);
+        INSERT INTO "user" VALUES ('u','Fixture','fixture@example.invalid',true,NULL,now() AT TIME ZONE 'UTC',now() AT TIME ZONE 'UTC');
+        INSERT INTO "session" VALUES ('s','fixture-naive-token','u',(now() AT TIME ZONE 'UTC') + interval '5 minutes',now() AT TIME ZONE 'UTC',now() AT TIME ZONE 'UTC',NULL,NULL);
+        INSERT INTO "session" VALUES ('s-exp','fixture-expired-token','u',(now() AT TIME ZONE 'UTC') - interval '5 minutes',now() AT TIME ZONE 'UTC',now() AT TIME ZONE 'UTC',NULL,NULL);
+        INSERT INTO "account" VALUES ('u','fixture-epic','epic');
+    "#).execute(&pool).await.unwrap();
+    let secret = "better-auth-disposable-integration-test";
+    let sign = |tok: &str| {
+        let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).unwrap();
+        mac.update(tok.as_bytes());
+        format!("{tok}.{}", STANDARD.encode(mac.finalize().into_bytes()))
+    };
+    let active_cookie = format!(
+        "__Secure-better-auth.session_token={}",
+        url::form_urlencoded::byte_serialize(sign("fixture-naive-token").as_bytes())
+            .collect::<String>()
+    );
+    let expired_cookie = format!(
+        "__Secure-better-auth.session_token={}",
+        url::form_urlencoded::byte_serialize(sign("fixture-expired-token").as_bytes())
+            .collect::<String>()
+    );
+    let verifier = BetterAuthVerifier::new(secret, PgSessionRepository::new(pool.clone()));
+    let session = verifier
+        .get_session(Some(&active_cookie), true)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(session.user.id, "u");
+    assert_eq!(
+        verifier
+            .linked_epic_account(&session)
+            .await
+            .unwrap()
+            .as_deref(),
+        Some("fixture-epic")
+    );
+    assert!(
+        verifier
+            .get_session(Some(&expired_cookie), true)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    pool.close().await;
+}
