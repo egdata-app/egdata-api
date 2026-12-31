@@ -1,11 +1,11 @@
 {
   "baseCommit": "6546aa2c10be0a484cf8e30609f9c082146e849f",
-  "diffHash": "064c686831cc52bd02eef3ad3fe4d1fc063b3aebee93a552df1a5ed866e57bfb",
+  "diffHash": "b84a9f306cbfa81c42cbb6aeda06d54931e6515a9752fd731a5d15b1800b8c9e",
   "operations": [],
   "unknownFiles": [
     {
       "file": "Dockerfile.rust",
-      "reason": "Internal build tooling only: installs cmake in the Rust builder stage for aws-lc-sys; no public API behavior change.",
+      "reason": "Internal build tooling only: installs cmake and perl in the Rust builder stage for aws-lc-sys; no public API behavior change.",
       "endpoints": []
     },
     {
