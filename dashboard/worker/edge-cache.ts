@@ -50,7 +50,7 @@ const V1_TTL_RULES: V1TtlRule[] = [
   },
   {
     test: V1_OFFER_PRICE_HISTORY_PATH_RE,
-    ttlSeconds: 2 * HOUR,
+    ttlSeconds: 8 * HOUR,
   },
   {
     test: /^\/v1\/offers\/[^/]+\/(?:price-stats|price\/fairness|regional-price)$/,

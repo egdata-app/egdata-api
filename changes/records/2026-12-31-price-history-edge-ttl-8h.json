@@ -1,0 +1,23 @@
+{
+  "id": "2026-12-31-price-history-edge-ttl-8h",
+  "recordedDate": "2026-12-31",
+  "title": "Extend Worker edge-cache TTL for GET /v1/offers/{id}/price-history from 2 hours to 8 hours",
+  "endpoints": [
+    {
+      "apiVersion": "v1",
+      "operationId": "listOfferPriceHistory",
+      "method": "GET",
+      "path": "/v1/offers/{id}/price-history",
+      "type": "changed",
+      "compatibility": "compatible",
+      "before": "Cached successful 200 GET responses in the Worker edge Cache API for 7,200 seconds (2 hours), causing 6-hour full-catalog sync crons to miss the Worker edge cache and re-hit origin on every cycle.",
+      "after": "Caches successful 200 GET responses in the Worker edge Cache API for 28,800 seconds (8 hours) while preserving >= 7-day UTC-midnight `since` snapping and all client-facing response headers.",
+      "clientAction": "None"
+    }
+  ],
+  "verification": [
+    "pnpm --filter @egdata/dashboard test",
+    "pnpm --filter @egdata/dashboard build",
+    "pnpm release:check"
+  ]
+}

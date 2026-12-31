@@ -3,6 +3,17 @@ title: Endpoint histories
 description: Dated API behavior changes, independent of deployment.
 ---
 
+## 2026-12-31 — Extend Worker edge-cache TTL for GET /v1/offers/&#123;id&#125;/price-history from 2 hours to 8 hours
+
+Record: [2026-12-31-price-history-edge-ttl-8h](https://github.com/egdata-app/egdata-api/blob/main/changes/records/2026-12-31-price-history-edge-ttl-8h.json).
+
+- **v1 GET /v1/offers/&#123;id&#125;/price-history** (listOfferPriceHistory; changed; compatible)
+  - Before: Cached successful 200 GET responses in the Worker edge Cache API for 7,200 seconds (2 hours), causing 6-hour full-catalog sync crons to miss the Worker edge cache and re-hit origin on every cycle.
+  - After: Caches successful 200 GET responses in the Worker edge Cache API for 28,800 seconds (8 hours) while preserving &gt;= 7-day UTC-midnight `since` snapping and all client-facing response headers.
+  - Client action: None
+
+Verification: pnpm --filter @egdata/dashboard test; pnpm --filter @egdata/dashboard build; pnpm release:check.
+
 ## 2026-12-30 — Extend Worker edge-cache TTLs for analytical offer price endpoints and normalize multi-day price-history since lookbacks
 
 Record: [2026-12-30-offer-price-edge-cache](https://github.com/egdata-app/egdata-api/blob/main/changes/records/2026-12-30-offer-price-edge-cache.json).
